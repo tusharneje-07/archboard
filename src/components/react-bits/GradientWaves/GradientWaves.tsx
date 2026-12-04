@@ -38,6 +38,8 @@ export interface GradientWavesProps {
 }
 
 type RGB = [number, number, number];
+type Vec2 = [number, number];
+type Vec3 = [number, number, number];
 
 interface Swell {
   x: number;
@@ -60,7 +62,7 @@ const SWELL_GAIN = 2.8;
 const SWELL_WIDTH = 8;
 const INTRO_SECONDS = 2.6;
 const CAMERA_HEIGHT = 30;
-const QUALITY: Record<string, number> = { low: 56, medium: 84, high: 120 };
+const QUALITY = { low: 56, medium: 84, high: 120 };
 
 const VERTEX = `#version 300 es
 in vec2 aPosition;
@@ -256,13 +258,13 @@ const compile = (gl: WebGL2RenderingContext, type: number, source: string) => {
   return shader;
 };
 
-const rayAt = (point: number[], aspect: number, s: View, look: number[]) => {
+const rayAt = (point: Vec2, aspect: number, s: View, look: Vec2) => {
   const uvx = (point[0] - 0.5) * aspect;
   const uvy = point[1] - 0.5;
   const vfov = Math.PI / 2.3 / Math.max(s.zoom, 0.05);
   const length = Math.hypot(uvx, uvy);
   const turn = vfov * length;
-  let dir = [0, -Math.sin(turn), -Math.cos(turn)];
+  let dir: Vec3 = [0, -Math.sin(turn), -Math.cos(turn)];
   const nx = length > 1e-5 ? uvx / length : 1;
   const ny = length > 1e-5 ? uvy / length : 0;
   dir = [nx * dir[0] + ny * dir[1], -ny * dir[0] + nx * dir[1], dir[2]];
@@ -276,7 +278,7 @@ const rayAt = (point: number[], aspect: number, s: View, look: number[]) => {
   return dir;
 };
 
-const groundAt = (point: number[], aspect: number, s: View, look: number[]) => {
+const groundAt = (point: Vec2, aspect: number, s: View, look: Vec2): Vec2 | null => {
   const dir = rayAt(point, aspect, s, look);
   if (dir[2] > -0.02) return null;
   const travel = (CAMERA_HEIGHT - s.height) / -dir[2];
@@ -432,10 +434,8 @@ export default function GradientWaves({
       "uSwells",
       "uSwellWidth",
     ];
-    const u: Record<string, WebGLUniformLocation | null> = {};
-    names.forEach((name) => {
-      u[name] = gl.getUniformLocation(program, name);
-    });
+    const uniforms = new Map(names.map((name) => [name, gl.getUniformLocation(program, name)]));
+    const uniform = (name: string) => uniforms.get(name) ?? null;
     const vao = gl.createVertexArray();
     gl.bindVertexArray(vao);
     const buffer = gl.createBuffer();
@@ -458,10 +458,10 @@ export default function GradientWaves({
       raf: 0,
       visible: false,
       introAt: -1,
-      pointer: [0.5, 0.5],
+      pointer: [0.5, 0.5] satisfies Vec2,
       inside: false,
-      look: [0, 0],
-      steer: [0, 0],
+      look: [0, 0] satisfies Vec2,
+      steer: [0, 0] satisfies Vec2,
       swells: [] as Swell[],
       quiet: 0,
       seen: null as typeof settings | null,
@@ -495,41 +495,41 @@ export default function GradientWaves({
     const render = (reduced: boolean) => {
       const s = settingsRef.current;
       gl.viewport(0, 0, state.width, state.height);
-      gl.uniform2f(u.uResolution, state.width, state.height);
-      gl.uniform1f(u.uTime, state.time);
-      gl.uniform1f(u.uClock, state.clock);
-      gl.uniform1f(u.uAmplitude, s.amplitude);
-      gl.uniform1f(u.uWaveScale, s.waveScale);
-      gl.uniform1f(u.uWaveRatio, s.waveRatio);
-      gl.uniform1f(u.uSwell, s.swell);
-      gl.uniform1f(u.uTurbulence, s.turbulence);
-      gl.uniform1f(u.uHeight, s.height);
-      gl.uniform1f(u.uTilt, s.tilt);
-      gl.uniform1f(u.uZoom, s.zoom);
-      gl.uniform2f(u.uLook, state.look[0], state.look[1]);
-      gl.uniform1f(u.uFogDepth, s.fogDepth);
-      gl.uniform1f(u.uBrightness, s.brightness);
-      gl.uniform1f(u.uOpacity, s.opacity);
-      gl.uniform1f(u.uGrain, s.grain);
-      gl.uniform3fv(u.uHorizon, s.horizon);
-      gl.uniform3fv(u.uWave, s.wave);
-      gl.uniform3fv(u.uCrest, s.crest);
-      const paperColor = s.paper ?? [0, 0, 0];
-      gl.uniform3f(u.uBackground, paperColor[0], paperColor[1], paperColor[2]);
-      gl.uniform1f(u.uOpaque, s.paper ? 1 : 0);
-      gl.uniform1f(u.uLight, s.lightMode ? 1 : 0);
+      gl.uniform2f(uniform("uResolution"), state.width, state.height);
+      gl.uniform1f(uniform("uTime"), state.time);
+      gl.uniform1f(uniform("uClock"), state.clock);
+      gl.uniform1f(uniform("uAmplitude"), s.amplitude);
+      gl.uniform1f(uniform("uWaveScale"), s.waveScale);
+      gl.uniform1f(uniform("uWaveRatio"), s.waveRatio);
+      gl.uniform1f(uniform("uSwell"), s.swell);
+      gl.uniform1f(uniform("uTurbulence"), s.turbulence);
+      gl.uniform1f(uniform("uHeight"), s.height);
+      gl.uniform1f(uniform("uTilt"), s.tilt);
+      gl.uniform1f(uniform("uZoom"), s.zoom);
+      gl.uniform2f(uniform("uLook"), state.look[0], state.look[1]);
+      gl.uniform1f(uniform("uFogDepth"), s.fogDepth);
+      gl.uniform1f(uniform("uBrightness"), s.brightness);
+      gl.uniform1f(uniform("uOpacity"), s.opacity);
+      gl.uniform1f(uniform("uGrain"), s.grain);
+      gl.uniform3fv(uniform("uHorizon"), s.horizon);
+      gl.uniform3fv(uniform("uWave"), s.wave);
+      gl.uniform3fv(uniform("uCrest"), s.crest);
+      const [red, green, blue] = s.paper ?? ([0, 0, 0] satisfies RGB);
+      gl.uniform3f(uniform("uBackground"), red, green, blue);
+      gl.uniform1f(uniform("uOpaque"), s.paper ? 1 : 0);
+      gl.uniform1f(uniform("uLight"), s.lightMode ? 1 : 0);
       const elevation = 0.52;
       const angle = s.lightAngle + state.steer[0] * s.mouseStrength * 2;
       const altitude = elevation - state.steer[1] * s.mouseStrength * 0.7;
       gl.uniform3f(
-        u.uSun,
+        uniform("uSun"),
         Math.cos(altitude) * Math.cos(angle),
         Math.cos(altitude) * Math.sin(angle),
         Math.sin(altitude),
       );
-      gl.uniform1f(u.uRelief, s.relief);
-      gl.uniform1f(u.uSheen, s.sheen);
-      gl.uniform1f(u.uSteps, s.steps);
+      gl.uniform1f(uniform("uRelief"), s.relief);
+      gl.uniform1f(uniform("uSheen"), s.sheen);
+      gl.uniform1f(uniform("uSteps"), s.steps);
       const slope =
         s.amplitude *
         ((s.waveScale / 7) * (1 + Math.abs(s.swell) / 20) +
@@ -538,7 +538,7 @@ export default function GradientWaves({
       const shown = Math.min(1, progress / 0.22);
       const crest = 160 * (3 / 160) ** easeInOut(Math.max(0, (progress - 0.1) / 0.9));
       const settle = clamp((progress - 0.75) / 0.25, 0, 1);
-      gl.uniform3f(u.uIntro, shown * shown * (3 - 2 * shown), crest, 1 - settle * settle * (3 - 2 * settle));
+      gl.uniform3f(uniform("uIntro"), shown * shown * (3 - 2 * shown), crest, 1 - settle * settle * (3 - 2 * settle));
       swellData.fill(0);
       let swellPeak = 0;
       state.swells.forEach((swell, index) => {
@@ -549,9 +549,9 @@ export default function GradientWaves({
         swellData.set([swell.x - age * 12, swell.y, lift], index * 3);
         swellPeak = Math.max(swellPeak, lift);
       });
-      gl.uniform3fv(u.uSwells, swellData);
-      gl.uniform1f(u.uSwellWidth, SWELL_WIDTH);
-      gl.uniform1f(u.uStride, 0.9 / Math.max(1, (slope + (swellPeak * 0.86) / SWELL_WIDTH) / 1.5));
+      gl.uniform3fv(uniform("uSwells"), swellData);
+      gl.uniform1f(uniform("uSwellWidth"), SWELL_WIDTH);
+      gl.uniform1f(uniform("uStride"), 0.9 / Math.max(1, (slope + (swellPeak * 0.86) / SWELL_WIDTH) / 1.5));
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -569,7 +569,7 @@ export default function GradientWaves({
       if (!s.paused && !reduced) state.time += dt * s.speed;
 
       const steering = s.mouseInteraction && state.inside && !reduced;
-      const target = steering ? state.pointer : [0.5, 0.5];
+      const target: Vec2 = steering ? state.pointer : [0.5, 0.5];
       const ease = 1 - Math.exp(-dt / 0.45);
       const goalX = (target[0] - 0.5) * s.parallaxStrength * 0.35;
       const goalY = (target[1] - 0.5) * s.parallaxStrength * 0.18;

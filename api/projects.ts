@@ -1,7 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { execute, row, rows } from "./db.js";
+import { devUserEmail, devUserId, isDev, workosApiBaseUrl, workosClientId } from "./env.js";
 import { resolveWorkOSUserEmail } from "./workos-user.js";
-import { isDev, devUserId, devUserEmail, workosClientId, workosApiBaseUrl } from "./env.js";
 
 type HeaderValue = string | string[] | undefined;
 type ApiRequest = { method?: string; url?: string; headers: Record<string, HeaderValue>; body?: unknown };
@@ -36,6 +36,7 @@ type ProjectRecord = {
 
 const FREE_PROJECT_LIMIT = 25;
 const projectLimit = isDev ? Number.POSITIVE_INFINITY : FREE_PROJECT_LIMIT;
+const PROJECT_NOT_FOUND = { ok: false, error: "Project not found." };
 let jwksCache: {
   clientId: string;
   baseUrl: string;
@@ -93,11 +94,12 @@ async function readBody(req: ApiRequest): Promise<Buffer> {
 async function authenticate(req: ApiRequest) {
   const config = await workosJwks();
   if (!config) throw Object.assign(new Error("WorkOS client is not configured."), { status: 500 });
-  const match = (header(req, "authorization") ?? "").match(/^Bearer\s+(.+)$/i);
-  if (!match) throw Object.assign(new Error("Authentication required: missing Bearer access token."), { status: 401 });
+  const accessToken = (header(req, "authorization") ?? "").match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!accessToken)
+    throw Object.assign(new Error("Authentication required: missing Bearer access token."), { status: 401 });
   let verified: Awaited<ReturnType<typeof jwtVerify>>;
   try {
-    verified = await jwtVerify(match[1], config.jwks);
+    verified = await jwtVerify(accessToken, config.jwks);
   } catch (error) {
     const detail = error instanceof Error ? error.message : "invalid token";
     throw Object.assign(new Error(`Authentication failed: ${detail}`), { status: 401 });
@@ -115,7 +117,9 @@ async function authenticate(req: ApiRequest) {
         : tokenAudience;
   if (tokenClientId && tokenClientId !== config.clientId) {
     throw Object.assign(
-      new Error(`Access token was issued for WorkOS client ${tokenClientId}, not configured client ${config.clientId}.`),
+      new Error(
+        `Access token was issued for WorkOS client ${tokenClientId}, not configured client ${config.clientId}.`,
+      ),
       { status: 401 },
     );
   }
@@ -209,7 +213,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   }
 
   try {
-    const pathname = (req.url ?? "").split("?")[0];
+    const [pathname = ""] = (req.url ?? "").split("?");
     const profileMatch = pathname.match(/^\/([a-f0-9]{32})\/profile\/?$/);
     if (profileMatch && req.method === "GET") {
       const hash = profileMatch[1];
@@ -251,13 +255,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       if (raw.length > 6 * 1024 * 1024)
         return sendJson(res, 413, { ok: false, error: "Project payload is too large." });
       const project = validateProject(JSON.parse(raw.toString("utf8")));
+      const existing = (await execute("SELECT user_id FROM projects WHERE id = ?", [project.id])).rows[0];
+      if (existing && existing.user_id !== auth.userId) return sendJson(res, 404, PROJECT_NOT_FOUND);
       const countRow = row<{ count: number }>(
         (await execute("SELECT COUNT(*) AS count FROM projects WHERE user_id = ?", [auth.userId])).rows[0],
       ) ?? { count: 0 };
       const count = countRow.count;
-      const existing = (
-        await execute("SELECT id FROM projects WHERE id = ? AND user_id = ?", [project.id, auth.userId])
-      ).rows[0];
       if (!existing && count >= projectLimit)
         return sendJson(res, 403, {
           ok: false,
@@ -265,10 +268,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           limit: projectLimit,
           count,
         });
-      await execute(
+      const saved = await execute(
         `INSERT INTO projects(id,user_id,name,created_at,updated_at,presentation,node_count,compression_codec,compression_data,compression_original_size,workspace_id)
         VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,updated_at=excluded.updated_at,presentation=excluded.presentation,node_count=excluded.node_count,
-         compression_codec=excluded.compression_codec,compression_data=excluded.compression_data,compression_original_size=excluded.compression_original_size,workspace_id=excluded.workspace_id`,
+         compression_codec=excluded.compression_codec,compression_data=excluded.compression_data,compression_original_size=excluded.compression_original_size,workspace_id=excluded.workspace_id
+        WHERE projects.user_id = excluded.user_id`,
         [
           project.id,
           auth.userId,
@@ -283,6 +287,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           project.workspaceId ?? null,
         ],
       );
+      if (saved.rowsAffected === 0) return sendJson(res, 404, PROJECT_NOT_FOUND);
       return sendJson(res, 200, { ok: true, project });
     }
 

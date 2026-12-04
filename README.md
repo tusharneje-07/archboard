@@ -9,7 +9,15 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite. Production checks are available with `npm run lint` and `npm run build`.
+Open the local URL printed by Vite.
+
+## Development and testing
+
+Run `npm run verify` before handing off changes. It runs Biome checks, the project-wide TypeScript check, Vitest, and the Vite production build. Run `npm run typecheck` on its own to check the app (including tests), API handlers, Vite and Vitest configs, and TypeScript scripts.
+
+`npm test` runs the Vitest characterization tests for diagram normalization, JSON Patch handling, deflate, and legacy Huffman compression. Use `npm run test:watch` while editing. The [CI workflow](.github/workflows/ci.yml) runs `npm ci` and `npm run verify` on pushes and pull requests.
+
+The app-level [ErrorBoundary](src/components/AppErrorBoundary.tsx) shows a reload screen when React catches an error in the app or its auth providers. Reloading can discard unsaved changes.
 
 ## Authentication and persistent storage
 

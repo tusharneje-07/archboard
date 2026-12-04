@@ -335,6 +335,7 @@ const TechText = ({
       });
       const firstLine = lineLayouts[0];
       const lastLine = lineLayouts[lineLayouts.length - 1];
+      if (!firstLine || !lastLine) throw new Error("Text layout requires at least one line.");
       const left = Math.min(...lineLayouts.map((line) => line.left));
       const right = Math.max(...lineLayouts.map((line) => line.right));
       const top = Math.min(...lineLayouts.map((line) => line.top));
@@ -374,6 +375,7 @@ const TechText = ({
       let glyphIndex = 0;
       textLines.forEach((line, lineIndex) => {
         const lineLayout = lineLayouts[lineIndex];
+        if (!lineLayout) return;
         let prefix = "";
         Array.from(line).forEach((char) => {
           const index = glyphIndex;
@@ -554,10 +556,10 @@ const TechText = ({
 
       for (let j = 0; j < 2; j++) {
         const head = (pulse * 0.42 * s.speed + j * 0.5) * perimeter;
-        for (let i = 0; i < 4; i++) {
+        for (const [i, opacity] of [0.95, 0.55, 0.32, 0.16].entries()) {
           const [x, y] = perimeterPoint(head - i * 6, w, h);
           const size = i === 0 ? 3 : 2;
-          ctx.globalAlpha = a * [0.95, 0.55, 0.32, 0.16][i];
+          ctx.globalAlpha = a * opacity;
           ctx.fillRect(Math.round(x - size / 2), Math.round(y - size / 2), size, size);
         }
       }
@@ -600,12 +602,13 @@ const TechText = ({
       ctx.stroke();
 
       ctx.beginPath();
-      for (const [cx, cy] of [
+      const corners = [
         [x1, y1],
         [x2, y1],
         [x2, y2],
         [x1, y2],
-      ]) {
+      ] as const;
+      for (const [cx, cy] of corners) {
         ctx.rect(Math.round(cx) - 2, Math.round(cy) - 2, 5, 5);
       }
       ctx.globalAlpha = 0.95 * a;
@@ -682,7 +685,7 @@ const TechText = ({
       const hit = new Uint8Array(cols * rows);
       for (let py = 0; py < h; py++) {
         for (let px = 0; px < w; px++) {
-          if (data[(py * w + px) * 4 + 3] < 24) continue;
+          if ((data[(py * w + px) * 4 + 3] ?? 0) < 24) continue;
           const cx = Math.floor((art.left + px / dpr - gx) / size);
           const cy = Math.floor((art.top + py / dpr - gy) / size);
           hit[cy * cols + cx] = 1;
@@ -850,9 +853,10 @@ const TechText = ({
       presence = approach(presence, s.reveal === "area" && active && dragging < 0 ? 1 : 0, dt, 0.16);
 
       for (let k = kicks.length - 1; k >= 0; k--) {
-        if (kicks[k].at > pulse) continue;
-        const glyph = glyphs[kicks[k].index];
-        if (glyph) glyph.velocity.y -= kicks[k].velocity;
+        const kick = kicks[k];
+        if (!kick || kick.at > pulse) continue;
+        const glyph = glyphs[kick.index];
+        if (glyph) glyph.velocity.y -= kick.velocity;
         kicks.splice(k, 1);
       }
 
@@ -896,8 +900,8 @@ const TechText = ({
       }
 
       const focus = introducing ? typing : dragging >= 0 ? dragging : active ? glyphAt(lens.x, lens.y) : -1;
-      if (focus >= 0 && s.selection) {
-        const glyph = glyphs[focus];
+      const glyph = glyphs[focus];
+      if (glyph && s.selection) {
         const bx1 = glyph.box.x1 + glyph.offset.x - 6;
         const by1 = glyph.box.y1 + glyph.offset.y - 6;
         const bx2 = glyph.box.x2 + glyph.offset.x + 6;
@@ -915,7 +919,7 @@ const TechText = ({
         frame.y2 = approach(frame.y2, by2, dt, glide);
         frame.index = focus;
       }
-      frame.alpha = approach(frame.alpha, focus >= 0 && s.selection ? 1 : 0, dt, 0.1);
+      frame.alpha = approach(frame.alpha, glyph && s.selection ? 1 : 0, dt, 0.1);
 
       glyphs.forEach((glyph, i) => {
         const target = introducing
@@ -1036,10 +1040,11 @@ const TechText = ({
       press.y = pointer.y;
       press.time = performance.now();
       press.index = index;
-      if (s?.draggable && index >= 0) {
+      const glyph = glyphs[index];
+      if (s?.draggable && glyph) {
         dragging = index;
-        grab.x = pointer.x - glyphs[index].offset.x;
-        grab.y = pointer.y - glyphs[index].offset.y;
+        grab.x = pointer.x - glyph.offset.x;
+        grab.y = pointer.y - glyph.offset.y;
         container.setPointerCapture?.(e.pointerId);
       }
       wake();
@@ -1078,6 +1083,7 @@ const TechText = ({
     resizeObserver.observe(container);
     window.addEventListener("resize", resize, { passive: true });
     const intersectionObserver = new IntersectionObserver(([entry]) => {
+      if (!entry) return;
       visible = entry.isIntersecting;
       wake();
     });

@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { getOrCreateAuthToken } from "./auth-tokens.js";
 import { execute, row } from "./db.js";
+import { devProfileHash, devUserEmail, devUserId, isDev, workosApiBaseUrl, workosClientId } from "./env.js";
 import { resolveWorkOSUserEmail } from "./workos-user.js";
-import { isDev, devUserId, devUserEmail, devProfileHash, workosClientId, workosApiBaseUrl } from "./env.js";
 
 type HeaderValue = string | string[] | undefined;
 type ApiRequest = { method?: string; url?: string; headers: Record<string, HeaderValue> };
@@ -93,8 +93,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const clientId = workosClientId;
   const baseUrl = workosApiBaseUrl;
   if (!clientId) return sendJson(res, 500, { ok: false, error: "WorkOS client is not configured." });
-  const match = (header(req, "authorization") ?? "").match(/^Bearer\s+(.+)$/i);
-  if (!match) return sendJson(res, 401, { ok: false, error: "Authentication required." });
+  const accessToken = (header(req, "authorization") ?? "").match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!accessToken) return sendJson(res, 401, { ok: false, error: "Authentication required." });
 
   try {
     let jwksUrl = `${baseUrl}/sso/jwks/${clientId}`;
@@ -107,7 +107,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     } catch {
       /* Fallback issuer/JWKS configuration is used. */
     }
-    const accessToken = match[1];
     let verified: Awaited<ReturnType<typeof jwtVerify>>;
     try {
       verified = await jwtVerify(accessToken, createRemoteJWKSet(new URL(jwksUrl)));
@@ -132,7 +131,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const userId = typeof verified.payload.sub === "string" ? verified.payload.sub : "";
     if (!userId) return sendJson(res, 401, { ok: false, error: "Access token has no subject." });
 
-    const pathname = (req.url ?? "").split("?")[0];
+    const [pathname = ""] = (req.url ?? "").split("?");
     const requestUrl = new URL(req.url ?? "", "http://localhost");
     const routeHash =
       requestUrl.searchParams.get("profileHash") ?? pathname.match(/^\/([a-f0-9]{32})\/profile\/?$/)?.[1];

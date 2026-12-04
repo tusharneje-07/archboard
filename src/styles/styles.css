@@ -42,6 +42,7 @@ body {
   overflow: hidden;
 }
 body:has(.auth-shell),
+body:has(.app-error),
 body:has(.root-entry),
 body:has(.profile-page),
 body:has(.presentation-shell) {
@@ -63,6 +64,30 @@ button {
   background: none;
   color: inherit;
   cursor: pointer;
+}
+.app-error {
+  display: grid;
+  min-height: 100dvh;
+  align-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  text-align: center;
+}
+.app-error h1,
+.app-error p {
+  margin: 0;
+}
+.app-error button {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border-radius: var(--control-radius);
+  background: #17313d;
+  color: #fff;
+}
+.app-error button:focus-visible {
+  outline: 2px solid #17313d;
+  outline-offset: 3px;
 }
 .app-shell {
   height: 100vh;
@@ -2903,7 +2928,9 @@ h2 {
   bottom: clamp(1rem, 3vw, 2rem);
   z-index: 4;
   color: rgb(244 255 255 / 62%);
-  font: 0.7rem "DM Mono", monospace;
+  font:
+    0.7rem "DM Mono",
+    monospace;
   letter-spacing: 0.04em;
 }
 .auth-actions .primary.auth-cta {

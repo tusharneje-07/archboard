@@ -131,9 +131,10 @@ export function AssistantSettings({
         if (connection.connected && method === "chatgpt") {
           try {
             const accountModels = await module.availableChatGPTAssistantModels();
-            if (accountModels.length) {
+            const [firstModel] = accountModels;
+            if (firstModel !== undefined) {
               openAIModels = accountModels;
-              if (!accountModels.includes(defaults.openai)) defaults.openai = accountModels[0];
+              if (!accountModels.includes(defaults.openai)) defaults.openai = firstModel;
             } else {
               accountError =
                 "You're signed in, but none of the models available to this account are in Archboard's tool-capable model list.";
@@ -341,7 +342,8 @@ export function AssistantSettings({
       setRedirectUri("");
       setCallbackUrl("");
       const accountModels = await module.availableChatGPTAssistantModels();
-      if (!accountModels.length) {
+      const [firstModel] = accountModels;
+      if (firstModel === undefined) {
         setModels((current) => ({ ...current, openai: [] }));
         setError(
           "You're signed in, but none of the models available to this account are in Archboard's tool-capable model list.",
@@ -349,7 +351,7 @@ export function AssistantSettings({
         return;
       }
       const currentModel = modelByProviderRef.current.openai;
-      const selected = accountModels.includes(currentModel) ? currentModel : accountModels[0];
+      const selected = accountModels.includes(currentModel) ? currentModel : firstModel;
       setModels((current) => ({ ...current, openai: accountModels }));
       setModelByProvider((current) => ({ ...current, openai: selected }));
       notify({ provider: "openai", model: selected });

@@ -16,10 +16,10 @@ type HuffmanNode = {
 
 function buildTree(bytes: Uint8Array) {
   const frequencies = new Uint32Array(256);
-  for (const byte of bytes) frequencies[byte] += 1;
+  for (const byte of bytes) frequencies[byte] = (frequencies[byte] ?? 0) + 1;
   const nodes: HuffmanNode[] = [];
-  for (let symbol = 0; symbol < frequencies.length; symbol += 1) {
-    if (frequencies[symbol] > 0) nodes.push({ frequency: frequencies[symbol], symbol });
+  for (const [symbol, frequency] of frequencies.entries()) {
+    if (frequency > 0) nodes.push({ frequency, symbol });
   }
   if (!nodes.length) return null;
   while (nodes.length > 1) {
@@ -56,6 +56,7 @@ function deserializeTree(bytes: Uint8Array) {
     if (marker === 1) {
       const symbol = bytes[index];
       index += 1;
+      if (symbol === undefined) throw new Error("Invalid Huffman tree.");
       return { frequency: 0, symbol };
     }
     if (marker !== 0) throw new Error("Invalid Huffman tree.");
@@ -99,7 +100,8 @@ export function huffmanCompress(input: string): HuffmanCompressed {
     const code = codes.get(byte);
     if (!code) throw new Error("Missing Huffman code.");
     for (const bit of code) {
-      if (bit === "1") data[bitIndex >> 3] |= 1 << (7 - (bitIndex & 7));
+      const byteIndex = bitIndex >> 3;
+      if (bit === "1") data[byteIndex] = (data[byteIndex] ?? 0) | (1 << (7 - (bitIndex & 7)));
       bitIndex += 1;
     }
   }
@@ -124,7 +126,9 @@ export function huffmanDecompress(compressed: HuffmanCompressed): string {
   let bitIndex = 0;
   let node = root;
   while (outputIndex < output.length && bitIndex < compressed.bitLength) {
-    const bit = (dataBytes[bitIndex >> 3] >> (7 - (bitIndex & 7))) & 1;
+    const byte = dataBytes[bitIndex >> 3];
+    if (byte === undefined) throw new Error("Invalid Huffman data.");
+    const bit = (byte >> (7 - (bitIndex & 7))) & 1;
     bitIndex += 1;
     if (!node.left || !node.right) throw new Error("Invalid Huffman tree.");
     node = bit ? node.right : node.left;

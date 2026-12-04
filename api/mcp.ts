@@ -1,5 +1,5 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { isAbsolute, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import sharp from "sharp";
@@ -21,6 +21,8 @@ type DiagramEdge = {
   target: string;
   sourceHandle?: string;
   targetHandle?: string;
+  markerStart?: unknown;
+  markerEnd?: unknown;
   data?: Record<string, unknown>;
 };
 type Diagram = { nodes: DiagramNode[]; edges: DiagramEdge[] };
@@ -28,6 +30,18 @@ type Warning = { code: string; path: string; message: string };
 type Point = { x: number; y: number };
 type Box = { x: number; y: number; width: number; height: number };
 type FlatNode = { node: DiagramNode; position: Point; width: number; height: number; box: Box };
+type LocalArtifactWriter = (filename: string, bytes: Uint8Array) => Promise<string>;
+type ToolContent = { type: "text"; text: string } | { type: "image"; mimeType: string; data: string };
+
+const MAX_NODES = 200;
+const MAX_EDGES = 400;
+const MAX_OPERATIONS = 100;
+const MAX_DIAGRAM_STRING_BYTES = 512 * 1024;
+const MAX_REQUEST_BODY_BYTES = 1024 * 1024;
+const MAX_RASTER_AXIS = 4_096;
+const MAX_RASTER_PIXELS = 8_000_000;
+const MAX_WARNINGS = 500;
+const MAX_FILENAME_LENGTH = 128;
 
 const serverInstructions = `You are connected to Archboard, a local-first system architecture diagram renderer and editor.
 
@@ -47,19 +61,26 @@ Images and icons are optional. Do not add them unless the user explicitly reques
 
 layout: "auto" provides a deterministic lightweight DAG layout. Use layoutHints.rankDirection "LR" or "TB", optional clusterBy data key, and optional edgePriority. Manual coordinates remain the override when layout is "manual".
 
-Output options: format is png, jpg, svg, or json; mode is render or validate; strict defaults to true and blocks inaccurate output when warnings exist; filePath writes the artifact on the server and returns path, width, and height metadata; png_bytes: "base64" includes PNG bytes in the tool result.`;
+Output options: format is png, jpg, svg, or json; mode is render or validate; strict defaults to true and blocks inaccurate output when warnings exist; filePath accepts a simple filename matching the output format on the local server only (hosted servers return the inline artifact); png_bytes: "base64" includes PNG bytes in the tool result.`;
 
 const inputSchema = z.object({
   diagram: z.union([
     z.string().describe("A JSON string containing {nodes, edges}"),
-    z.object({ nodes: z.array(z.unknown()), edges: z.array(z.unknown()) }).describe("An Archboard diagram object"),
+    z
+      .object({ nodes: z.array(z.unknown()).max(MAX_NODES), edges: z.array(z.unknown()).max(MAX_EDGES) })
+      .describe("An Archboard diagram object"),
   ]),
   format: z.enum(["png", "jpg", "svg", "json"]).default("png").describe("Output format. Defaults to png."),
   mode: z
     .enum(["render", "validate"])
     .default("render")
     .describe("Validate returns geometry and warnings without rendering an image."),
-  filePath: z.string().optional().describe("Optional local/server output path. Use /tmp in hosted environments."),
+  filePath: z
+    .string()
+    .optional()
+    .describe(
+      "Local-only output filename (not a path), with an extension matching the format. Hosted output is inline.",
+    ),
   png_bytes: z
     .enum(["base64"])
     .optional()
@@ -74,6 +95,7 @@ const inputSchema = z.object({
     .optional(),
   operations: z
     .array(z.record(z.string(), z.unknown()))
+    .max(MAX_OPERATIONS, `operations must contain at most ${MAX_OPERATIONS} entries`)
     .optional()
     .describe(
       "Optional incremental operations: add_node, move_node, update_node, remove_node, add_edge, update_edge, remove_edge.",
@@ -164,37 +186,64 @@ const safeColor = (value: unknown, fallback: string) => {
     ? color
     : fallback;
 };
-const stripHtml = (value: string) => value.replace(/<[^>]*>/g, "");
+function stripHtml(value: string) {
+  const parts: string[] = [];
+  let start = 0;
+  for (let open = value.indexOf("<"); open !== -1; open = value.indexOf("<", start)) {
+    const close = value.indexOf(">", open + 1);
+    if (close === -1) break;
+    parts.push(value.slice(start, open));
+    start = close + 1;
+  }
+  parts.push(value.slice(start));
+  return parts.join("");
+}
 const displayLabel = (value: unknown) => stripHtml(stringValue(value, "")).replace(/\\n/g, "\n");
 const labelLines = (value: string) => value.split(/\r?\n/);
+const longestLine = (lines: string[]) => lines.reduce((width, line) => Math.max(width, line.length), 0);
+
+function assertDiagramSize(nodeCount: number, edgeCount: number) {
+  if (nodeCount > MAX_NODES) throw new Error(`diagram must contain at most ${MAX_NODES} nodes`);
+  if (edgeCount > MAX_EDGES) throw new Error(`diagram must contain at most ${MAX_EDGES} edges`);
+}
 
 function normalizeDiagram(value: unknown): Diagram {
-  const parsed = typeof value === "string" ? JSON.parse(value) : value;
+  if (typeof value === "string" && Buffer.byteLength(value, "utf8") > MAX_DIAGRAM_STRING_BYTES) {
+    throw new Error("Diagram JSON string exceeds 512 KiB.");
+  }
+  const parsed: unknown = typeof value === "string" ? JSON.parse(value) : value;
   if (
     !parsed ||
     typeof parsed !== "object" ||
-    !Array.isArray((parsed as { nodes?: unknown }).nodes) ||
-    !Array.isArray((parsed as { edges?: unknown }).edges)
+    !("nodes" in parsed) ||
+    !Array.isArray(parsed.nodes) ||
+    !("edges" in parsed) ||
+    !Array.isArray(parsed.edges)
   )
     throw new Error("diagram must contain nodes and edges arrays");
+  assertDiagramSize(parsed.nodes.length, parsed.edges.length);
   return {
-    nodes: (parsed as { nodes: DiagramNode[] }).nodes.map((node) => ({ ...node, data: { ...(node.data ?? {}) } })),
-    edges: (parsed as { edges: DiagramEdge[] }).edges.map((edge) => ({ ...edge, data: { ...(edge.data ?? {}) } })),
+    nodes: (parsed.nodes as DiagramNode[]).map((node) => ({ ...node, data: { ...(node.data ?? {}) } })),
+    edges: (parsed.edges as DiagramEdge[]).map((edge) => ({ ...edge, data: { ...(edge.data ?? {}) } })),
   };
 }
 
 function applyOperations(diagram: Diagram, operations: Record<string, unknown>[] = []) {
+  if (operations.length > MAX_OPERATIONS) throw new Error(`operations must contain at most ${MAX_OPERATIONS} entries`);
+  if (operations.length === 0) return diagram;
   const next: Diagram = {
     nodes: diagram.nodes.map((node) => ({ ...node, data: { ...(node.data ?? {}) } })),
     edges: diagram.edges.map((edge) => ({ ...edge, data: { ...(edge.data ?? {}) } })),
   };
   for (const operation of operations) {
     const op = stringValue(operation.op, "");
-    if (op === "add_node" && operation.node && typeof operation.node === "object")
+    if (op === "add_node" && operation.node && typeof operation.node === "object") {
+      assertDiagramSize(next.nodes.length + 1, next.edges.length);
       next.nodes.push(operation.node as DiagramNode);
-    else if (op === "add_edge" && operation.edge && typeof operation.edge === "object")
+    } else if (op === "add_edge" && operation.edge && typeof operation.edge === "object") {
+      assertDiagramSize(next.nodes.length, next.edges.length + 1);
       next.edges.push(operation.edge as DiagramEdge);
-    else if (op === "move_node") {
+    } else if (op === "move_node") {
       const node = next.nodes.find((item) => item.id === operation.id);
       if (node)
         node.position = {
@@ -215,10 +264,7 @@ function applyOperations(diagram: Diagram, operations: Record<string, unknown>[]
   return next;
 }
 
-function applyAutoLayout(
-  diagram: Diagram,
-  hints: { rankDirection?: "LR" | "TB"; clusterBy?: string; edgePriority?: Record<string, number> } = {},
-) {
+function applyAutoLayout(diagram: Diagram, hints: z.input<NonNullable<typeof inputSchema.shape.layoutHints>> = {}) {
   const direction = hints.rankDirection ?? "LR";
   const ranks = new Map(diagram.nodes.map((node) => [node.id, 0]));
   for (let pass = 0; pass < diagram.nodes.length; pass++)
@@ -247,10 +293,8 @@ function applyAutoLayout(
     nodes: sortedGroups.flatMap(([rank, group]) =>
       [...group]
         .sort((a, b) => clusterFor(a).localeCompare(clusterFor(b)) || priorityFor(b) - priorityFor(a))
-        .map((node, index) => ({
+        .map(({ parentId: _parentId, extent: _extent, ...node }, index) => ({
           ...node,
-          parentId: undefined,
-          extent: undefined,
           position:
             direction === "LR"
               ? { x: Number(rank) * rankGap, y: index * itemGap }
@@ -300,7 +344,7 @@ function handlePoint(item: FlatNode, handle: string | undefined, target: boolean
 }
 
 function offsetPoint(point: Point & { side: string }, amount: number): Point & { side: string } {
-  const offsets: Record<string, Point> = {
+  const offsets: Record<string, Point> & { top: Point } = {
     left: { x: -amount, y: 0 },
     right: { x: amount, y: 0 },
     top: { x: 0, y: -amount },
@@ -311,7 +355,7 @@ function offsetPoint(point: Point & { side: string }, amount: number): Point & {
 }
 
 function curveControls(start: Point & { side: string }, end: Point & { side: string }) {
-  const outward: Record<string, Point> = {
+  const outward: Record<string, Point> & { top: Point } = {
     left: { x: -1, y: 0 },
     right: { x: 1, y: 0 },
     top: { x: 0, y: -1 },
@@ -381,22 +425,29 @@ function routePath(start: Point, end: Point, route: string) {
   return `M ${start.x} ${start.y} L ${end.x} ${end.y}`;
 }
 
-function pointOnRoute(points: Point[], at: number): Point {
-  const distance = points
-    .slice(1)
-    .reduce((sum, point, index) => sum + Math.hypot(point.x - points[index].x, point.y - points[index].y), 0);
+function routeSegments(points: Point[]) {
+  const segments: { from: Point; to: Point; length: number }[] = [];
+  let previous: Point | undefined;
+  for (const point of points) {
+    if (previous) {
+      segments.push({ from: previous, to: point, length: Math.hypot(point.x - previous.x, point.y - previous.y) });
+    }
+    previous = point;
+  }
+  return segments;
+}
+
+function pointOnRoute(segments: ReturnType<typeof routeSegments>, at: number, end: Point): Point {
+  const distance = segments.reduce((sum, segment) => sum + segment.length, 0);
   let remaining = distance * at;
-  for (let index = 1; index < points.length; index++) {
-    const from = points[index - 1],
-      to = points[index],
-      length = Math.hypot(to.x - from.x, to.y - from.y);
+  for (const { from, to, length } of segments) {
     if (remaining <= length) {
       const ratio = length ? remaining / length : 0;
       return { x: from.x + (to.x - from.x) * ratio, y: from.y + (to.y - from.y) * ratio };
     }
     remaining -= length;
   }
-  return points[points.length - 1];
+  return end;
 }
 
 function rectsOverlap(a: Box, b: Box, padding = 0) {
@@ -415,16 +466,25 @@ function segmentHitsBox(a: Point, b: Point, box: Box) {
   return maxX >= box.x && minX <= box.x + box.width && maxY >= box.y && minY <= box.y + box.height;
 }
 
-function analyzeDiagram(diagram: Diagram) {
+function analyzeDiagram(diagram: Diagram, items: FlatNode[]) {
   const warnings: Warning[] = [],
-    items = flattenNodes(diagram),
     byId = new Map(items.map((item) => [item.node.id, item]));
+  function addWarning(warning: Warning) {
+    if (warnings.length < MAX_WARNINGS) {
+      warnings.push(warning);
+    } else if (warnings.length === MAX_WARNINGS) {
+      warnings.push({
+        code: "warnings_truncated",
+        path: "diagram",
+        message: `Only the first ${MAX_WARNINGS} warnings are shown.`,
+      });
+    }
+  }
   const ids = new Set<string>();
   diagram.nodes.forEach((node, index) => {
-    if (!node.id)
-      warnings.push({ code: "missing_node_id", path: `nodes[${index}].id`, message: "Node id is required." });
+    if (!node.id) addWarning({ code: "missing_node_id", path: `nodes[${index}].id`, message: "Node id is required." });
     if (ids.has(node.id))
-      warnings.push({
+      addWarning({
         code: "duplicate_node_id",
         path: `nodes[${index}].id`,
         message: `Duplicate node id: ${node.id}.`,
@@ -432,20 +492,20 @@ function analyzeDiagram(diagram: Diagram) {
     ids.add(node.id);
     for (const key of Object.keys(node))
       if (!supportedNodeFields.has(key))
-        warnings.push({
+        addWarning({
           code: "unsupported_field",
           path: `nodes[${index}].${key}`,
           message: `${key} is not used by the MCP renderer.`,
         });
     for (const key of Object.keys(node.data ?? {}))
       if (!supportedDataFields.has(key))
-        warnings.push({
+        addWarning({
           code: "unsupported_field",
           path: `nodes[${index}].data.${key}`,
           message: `${key} is not used by the MCP renderer.`,
         });
     if (node.data?.html === true)
-      warnings.push({
+      addWarning({
         code: "html_ignored",
         path: `nodes[${index}].data.html`,
         message: "html ignored (label-only renderer).",
@@ -453,22 +513,20 @@ function analyzeDiagram(diagram: Diagram) {
     const label = displayLabel(node.data?.label),
       padding = numberValue(node.data?.padding, 12),
       availableWidth = numberValue(node.style?.width, numberValue(node.data?.width, 170)) - padding * 2,
-      estimatedWidth =
-        Math.max(...labelLines(label).map((line) => line.length)) * numberValue(node.data?.fontSize, 14) * 0.52 +
-        padding * 2;
+      estimatedWidth = longestLine(labelLines(label)) * numberValue(node.data?.fontSize, 14) * 0.52 + padding * 2;
     if (label && estimatedWidth > availableWidth)
-      warnings.push({
+      addWarning({
         code: "text_overflow",
         path: `nodes[${index}].data.label`,
         message: `Label is approximately ${Math.ceil(estimatedWidth)}px wide but the node content is only ${Math.max(0, Math.floor(availableWidth))}px wide; shorten the label, enlarge the node, or split the component.`,
       });
   });
-  for (let first = 0; first < items.length; first++)
-    for (let second = first + 1; second < items.length; second++) {
-      const a = items[first],
-        b = items[second];
+  for (const [first, a] of items.entries())
+    for (let second = first + 1; second < items.length && warnings.length <= MAX_WARNINGS; second++) {
+      const b = items[second];
+      if (!b) continue;
       if (a.node.data?.kind !== "container" && b.node.data?.kind !== "container" && rectsOverlap(a.box, b.box))
-        warnings.push({
+        addWarning({
           code: "node_overlap",
           path: "nodes",
           message: `Nodes ${a.node.id} and ${b.node.id} overlap; move them apart before rendering.`,
@@ -477,32 +535,32 @@ function analyzeDiagram(diagram: Diagram) {
   const edgeGeometry = diagram.edges.map((edge, index) => {
     for (const key of Object.keys(edge))
       if (!supportedEdgeFields.has(key))
-        warnings.push({
+        addWarning({
           code: "unsupported_field",
           path: `edges[${index}].${key}`,
           message: `${key} is not used by the MCP renderer.`,
         });
     for (const key of Object.keys(edge.data ?? {}))
       if (!supportedEdgeDataFields.has(key))
-        warnings.push({
+        addWarning({
           code: "unsupported_field",
           path: `edges[${index}].data.${key}`,
           message: `${key} is not used by the MCP renderer.`,
         });
     if (!byId.has(edge.source) || !byId.has(edge.target))
-      warnings.push({
+      addWarning({
         code: "missing_edge_node",
         path: `edges[${index}]`,
         message: `Edge references missing node: ${edge.source} -> ${edge.target}.`,
       });
     if (edge.sourceHandle && !sourceHandles.has(edge.sourceHandle))
-      warnings.push({
+      addWarning({
         code: "invalid_source_handle",
         path: `edges[${index}].sourceHandle`,
         message: `Invalid source handle: ${edge.sourceHandle}.`,
       });
     if (edge.targetHandle && !targetHandles.has(edge.targetHandle))
-      warnings.push({
+      addWarning({
         code: "invalid_target_handle",
         path: `edges[${index}].targetHandle`,
         message: `Invalid target handle: ${edge.targetHandle}; omit it for a top target.`,
@@ -514,25 +572,25 @@ function analyzeDiagram(diagram: Diagram) {
       route = ["straight", "orthogonal", "free"].includes(rawRoute) ? rawRoute : "straight",
       arrow = stringValue(data.arrow, "single");
     if (!["straight", "orthogonal", "free"].includes(rawRoute))
-      warnings.push({
+      addWarning({
         code: "invalid_route",
         path: `edges[${index}].data.route`,
         message: `Invalid route: ${rawRoute}. Use straight, orthogonal, or free.`,
       });
     if (!["none", "single", "double"].includes(arrow))
-      warnings.push({
+      addWarning({
         code: "invalid_arrow",
         path: `edges[${index}].data.arrow`,
         message: `Invalid arrow mode: ${arrow}. Use none, single, or double.`,
       });
     if (edge.markerStart && arrow !== "double")
-      warnings.push({
+      addWarning({
         code: "marker_mismatch",
         path: `edges[${index}].markerStart`,
         message: "markerStart requires data.arrow: double; omit it for none or single.",
       });
     if (edge.markerEnd && arrow === "none")
-      warnings.push({
+      addWarning({
         code: "marker_mismatch",
         path: `edges[${index}].markerEnd`,
         message: "markerEnd is not used when data.arrow is none.",
@@ -540,6 +598,7 @@ function analyzeDiagram(diagram: Diagram) {
     const start = source ? offsetPoint(handlePoint(source, edge.sourceHandle, false), 0) : { x: 0, y: 0, side: "top" },
       end = target ? offsetPoint(handlePoint(target, edge.targetHandle, true), 0) : { x: 0, y: 0, side: "top" },
       points = routePoints(start, end, route);
+    const segments = routeSegments(points);
     const rawAt = data.labelAt,
       at =
         typeof rawAt === "number"
@@ -549,34 +608,39 @@ function analyzeDiagram(diagram: Diagram) {
             : rawAt === "target"
               ? 0.8
               : 0.5;
-    const anchor = pointOnRoute(points, at),
+    const anchor = pointOnRoute(segments, at, points.at(-1) ?? end),
       label = displayLabel(data.label),
-      labelWidth = Math.min(220, Math.max(0, Math.max(...labelLines(label).map((line) => line.length)) * 6.2 + 14)),
+      lines = labelLines(label),
+      labelWidth = Math.min(220, Math.max(0, longestLine(lines) * 6.2 + 14)),
       labelBox = {
         x: anchor.x - labelWidth / 2,
-        y: anchor.y - (label ? labelLines(label).length * 10 : 0),
+        y: anchor.y - (label ? lines.length * 10 : 0),
         width: labelWidth,
-        height: label ? labelLines(label).length * 20 : 0,
+        height: label ? lines.length * 20 : 0,
       };
     if (label)
-      for (const item of items)
+      for (const item of items) {
+        if (warnings.length > MAX_WARNINGS) break;
         if (rectsOverlap(labelBox, item.box, 12))
-          warnings.push({
+          addWarning({
             code: "label_overlap",
             path: `edges[${index}].data.label`,
             message: `Label overlaps node ${item.node.id}; move it with data.labelAt, shorten it, or move the node.`,
           });
-    for (const item of items)
+      }
+    for (const item of items) {
+      if (warnings.length > MAX_WARNINGS) break;
       if (
         item.node.id !== edge.source &&
         item.node.id !== edge.target &&
-        points.slice(1).some((point, pointIndex) => segmentHitsBox(points[pointIndex], point, item.box))
+        segments.some(({ from, to }) => segmentHitsBox(from, to, item.box))
       )
-        warnings.push({
+        addWarning({
           code: "route_overlap",
           path: `edges[${index}]`,
           message: `Route intersects node ${item.node.id}; change handles, route, or node position.`,
         });
+    }
     return {
       id: edge.id ?? `${edge.source}-${edge.target}`,
       source: edge.source,
@@ -603,9 +667,8 @@ function analyzeDiagram(diagram: Diagram) {
   };
 }
 
-function renderSvg(diagram: Diagram, geometry: ReturnType<typeof analyzeDiagram>["geometry"]) {
-  const items = flattenNodes(diagram),
-    padding = 48,
+function canvasBounds(items: FlatNode[]) {
+  const padding = 48,
     maxX = Math.max(...items.map((item) => item.position.x + item.width), 720),
     maxY = Math.max(...items.map((item) => item.position.y + item.height), 480),
     minX = Math.min(...items.map((item) => item.position.x), 0),
@@ -614,6 +677,15 @@ function renderSvg(diagram: Diagram, geometry: ReturnType<typeof analyzeDiagram>
     height = Math.ceil(maxY - minY + padding * 2),
     tx = padding - minX,
     ty = padding - minY;
+  return { width, height, tx, ty };
+}
+
+function renderSvg(
+  diagram: Diagram,
+  items: FlatNode[],
+  geometry: ReturnType<typeof analyzeDiagram>["geometry"],
+  { width, height, tx, ty }: ReturnType<typeof canvasBounds>,
+) {
   const defs = `<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="context-stroke"/></marker></defs>`;
   const edgeSvg = geometry.edges
     .map((edge) => {
@@ -706,17 +778,7 @@ function renderSvg(diagram: Diagram, geometry: ReturnType<typeof analyzeDiagram>
       return `${shape}${image}${renderText(label, labelX, labelY, anchor, font, textColor, numberValue(data.textOpacity, 100) / 100, numberValue(data.fontSize, 14) * 1.2, "node-label")}`;
     })
     .join("");
-  return {
-    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><style>.edge-label{paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}</style>${defs}<g transform="translate(${tx} ${ty})">${edgeSvg}${nodeSvg}</g></svg>`,
-    width,
-    height,
-  };
-}
-
-function outputPath(filePath: string) {
-  const candidate = isAbsolute(filePath) ? filePath : resolve("/tmp", filePath);
-  if (!candidate.startsWith("/tmp/")) throw new Error("filePath must be inside /tmp for an unauthenticated server.");
-  return candidate;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><style>.edge-label{paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round}</style>${defs}<g transform="translate(${tx} ${ty})">${edgeSvg}${nodeSvg}</g></svg>`;
 }
 
 function renderText(
@@ -735,8 +797,93 @@ function renderText(
   return `<text x="${x}" y="${startY}" text-anchor="${anchor}" dominant-baseline="middle" ${font} fill="${fill}" fill-opacity="${opacity}" class="${className}">${lines.map((line, index) => `<tspan x="${x}" y="${startY + index * lineHeight}">${escapeXml(line)}</tspan>`).join("")}</text>`;
 }
 
-const handler = createMcpHandler(
-  () => {
+function validateArtifactFilename(filename: string, format: "png" | "jpg" | "svg") {
+  if (
+    filename.length > MAX_FILENAME_LENGTH ||
+    !/^[A-Za-z0-9]/.test(filename) ||
+    /[^A-Za-z0-9._-]/.test(filename) ||
+    !filename.endsWith(`.${format}`)
+  ) {
+    throw new Error(`filePath must be a simple .${format} filename of at most ${MAX_FILENAME_LENGTH} characters.`);
+  }
+  return filename;
+}
+
+export async function renderArchitectureDiagram(
+  { diagram, format, mode, filePath, png_bytes, layout, layoutHints, operations, strict }: z.infer<typeof inputSchema>,
+  writeLocalArtifact?: LocalArtifactWriter,
+): Promise<{ content: ToolContent[]; isError?: boolean }> {
+  try {
+    if (operations && operations.length > MAX_OPERATIONS) {
+      throw new Error(`operations must contain at most ${MAX_OPERATIONS} entries`);
+    }
+    let normalized = applyOperations(normalizeDiagram(diagram), operations);
+    if (layout === "auto") normalized = applyAutoLayout(normalized, layoutHints);
+    const items = flattenNodes(normalized);
+    const canvas = canvasBounds(items);
+    const { width, height } = canvas;
+    if (mode === "render" && (format === "png" || format === "jpg")) {
+      if (!(width > 0 && width <= MAX_RASTER_AXIS && height > 0 && height <= MAX_RASTER_AXIS)) {
+        throw new Error(`Raster dimensions must be between 1 and ${MAX_RASTER_AXIS} pixels per axis.`);
+      }
+      if (width * height > MAX_RASTER_PIXELS)
+        throw new Error(`Raster output exceeds the ${MAX_RASTER_PIXELS.toLocaleString("en-US")} pixel limit.`);
+    }
+    const { warnings, geometry } = analyzeDiagram(normalized, items);
+    if (mode === "validate")
+      return { content: [jsonText({ valid: warnings.length === 0, warnings, geometry, diagram: normalized })] };
+    if (strict && warnings.length)
+      return {
+        isError: true,
+        content: [
+          jsonText({
+            valid: false,
+            message: "Rendering blocked by validation warnings. Fix every warning and retry.",
+            warnings,
+            geometry,
+            diagram: normalized,
+          }),
+        ],
+      };
+
+    if (format === "json") return { content: [jsonText({ diagram: normalized, warnings, width, height })] };
+
+    const filename =
+      writeLocalArtifact && filePath !== undefined ? validateArtifactFilename(filePath, format) : undefined;
+    const svg = renderSvg(normalized, items, geometry, canvas);
+    const metadata = { format, width, height, warnings };
+    if (format === "svg") {
+      if (filename && writeLocalArtifact) {
+        const path = await writeLocalArtifact(filename, Buffer.from(svg));
+        return { content: [jsonText({ ...metadata, path })] };
+      }
+      return { content: [{ type: "text", text: svg }, jsonText(metadata)] };
+    }
+
+    const raster = sharp(Buffer.from(svg), { limitInputPixels: MAX_RASTER_PIXELS });
+    const bytes = await (format === "jpg" ? raster.jpeg({ quality: 92 }) : raster.png()).toBuffer();
+    const path = filename && writeLocalArtifact ? await writeLocalArtifact(filename, bytes) : undefined;
+    if (path && (format !== "png" || png_bytes !== "base64")) return { content: [jsonText({ ...metadata, path })] };
+    const image = {
+      type: "image" as const,
+      data: bytes.toString("base64"),
+      mimeType: format === "jpg" ? "image/jpeg" : "image/png",
+    };
+    return { content: [jsonText(path ? { ...metadata, path } : metadata), image] };
+  } catch (error) {
+    return {
+      isError: true,
+      content: [{ type: "text", text: error instanceof Error ? error.message : "Could not process diagram." }],
+    };
+  }
+}
+
+function jsonText(value: object) {
+  return { type: "text" as const, text: JSON.stringify(value, null, 2) };
+}
+
+function createServerFactory(writeLocalArtifact?: LocalArtifactWriter) {
+  return () => {
     const server = new McpServer(
       { name: "archboard", version: "1.1.0" },
       {
@@ -769,116 +916,41 @@ const handler = createMcpHandler(
           "FIRST read the archboard://skill resource. It is the complete, authoritative SKILL.md contract and must be followed exactly, including source/target handles, semantic source-to-target direction, marker behavior, and route geometry. Then validate, auto-layout, render, or incrementally edit an Archboard diagram. Strict validation is enabled by default and returns a repair report instead of an inaccurate image when nodes, labels, or routes overlap. Supports geometry, filePath, png_bytes: base64, labelAt, operations, and layout: auto.",
         inputSchema,
       },
-      async ({ diagram, format, mode, filePath, png_bytes, layout, layoutHints, operations, strict }) => {
-        try {
-          let normalized = applyOperations(normalizeDiagram(diagram), operations);
-          if (layout === "auto") normalized = applyAutoLayout(normalized, layoutHints);
-          const analysis = analyzeDiagram(normalized);
-          if (mode === "validate")
-            return {
-              content: [
-                {
-                  type: "text",
-                  text: JSON.stringify(
-                    {
-                      valid: analysis.warnings.length === 0,
-                      warnings: analysis.warnings,
-                      geometry: analysis.geometry,
-                      diagram: normalized,
-                    },
-                    null,
-                    2,
-                  ),
-                },
-              ],
-            };
-          if (strict && analysis.warnings.length)
-            return {
-              isError: true,
-              content: [
-                {
-                  type: "text",
-                  text: JSON.stringify(
-                    {
-                      valid: false,
-                      message: "Rendering blocked by validation warnings. Fix every warning and retry.",
-                      warnings: analysis.warnings,
-                      geometry: analysis.geometry,
-                      diagram: normalized,
-                    },
-                    null,
-                    2,
-                  ),
-                },
-              ],
-            };
-          const rendered = renderSvg(normalized, analysis.geometry);
-          if (format === "json")
-            return {
-              content: [
-                {
-                  type: "text",
-                  text: JSON.stringify(
-                    {
-                      diagram: normalized,
-                      warnings: analysis.warnings,
-                      width: rendered.width,
-                      height: rendered.height,
-                    },
-                    null,
-                    2,
-                  ),
-                },
-              ],
-            };
-          const source = new TextEncoder().encode(rendered.svg);
-          const bytes =
-            format === "svg"
-              ? new TextEncoder().encode(rendered.svg)
-              : format === "jpg"
-                ? await sharp(source).jpeg({ quality: 92 }).toBuffer()
-                : await sharp(source).png().toBuffer();
-          const mimeType = format === "svg" ? "image/svg+xml" : format === "jpg" ? "image/jpeg" : "image/png";
-          const metadata = { format, width: rendered.width, height: rendered.height, warnings: analysis.warnings };
-          if (filePath) {
-            const path = outputPath(filePath);
-            const fileMetadata = { ...metadata, path };
-            await writeFile(path, bytes);
-            return {
-              content: [
-                { type: "text", text: JSON.stringify(fileMetadata, null, 2) },
-                ...(format === "png" && png_bytes === "base64"
-                  ? [{ type: "image" as const, data: Buffer.from(bytes).toString("base64"), mimeType }]
-                  : []),
-              ],
-            };
-          }
-          if (format === "svg")
-            return {
-              content: [
-                { type: "text", text: rendered.svg },
-                { type: "text", text: JSON.stringify(metadata, null, 2) },
-              ],
-            };
-          return {
-            content: [
-              { type: "text", text: JSON.stringify(metadata, null, 2) },
-              { type: "image" as const, data: Buffer.from(bytes).toString("base64"), mimeType },
-            ],
-          };
-        } catch (error) {
-          return {
-            isError: true,
-            content: [{ type: "text", text: error instanceof Error ? error.message : "Could not process diagram." }],
-          };
-        }
-      },
+      (input) => renderArchitectureDiagram(input, writeLocalArtifact),
     );
     return server;
-  },
-  { legacy: "stateless" },
-);
+  };
+}
 
-const nodeHandler = toNodeHandler(handler);
-export default nodeHandler;
+export function createArchboardMcpHandler(writeLocalArtifact?: LocalArtifactWriter) {
+  const bodyLimit = { maxRequestBodySize: MAX_REQUEST_BODY_BYTES };
+  const handler = createMcpHandler(createServerFactory(writeLocalArtifact), { legacy: "stateless", ...bodyLimit });
+  return toNodeHandler(
+    {
+      async fetch(request, options) {
+        // The adapter recomputes content length for explicitly pre-parsed bodies.
+        if (
+          options?.parsedBody !== undefined &&
+          Number(request.headers.get("content-length")) > MAX_REQUEST_BODY_BYTES
+        ) {
+          return Response.json(
+            {
+              jsonrpc: "2.0",
+              error: {
+                code: -32000,
+                message: `Payload Too Large: Request body must not exceed ${MAX_REQUEST_BODY_BYTES} bytes`,
+              },
+              id: null,
+            },
+            { status: 413 },
+          );
+        }
+        return handler.fetch(request, options);
+      },
+    },
+    bodyLimit,
+  );
+}
+
+export default createArchboardMcpHandler();
 export { serverInstructions };

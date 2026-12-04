@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { execute, row, rows } from "./db.js";
+import { devProfileHash, devUserEmail, devUserId, isDev, workosApiBaseUrl, workosClientId } from "./env.js";
 import { resolveWorkOSUserEmail } from "./workos-user.js";
-import { isDev, devUserId, devUserEmail, devProfileHash, workosClientId, workosApiBaseUrl } from "./env.js";
 
 type HeaderValue = string | string[] | undefined;
 type ApiRequest = { method?: string; url?: string; headers: Record<string, HeaderValue>; body?: unknown };
@@ -89,9 +89,10 @@ function normalizeSvgArtifact(value: string) {
   let svg = value;
   const dataUri = value.match(/^data:([^,]*),([\s\S]*)$/i);
   if (dataUri) {
-    const metadata = dataUri[1].split(";").map((part) => part.trim().toLowerCase());
+    const [, header, payload] = dataUri;
+    if (header === undefined || payload === undefined) throw new Error("Invalid SVG artifact.");
+    const metadata = header.split(";").map((part) => part.trim().toLowerCase());
     if (metadata[0] !== "image/svg+xml") throw new Error("Invalid SVG artifact.");
-    const payload = dataUri[2];
     if (metadata.includes("base64")) {
       const encodedPayload = decodeURIComponent(payload);
       if (!/^[A-Za-z0-9+/]*={0,2}$/.test(encodedPayload) || encodedPayload.length % 4 === 1)
@@ -129,9 +130,9 @@ function normalizeSvgArtifact(value: string) {
 function parseArtifact(format: ShareFormat, data: string) {
   if (format === "png") {
     const match = data.match(/^data:([^,]*),([\s\S]*)$/i);
-    if (!match) throw new Error("Invalid PNG artifact.");
-    const metadata = match[1].toLowerCase();
-    const payload = match[2];
+    const [, header, payload] = match ?? [];
+    if (header === undefined || payload === undefined) throw new Error("Invalid PNG artifact.");
+    const metadata = header.toLowerCase();
     if (metadata !== "image/png;base64" || !/^[A-Za-z0-9+/=]+$/.test(payload)) throw new Error("Invalid PNG artifact.");
     if (Buffer.byteLength(payload, "utf8") > 10 * 1024 * 1024) throw new Error("Shared artifact exceeds 10 MB.");
     return payload;
@@ -154,26 +155,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const requestUrl = new URL(req.url ?? "/", "http://localhost");
   const path = requestUrl.pathname;
   const originalMatch = path.match(/^\/([a-f0-9]{32})\/live\/img\/(svg|png)\/([^/]+)\.(svg|png)\/?$/);
+  const [, originalHash, originalFormat, originalFilename] = originalMatch ?? [];
   const rewrittenHash = requestUrl.searchParams.get("profileHash");
   const rewrittenFormat = requestUrl.searchParams.get("format");
   const rewrittenFilename = requestUrl.searchParams.get("filename");
-  const rewrittenMatch =
-    rewrittenHash && (rewrittenFormat === "png" || rewrittenFormat === "svg") && rewrittenFilename
-      ? rewrittenFilename.match(/^(.+)\.(svg|png)$/)
-      : null;
+  const [, rewrittenName, rewrittenExtension] = rewrittenFilename?.match(/^(.+)\.(svg|png)$/) ?? [];
   const rewrittenPublicMatch =
     rewrittenHash &&
-    rewrittenFormat &&
-    rewrittenFilename &&
-    rewrittenMatch &&
+    rewrittenName &&
     (rewrittenFormat === "png" || rewrittenFormat === "svg") &&
-    rewrittenFormat === rewrittenMatch[2] &&
+    rewrittenFormat === rewrittenExtension &&
     /^[a-f0-9]{32}$/.test(rewrittenHash)
-      ? { hash: rewrittenHash, format: rewrittenFormat, filename: rewrittenMatch[1], extension: rewrittenMatch[2] }
+      ? { hash: rewrittenHash, format: rewrittenFormat, filename: rewrittenName }
       : null;
-  const publicMatch = originalMatch
-    ? { hash: originalMatch[1], format: originalMatch[2], filename: originalMatch[3], extension: originalMatch[4] }
-    : rewrittenPublicMatch;
+  const publicMatch =
+    originalHash && originalFilename && (originalFormat === "png" || originalFormat === "svg")
+      ? { hash: originalHash, format: originalFormat, filename: originalFilename }
+      : rewrittenPublicMatch;
   if (publicMatch && req.method === "GET") {
     try {
       const projectId = decodeURIComponent(publicMatch.filename);

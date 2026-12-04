@@ -6,12 +6,13 @@ function loadEnv() {
     const envFile = readFileSync(resolve(process.cwd(), ".env"), "utf8");
     for (const line of envFile.split(/\r?\n/)) {
       const match = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-      if (!match || process.env[match[1]]) continue;
-      let value = match[2];
+      const key = match?.[1];
+      let value = match?.[2];
+      if (!key || value === undefined || process.env[key]) continue;
       if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
         value = value.slice(1, -1);
       }
-      process.env[match[1]] = value;
+      process.env[key] = value;
     }
   } catch {
     // Hosting platforms provide process.env directly.

@@ -32,7 +32,9 @@ export async function authenticatedProjectRequest<T>(
       token = await getAccessToken({ forceRefresh: true });
     } catch {
       throw Object.assign(
-        new Error(`Authentication failed before project request: ${error instanceof Error ? error.message : "could not obtain access token"}`),
+        new Error(
+          `Authentication failed before project request: ${error instanceof Error ? error.message : "could not obtain access token"}`,
+        ),
         { status: 401 },
       );
     }
@@ -40,7 +42,8 @@ export async function authenticatedProjectRequest<T>(
   if (!token) {
     token = await getAccessToken({ forceRefresh: true }).catch(() => null);
   }
-  if (!token) throw Object.assign(new Error("Authentication required: WorkOS returned no access token."), { status: 401 });
+  if (!token)
+    throw Object.assign(new Error("Authentication required: WorkOS returned no access token."), { status: 401 });
 
   const request = async (accessToken: string) => {
     const headers = new Headers(init.headers);
@@ -55,10 +58,10 @@ export async function authenticatedProjectRequest<T>(
     const payload = (await response
       .json()
       .catch(() => ({ ok: false, error: "Project server returned invalid data." }))) as {
-    ok?: boolean;
-    error?: string;
-    limit?: number;
-    count?: number;
+      ok?: boolean;
+      error?: string;
+      limit?: number;
+      count?: number;
     } & T;
     return { response, payload };
   };
@@ -72,11 +75,14 @@ export async function authenticatedProjectRequest<T>(
   if (!response.ok) {
     console.error("[Archboard auth] project server response", { path, status: response.status, payload });
     const serverError = typeof payload.error === "string" ? payload.error.trim() : "";
-    const error = Object.assign(new Error(serverError || `Project server rejected ${path} (HTTP ${response.status}).`), {
-      status: response.status,
-      limit: payload.limit,
-      count: payload.count,
-    }) as ProjectLimitError;
+    const error = Object.assign(
+      new Error(serverError || `Project server rejected ${path} (HTTP ${response.status}).`),
+      {
+        status: response.status,
+        limit: payload.limit,
+        count: payload.count,
+      },
+    ) as ProjectLimitError;
     throw error;
   }
   return payload;

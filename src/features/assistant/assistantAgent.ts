@@ -4,7 +4,7 @@ import { createModels } from "@earendil-works/pi-ai/models";
 import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
 import { createRegistry, defineExtension, defineTool, Harness, section } from "@earendil-works/pi-durable";
 import { JsonlStorage } from "@earendil-works/pi-durable/storage/jsonl";
-import diagramSkill from "../SKILL.md?raw";
+import diagramSkill from "../../../SKILL.md?raw";
 import { idbVolume, openFiles } from "./assistantFiles";
 import {
   beginChatGPTSignIn,
@@ -398,7 +398,7 @@ export function assistantModelSupportsImages(provider: AssistantProvider, modelI
   return buildModels().getModel(provider, modelId)?.input.includes("image") ?? false;
 }
 export function assistantDefaultModel(provider: AssistantProvider) {
-  const preferred = ["gpt-4o-mini", "gpt-4o"];
+  const preferred = ["gpt-4o-mini", "gpt-4o"] as const;
   const available = availableAssistantModels(provider);
   return preferred.find((id) => available.includes(id)) ?? available[0] ?? preferred[0];
 }

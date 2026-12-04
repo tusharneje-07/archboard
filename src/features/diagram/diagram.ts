@@ -337,11 +337,10 @@ export function lintDiagram(diagram: Diagram): string[] {
     siblings.set(key, [...(siblings.get(key) ?? []), node]);
   }
   for (const group of siblings.values()) {
-    for (let first = 0; first < group.length; first++)
+    for (const [first, a] of group.entries())
       for (let second = first + 1; second < group.length; second++) {
-        const a = group[first],
-          b = group[second];
-        if (!isPoint(a.position) || !isPoint(b.position)) continue;
+        const b = group[second];
+        if (!b || !isPoint(a.position) || !isPoint(b.position)) continue;
         const aSize = nodeSize(a),
           bSize = nodeSize(b);
         if (![aSize.width, aSize.height, bSize.width, bSize.height].every(isNumber)) continue;

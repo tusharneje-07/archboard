@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { RichMarkdown } from "./richText";
+import { RichMarkdown } from "../../components/richText";
 
 export type ChatAttachment = {
   id: string;
@@ -189,9 +189,8 @@ function toolLabel(name: string) {
 }
 
 function MessageParts({ parts }: { parts: ChatPart[] }) {
-  const groups: Array<
-    { type: "part"; part: ChatPart } | { type: "tools"; parts: Extract<ChatPart, { type: "tool-call" }>[] }
-  > = [];
+  type ToolCall = Extract<ChatPart, { type: "tool-call" }>;
+  const groups: Array<{ type: "part"; part: ChatPart } | { type: "tools"; parts: [ToolCall, ...ToolCall[]] }> = [];
   for (const part of parts) {
     if (part.type === "tool-call") {
       const last = groups.at(-1);
@@ -234,7 +233,14 @@ function MessageParts({ parts }: { parts: ChatPart[] }) {
             </details>
           );
         if (part.type === "image")
-          return <PartImage key={partKey(part)} data={part.data} mimeType={part.mimeType} alt={part.alt} />;
+          return (
+            <PartImage
+              key={partKey(part)}
+              data={part.data}
+              mimeType={part.mimeType}
+              {...(part.alt === undefined ? {} : { alt: part.alt })}
+            />
+          );
         if (part.type === "file")
           return part.dataUrl ? (
             <a className="assistant-message-file" href={part.dataUrl} download={part.name} key={partKey(part)}>

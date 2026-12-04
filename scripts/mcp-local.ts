@@ -1,11 +1,31 @@
+import { randomUUID } from "node:crypto";
+import { mkdtemp, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
-import handler from "../api/mcp";
+import { tmpdir } from "node:os";
+import { extname, join } from "node:path";
+import { createArchboardMcpHandler } from "../api/mcp";
 
 const port = Number(process.env.PORT ?? 3000);
+let scratchDirectory: Promise<string> | undefined;
+const handler = createArchboardMcpHandler(async (filename, bytes) => {
+  scratchDirectory ??= mkdtemp(join(tmpdir(), "archboard-mcp-"));
+  const path = join(await scratchDirectory, `${randomUUID()}${extname(filename)}`);
+  await writeFile(path, bytes, { flag: "wx", mode: 0o600 });
+  return path;
+});
 
 createServer((request, response) => {
   if (request.url?.startsWith("/api/mcp")) {
-    void handler(request, response);
+    const { headers, method, url } = request;
+    void handler(
+      {
+        headers,
+        url,
+        ...(method === undefined ? {} : { method }),
+        [Symbol.asyncIterator]: () => request[Symbol.asyncIterator](),
+      },
+      response,
+    );
     return;
   }
   response.statusCode = 404;

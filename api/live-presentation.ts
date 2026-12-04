@@ -4,8 +4,8 @@ import { resolve } from "node:path";
 import { inflateSync, strFromU8 } from "fflate";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { execute, row } from "./db.js";
+import { devUserId, isDev, workosApiBaseUrl, workosClientId } from "./env.js";
 import { resolveWorkOSUserEmail } from "./workos-user.js";
-import { isDev, devUserId, workosClientId, workosApiBaseUrl } from "./env.js";
 
 type HeaderValue = string | string[] | undefined;
 type ApiRequest = {
@@ -87,9 +87,9 @@ async function readBody(req: ApiRequest): Promise<Buffer> {
 async function authenticate(req: ApiRequest) {
   const config = await workosJwks();
   if (!config) throw Object.assign(new Error("WorkOS client is not configured."), { status: 500 });
-  const match = (header(req, "authorization") ?? "").match(/^Bearer\s+(.+)$/i);
-  if (!match) throw Object.assign(new Error("Authentication required."), { status: 401 });
-  const verified = await jwtVerify(match[1], config.jwks);
+  const accessToken = (header(req, "authorization") ?? "").match(/^Bearer\s+(.+)$/i)?.[1];
+  if (!accessToken) throw Object.assign(new Error("Authentication required."), { status: 401 });
+  const verified = await jwtVerify(accessToken, config.jwks);
   const tokenAudience = Array.isArray(verified.payload.aud)
     ? verified.payload.aud.find((value): value is string => typeof value === "string")
     : typeof verified.payload.aud === "string"
@@ -118,12 +118,12 @@ async function authenticate(req: ApiRequest) {
 
 function shareIdFromRequest(req: ApiRequest) {
   const url = requestUrl(req);
-  const match = url.pathname.match(/^\/live\/presentation\/([^/]+)\/?$/);
-  if (match) {
+  const shareId = url.pathname.match(/^\/live\/presentation\/([^/]+)\/?$/)?.[1];
+  if (shareId) {
     try {
-      return decodeURIComponent(match[1]);
+      return decodeURIComponent(shareId);
     } catch {
-      return match[1];
+      return shareId;
     }
   }
   return url.searchParams.get("shareId") ?? "";

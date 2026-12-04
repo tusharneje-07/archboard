@@ -223,7 +223,7 @@ export async function completeChatGPTSignIn(callbackUrl: string) {
       expiresAt: Date.now() + expiresIn * 1000 - 180_000,
       clientId,
       scopes,
-      email,
+      ...(email === undefined ? {} : { email }),
     });
     localStorage.setItem(authMethodKey, "chatgpt");
     return { connected: true, email: email ?? "" };

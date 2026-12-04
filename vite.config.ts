@@ -1,11 +1,12 @@
+import { resolve as resolvePath } from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import { environment, workosClientId } from "./api/env.js";
 import livePresentationApi from "./api/live-presentation";
 import profileApi from "./api/profile";
 import projectShareApi from "./api/project-share";
 import projectsApi from "./api/projects";
 import viewArchboardDig from "./api/view-archboard-dig";
-import { environment, workosClientId } from "./api/env.js";
 import { startChatGPTCallbackServer } from "./scripts/chatgpt-callback-server.mjs";
 
 function viewArchboardDigDevApi(): Plugin {
@@ -13,7 +14,7 @@ function viewArchboardDigDevApi(): Plugin {
     name: "view-archboard-dig-dev-api",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        const pathname = (req.url ?? "").split("?")[0];
+        const [pathname = ""] = (req.url ?? "").split("?");
         if (pathname !== "/view-archboard-dig" && pathname !== "/view-archboard-dig/") return next();
         res.setHeader("Access-Control-Allow-Origin", "*");
         res.setHeader("Access-Control-Allow-Methods", "GET, PUT, OPTIONS");
@@ -37,7 +38,7 @@ function profileDevApi(): Plugin {
     name: "profile-dev-api",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        const pathname = (req.url ?? "").split("?")[0];
+        const [pathname = ""] = (req.url ?? "").split("?");
         if (!/^\/([a-f0-9]{32})\/profile\/?$/.test(pathname)) return next();
         res.setHeader("Access-Control-Allow-Origin", "*");
         res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Archboard-Email");
@@ -53,7 +54,7 @@ function projectsDevApi(): Plugin {
     name: "projects-dev-api",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        const pathname = (req.url ?? "").split("?")[0];
+        const [pathname = ""] = (req.url ?? "").split("?");
         if (pathname !== "/api/projects") return next();
         res.setHeader("Access-Control-Allow-Origin", "*");
         res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
@@ -68,7 +69,7 @@ function projectShareDevApi(): Plugin {
     name: "project-share-dev-api",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        const pathname = (req.url ?? "").split("?")[0];
+        const [pathname = ""] = (req.url ?? "").split("?");
         if (
           pathname !== "/api/project-share" &&
           !/^\/[a-f0-9]{32}\/live\/img\/(svg|png)\/[^/]+\.(svg|png)\/?$/.test(pathname)
@@ -88,7 +89,7 @@ function livePresentationDevApi(): Plugin {
     name: "live-presentation-dev-api",
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        const pathname = (req.url ?? "").split("?")[0];
+        const [pathname = ""] = (req.url ?? "").split("?");
         const isSettings = pathname === "/api/live-presentation";
         const isPage = /^\/live\/presentation\/[^/]+\/?$/.test(pathname);
         if (!isSettings && !isPage) return next();
@@ -107,7 +108,7 @@ function livePresentationDevApi(): Plugin {
 function chatgptCallbackDevServer(): Plugin {
   let callback: Awaited<ReturnType<typeof startChatGPTCallbackServer>> = null;
   const handle = (
-    req: { url?: string },
+    req: { url?: string | undefined },
     res: { setHeader: (name: string, value: string) => void; end: (body: string) => void },
     next: () => void,
   ) => {
@@ -142,19 +143,24 @@ function chatgptCallbackDevServer(): Plugin {
 
 export default defineConfig(() => {
   return {
-  define: {
-    "import.meta.env.ENVIRONMENT": JSON.stringify(environment),
-    ...(workosClientId ? { "import.meta.env.ARCHBOARD_WORKOS_CLIENT_ID": JSON.stringify(workosClientId) } : {}),
-  },
-  plugins: [
-    react(),
-    viewArchboardDigDevApi(),
-    projectsDevApi(),
-    profileDevApi(),
-    projectShareDevApi(),
-    livePresentationDevApi(),
-    chatgptCallbackDevServer(),
-  ],
-  build: { sourcemap: true },
+    define: {
+      "import.meta.env.ENVIRONMENT": JSON.stringify(environment),
+      ...(workosClientId ? { "import.meta.env.ARCHBOARD_WORKOS_CLIENT_ID": JSON.stringify(workosClientId) } : {}),
+    },
+    resolve: {
+      alias: {
+        "@": resolvePath(process.cwd(), "src"),
+      },
+    },
+    plugins: [
+      react(),
+      viewArchboardDigDevApi(),
+      projectsDevApi(),
+      profileDevApi(),
+      projectShareDevApi(),
+      livePresentationDevApi(),
+      chatgptCallbackDevServer(),
+    ],
+    build: { sourcemap: true },
   };
 });

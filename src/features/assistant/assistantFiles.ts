@@ -129,16 +129,16 @@ export async function idbVolume(
         ),
         all<Uint8Array[]>(tx.objectStore("chunks").getAll()),
       ]);
-      const files = new Map<string, LoadedFile>(
-        paths.map((p, i) => [
-          p,
-          { kind: metas[i].kind, mtimeMs: metas[i].mtimeMs, chunks: [], count: metas[i].chunks },
-        ]),
-      );
+      const files = new Map<string, LoadedFile>();
+      paths.forEach((path, index) => {
+        const meta = metas[index];
+        if (meta) files.set(path, { kind: meta.kind, mtimeMs: meta.mtimeMs, chunks: [], count: meta.chunks });
+      });
       // keys come sorted by [path, n]
       keys.forEach(([p, n], i) => {
         const f = files.get(p);
-        if (f && n < (f.count ?? 0)) f.chunks.push(datas[i]);
+        const data = datas[i];
+        if (f && data && n < (f.count ?? 0)) f.chunks.push(data);
       });
       for (const f of files.values()) delete f.count;
       return files;
@@ -226,7 +226,7 @@ function memoryVolume(
       for (const { path, from } of change.drop)
         for (const k of [...chunks.keys()]) {
           const [p, n] = k.split("\0");
-          if (p === path && +n >= from) chunks.delete(k);
+          if (p === path && n !== undefined && Number(n) >= from) chunks.delete(k);
         }
       for (const { path, n, data } of change.chunks) chunks.set(`${path}\0${n}`, data);
       for (const [path, meta] of change.files)

@@ -1,5 +1,5 @@
-import { createContext, useContext } from "react";
 import { useAuth as useWorkOSAuth } from "@workos-inc/authkit-react";
+import { createContext, useContext } from "react";
 
 type AppAuth = {
   isLoading: boolean;
