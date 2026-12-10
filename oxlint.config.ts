@@ -12,6 +12,9 @@ export default defineConfig({
     },
   },
   rules: {
+    "import/no-cycle": "error",
+    "typescript/no-inferrable-types": "error",
+    "react/no-danger": "error",
     // This migration keeps the legacy palette byte-for-byte; moving every literal hue onto
     // a theme token is a separate design pass.
     "tailwindcss/no-hardcoded-colors": "off",
@@ -45,6 +48,36 @@ export default defineConfig({
     ],
   },
   overrides: [
+    {
+      // Browser bundle must never import server-only packages or serverless API handlers.
+      files: ["src/**"],
+      rules: {
+        "no-restricted-imports": [
+          "error",
+          {
+            patterns: ["**/api/**", "../api/**", "../../api/**", "../../../api/**"],
+            paths: [
+              {
+                name: "sharp",
+                message: "Server-only package cannot be imported in src/.",
+              },
+              {
+                name: "@tursodatabase/serverless",
+                message: "Server-only package cannot be imported in src/.",
+              },
+              {
+                name: "@modelcontextprotocol/server",
+                message: "Server-only package cannot be imported in src/.",
+              },
+              {
+                name: "@modelcontextprotocol/node",
+                message: "Server-only package cannot be imported in src/.",
+              },
+            ],
+          },
+        ],
+      },
+    },
     {
       // SVG markup strings, not Tailwind class names.
       files: ["api/**"],

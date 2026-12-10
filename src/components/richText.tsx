@@ -198,6 +198,7 @@ function sanitizeFullHtml(html: string) {
 
 function FullHtmlLabel({ html }: { html: string }) {
   const sanitized = useMemo(() => sanitizeFullHtml(html), [html]);
+  // oxlint-disable-next-line react/no-danger -- DOMPurify + iframe allowlist run in sanitizeFullHtml above.
   return <div dangerouslySetInnerHTML={{ __html: sanitized }} />;
 }
 

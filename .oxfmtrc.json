@@ -14,5 +14,5 @@
     "stylesheet": "./src/styles/tailwind.css",
     "functions": ["cn", "clsx", "cva", "tv"]
   },
-  "ignorePatterns": ["dist/**", "coverage/**", "node_modules/**", "package-lock.json", "data/**"]
+  "ignorePatterns": ["dist/**", "coverage/**", "node_modules/**", "package-lock.json", "data/**", "api/mcp-app.html"]
 }
