@@ -449,12 +449,12 @@ function App() {
     }
     if (!hasPresentationAuth) {
       return (
-        <main className="auth-shell grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
-          <section className="auth-card flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]">
+        <main className="auth-shell max-[1050px]:[grid-template-columns:minmax(0,_1fr)_minmax(380px,_0.86fr)] max-[800px]:block grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
+          <section className="auth-card max-[1050px]:[padding-inline:56px] max-[800px]:[min-height:46vh] max-[800px]:[padding:50px_26px_58px] max-[520px]:[min-height:51vh] max-[520px]:pt-9.5 flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]">
             <BrandMark />
             <h1>Authentication required</h1>
             <p>Sign in to open this project.</p>
-            <div className="auth-actions flex [max-width:520px] mt-9">
+            <div className="auth-actions max-[520px]:[width:100%] max-[520px]:flex-wrap max-[520px]:gap-2 flex [max-width:520px] mt-9">
               <button className="primary" type="button" onClick={() => startAuth()}>
                 Sign in
               </button>
@@ -474,12 +474,12 @@ function App() {
   if (isLoading) {
     if (authTimedOut) {
       return (
-        <main className="auth-shell grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
-          <section className="auth-card flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]">
+        <main className="auth-shell max-[1050px]:[grid-template-columns:minmax(0,_1fr)_minmax(380px,_0.86fr)] max-[800px]:block grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
+          <section className="auth-card max-[1050px]:[padding-inline:56px] max-[800px]:[min-height:46vh] max-[800px]:[padding:50px_26px_58px] max-[520px]:[min-height:51vh] max-[520px]:pt-9.5 flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]">
             <BrandMark />
             <h1>Login is taking too long</h1>
             <p>The callback may not have completed. Retry sign-in or clear this browser session and try again.</p>
-            <div className="auth-actions flex [max-width:520px] mt-9">
+            <div className="auth-actions max-[520px]:[width:100%] max-[520px]:flex-wrap max-[520px]:gap-2 flex [max-width:520px] mt-9">
               <button type="button" className="primary" onClick={() => startAuth()}>
                 Retry sign-in
               </button>
@@ -516,12 +516,12 @@ function App() {
       return <PremiumAuthScreen onStart={() => startAuth()} />;
     }
     return (
-      <main className="auth-shell grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
-        <section className="auth-card flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]">
+      <main className="auth-shell max-[1050px]:[grid-template-columns:minmax(0,_1fr)_minmax(380px,_0.86fr)] max-[800px]:block grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
+        <section className="auth-card max-[1050px]:[padding-inline:56px] max-[800px]:[min-height:46vh] max-[800px]:[padding:50px_26px_58px] max-[520px]:[min-height:51vh] max-[520px]:pt-9.5 flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]">
           <BrandMark />
           <h1>Authentication required</h1>
           <p>Sign in to open this project.</p>
-          <div className="auth-actions flex [max-width:520px] mt-9">
+          <div className="auth-actions max-[520px]:[width:100%] max-[520px]:flex-wrap max-[520px]:gap-2 flex [max-width:520px] mt-9">
             <button type="button" className="primary" onClick={() => startAuth()}>
               Sign in
             </button>

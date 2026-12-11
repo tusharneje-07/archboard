@@ -82,9 +82,9 @@ function relativeUpdatedLabel(timestamp: number) {
 }
 export function PremiumAuthScreen({ onStart }: { onStart: () => void }) {
   return (
-    <main className="auth-shell grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
+    <main className="auth-shell max-[1050px]:[grid-template-columns:minmax(0,_1fr)_minmax(380px,_0.86fr)] max-[800px]:block grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
       <section
-        className="auth-showcase relative [min-height:100vh] overflow-hidden [isolation:isolate] [color:#e5f4f4] [background:#071b2d]"
+        className="auth-showcase max-[800px]:[min-height:54vh] max-[520px]:[min-height:49vh] relative [min-height:100vh] overflow-hidden [isolation:isolate] [color:#e5f4f4] [background:#071b2d]"
         aria-labelledby="auth-showcase-title"
       >
         <GradientWaves
@@ -115,10 +115,10 @@ export function PremiumAuthScreen({ onStart }: { onStart: () => void }) {
           swellOnClick
         />
         <div className="auth-showcase-wash absolute [inset:0] [z-index:1] [pointer-events:none] [background:linear-gradient(115deg,_rgb(4_21_38_/_72%)_0%,_rgb(4_30_45_/_30%)_47%,_rgb(7_25_41_/_40%)_100%),_radial-gradient(circle_at_15%_20%,_rgb(131_221_222_/_11%),_transparent_30%)]" />
-        <div className="auth-showcase-inner relative [z-index:2] flex flex-col justify-between [min-height:100vh] [padding:42px_clamp(34px,_5vw,_76px)_34px]">
+        <div className="auth-showcase-inner max-[1050px]:[padding-inline:42px] max-[800px]:[min-height:54vh] max-[800px]:[padding:28px_26px_28px] max-[520px]:[min-height:49vh] relative [z-index:2] flex flex-col justify-between [min-height:100vh] [padding:42px_clamp(34px,_5vw,_76px)_34px]">
           <BrandMark variant="white" />
-          <div className="auth-showcase-copy relative [z-index:1] [width:min(100%,_690px)] [margin:auto_0_11vh]">
-            <div className="tech-heading-wrap flex flex-col [width:100%] [height:clamp(230px,_25vw,_300px)] [max-width:820px]">
+          <div className="auth-showcase-copy max-[800px]:[margin:auto_0_0] relative [z-index:1] [width:min(100%,_690px)] [margin:auto_0_11vh]">
+            <div className="tech-heading-wrap max-[800px]:[height:180px] max-[520px]:[height:164px] flex flex-col [width:100%] [height:clamp(230px,_25vw,_300px)] [max-width:820px]">
               <h1
                 id="auth-showcase-title"
                 className="sr-only absolute [width:1px] [height:1px] [padding:0] [margin:-1px] overflow-hidden [clip:rect(0,_0,_0,_0)] whitespace-nowrap [border:0]"
@@ -158,14 +158,14 @@ export function PremiumAuthScreen({ onStart }: { onStart: () => void }) {
         </div>
       </section>
       <section
-        className="auth-card flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]"
+        className="auth-card max-[1050px]:[padding-inline:56px] max-[800px]:[min-height:46vh] max-[800px]:[padding:50px_26px_58px] max-[520px]:[min-height:51vh] max-[520px]:pt-9.5 flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]"
         aria-labelledby="auth-title"
       >
         <div className="auth-mobile-brand hidden">
           <BrandMark variant="white" />
         </div>
-        <div className="auth-card-content [width:min(100%,_455px)]">
-          <div className="auth-accent flex gap-1 mb-8.5" aria-hidden="true">
+        <div className="auth-card-content max-[800px]:[width:min(100%,_480px)] max-[800px]:[margin:0_auto] [width:min(100%,_455px)]">
+          <div className="auth-accent max-[800px]:mb-6 flex gap-1 mb-8.5" aria-hidden="true">
             <span />
             <span />
             <span />
@@ -177,7 +177,7 @@ export function PremiumAuthScreen({ onStart }: { onStart: () => void }) {
             <em>Archboard.</em>
           </h2>
           <p>Sign in to keep your diagrams close, your thinking clear, and every project backed up.</p>
-          <div className="auth-actions flex [max-width:520px] mt-9">
+          <div className="auth-actions max-[520px]:[width:100%] max-[520px]:flex-wrap max-[520px]:gap-2 flex [max-width:520px] mt-9">
             <button className="primary auth-cta" type="button" onClick={onStart}>
               <span>Sign in to workspace</span>
               <svg viewBox="0 0 20 20" width="19" height="19" aria-hidden="true">
@@ -352,11 +352,11 @@ export function ProfileScreen({
   const maskedToken = authToken ? `sk_${"*".repeat(32)}` : "";
   return (
     <main className="profile-page [width:100%] [min-height:100vh] [overflow-x:hidden] [overflow-y:auto] [background:#f4f8f7]">
-      <header className="profile-page-header flex items-center justify-between [min-height:72px] [padding:0_clamp(22px,_5vw,_72px)] [background:#fff] [border-bottom:1px_solid_#dce5e7]">
+      <header className="profile-page-header max-[700px]:[padding-inline:18px] flex items-center justify-between [min-height:72px] [padding:0_clamp(22px,_5vw,_72px)] [background:#fff] [border-bottom:1px_solid_#dce5e7]">
         <BrandMark onClick={() => navigate(profileHash ? `/${profileHash}` : "/")} />
         <div className="profile-page-actions flex items-center gap-2.5">
           <button
-            className="profile-back-button inline-flex items-center [gap:7px] [min-height:36px] [padding:8px_11px] [color:#4e6c74] [background:transparent] [border:1px_solid_transparent] [border-radius:5px] [font-size:12px] font-bold hover:[color:#176b7d] hover:[background:#edf7f8] hover:[border-color:#b9dce1]"
+            className="profile-back-button max-[700px]:[font-size:0] inline-flex items-center [gap:7px] [min-height:36px] [padding:8px_11px] [color:#4e6c74] [background:transparent] [border:1px_solid_transparent] [border-radius:5px] [font-size:12px] font-bold hover:[color:#176b7d] hover:[background:#edf7f8] hover:[border-color:#b9dce1]"
             type="button"
             onClick={() => navigate(profileHash ? `/${profileHash}` : "/")}
           >
@@ -373,13 +373,13 @@ export function ProfileScreen({
           )}
         </div>
       </header>
-      <section className="profile-page-content [max-width:1060px] [margin:0_auto] [padding:clamp(46px,_8vw,_92px)_clamp(22px,_5vw,_54px)_80px]">
+      <section className="profile-page-content max-[700px]:pt-11.5 [max-width:1060px] [margin:0_auto] [padding:clamp(46px,_8vw,_92px)_clamp(22px,_5vw,_54px)_80px]">
         <div className="profile-page-intro [max-width:620px]">
           <span className="eyebrow">Account</span>
           <h1>Your profile</h1>
           <p>Manage your Archboard identity and the credentials used by your diagram integrations.</p>
         </div>
-        <div className="profile-page-grid grid [grid-template-columns:minmax(220px,_0.72fr)_minmax(0,_1.28fr)] gap-4.5 mt-10.5">
+        <div className="profile-page-grid max-[700px]:[grid-template-columns:1fr] grid [grid-template-columns:minmax(220px,_0.72fr)_minmax(0,_1.28fr)] gap-4.5 mt-10.5">
           <section className="profile-identity-card [background:#fff] [border:1px_solid_#dce5e7] [border-radius:9px] [box-shadow:0_10px_28px_rgb(27_62_72_/_5%)] flex items-center gap-3.5 [align-self:start] p-5.5">
             <span className="profile-page-avatar grid flex-none [place-items:center] [width:48px] [height:48px] [color:#fff] [background:#176b7d] [border-radius:50%] [font-size:18px] font-extrabold">
               {userName.trim().charAt(0).toUpperCase() || "U"}
@@ -436,7 +436,7 @@ export function ProfileScreen({
                 </div>
               ) : (
                 <button
-                  className="primary profile-create-token inline-flex items-center justify-center [width:100%] mt-5.5 [padding:11px_16px] [color:#fff] [background:#176b7d] [border:1px_solid_#176b7d] [border-radius:5px] [font-size:12px] font-bold [transition:background_0.15s_ease,_border-color_0.15s_ease,_opacity_0.15s_ease] disabled:cursor-not-allowed disabled:[opacity:0.55]"
+                  className="primary profile-create-token max-[700px]:mt-5 max-[700px]:[padding-inline:12px] inline-flex items-center justify-center [width:100%] mt-5.5 [padding:11px_16px] [color:#fff] [background:#176b7d] [border:1px_solid_#176b7d] [border-radius:5px] [font-size:12px] font-bold [transition:background_0.15s_ease,_border-color_0.15s_ease,_opacity_0.15s_ease] disabled:cursor-not-allowed disabled:[opacity:0.55]"
                   type="button"
                   onClick={() => void createToken()}
                   disabled={loading || creating}
@@ -459,7 +459,7 @@ export function ProfileScreen({
           )}
         </div>
         <section
-          className="profile-settings-section grid [grid-template-columns:minmax(220px,_0.72fr)_minmax(0,_1.28fr)] gap-4.5 [align-items:start] mt-4.5 [scroll-margin-top:24px]"
+          className="profile-settings-section max-[700px]:[grid-template-columns:1fr] grid [grid-template-columns:minmax(220px,_0.72fr)_minmax(0,_1.28fr)] gap-4.5 [align-items:start] mt-4.5 [scroll-margin-top:24px]"
           id="assistant-settings"
           aria-labelledby="profile-settings-heading"
         >
@@ -493,7 +493,7 @@ export function BrandMark({ onClick, variant = "black" }: { onClick?: () => void
   );
   return onClick ? (
     <button
-      className="brand-mark flex items-center gap-2.5 [min-width:215px] brand-mark-button [padding:0]"
+      className="brand-mark max-[1200px]:[min-width:180px] flex items-center gap-2.5 [min-width:215px] brand-mark-button [padding:0]"
       type="button"
       onClick={onClick}
       title="Go to home"
@@ -502,7 +502,9 @@ export function BrandMark({ onClick, variant = "black" }: { onClick?: () => void
       {content}
     </button>
   ) : (
-    <div className="brand-mark flex items-center gap-2.5 [min-width:215px]">{content}</div>
+    <div className="brand-mark max-[1200px]:[min-width:180px] flex items-center gap-2.5 [min-width:215px]">
+      {content}
+    </div>
   );
 }
 export function HomeScreen({

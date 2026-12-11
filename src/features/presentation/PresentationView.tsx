@@ -457,13 +457,13 @@ export function PresentationView({
     <main className="presentation-shell [width:100vw] [height:100vh] [min-width:0] flex flex-col overflow-hidden [background:#f7fafb] [min-height:100dvh]">
       {showToolbar && (
         <header
-          className={`presentation-toolbar relative [z-index:30] flex items-center justify-between gap-4 [min-height:60px] [padding:max(10px,_env(safe-area-inset-top))_max(18px,_env(safe-area-inset-right))_max(10px,_env(safe-area-inset-bottom))_max(18px,_env(safe-area-inset-left))] [color:#dcecef] [background:linear-gradient(180deg,_#1a3743,_#152d38)] [border-bottom:1px_solid_#2b4b57] [box-shadow:0_4px_18px_rgb(10_30_38_/_30%)] flex-wrap [height:auto] ${toolbarCollapsed ? "collapsed" : ""}`}
+          className={`presentation-toolbar max-[700px]:block max-[700px]:[padding:max(8px,_env(safe-area-inset-top))_max(8px,_env(safe-area-inset-right))_max(8px,_env(safe-area-inset-bottom))_max(8px,_env(safe-area-inset-left))] relative [z-index:30] flex items-center justify-between gap-4 [min-height:60px] [padding:max(10px,_env(safe-area-inset-top))_max(18px,_env(safe-area-inset-right))_max(10px,_env(safe-area-inset-bottom))_max(18px,_env(safe-area-inset-left))] [color:#dcecef] [background:linear-gradient(180deg,_#1a3743,_#152d38)] [border-bottom:1px_solid_#2b4b57] [box-shadow:0_4px_18px_rgb(10_30_38_/_30%)] flex-wrap [height:auto] ${toolbarCollapsed ? "collapsed" : ""}`}
         >
-          <div className="presentation-brand flex items-center gap-2.5 [min-width:0] [color:#8fc4cc] [flex:1_1_180px]">
+          <div className="presentation-brand max-[700px]:[min-height:34px] max-[700px]:[padding:0_4px_7px] flex items-center gap-2.5 [min-width:0] [color:#8fc4cc] [flex:1_1_180px]">
             <PresentationIcon size={17} />
             <strong>{project.name}</strong>
           </div>
-          <div className="presentation-tools flex flex-wrap items-center justify-end gap-1.5 [flex:1_1_560px] [min-width:0]">
+          <div className="presentation-tools max-[700px]:grid max-[700px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[700px]:gap-1.5 max-[700px]:[width:100%] flex flex-wrap items-center justify-end gap-1.5 [flex:1_1_560px] [min-width:0]">
             <button
               type="button"
               className={tool === "laser" ? "active laser-tool" : ""}
@@ -579,7 +579,7 @@ export function PresentationView({
         >
           <Background gap={20} size={2} color="#d7e2e4" />
           <MiniMap<Node<NodeData>>
-            className="presentation-minimap"
+            className="presentation-minimap max-[700px]:[right:max(8px,_env(safe-area-inset-right))] max-[700px]:[bottom:max(8px,_env(safe-area-inset-bottom))] max-[700px]:[transform:scale(0.82)] max-[700px]:[transform-origin:bottom_right]"
             pannable
             zoomable
             nodeColor={(node) => node.data.fill}

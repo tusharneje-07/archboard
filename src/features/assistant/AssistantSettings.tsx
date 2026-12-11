@@ -547,9 +547,9 @@ export function AssistantSettings({
           </button>
         </div>
       )}
-      <div className="assistant-settings-scroll flex-1 [overflow-y:auto] [padding:14px_14px_18px]">
+      <div className="assistant-settings-scroll max-[700px]:[padding:12px_10px_18px] flex-1 [overflow-y:auto] [padding:14px_14px_18px]">
         <section className="assistant-settings-section grid gap-2.5 mb-4 assistant-provider-section">
-          <div className="assistant-settings-title flex items-center justify-between mb-0.5 [color:#294650] [font-size:12px]">
+          <div className="assistant-settings-title max-[700px]:items-start max-[700px]:gap-2 flex items-center justify-between mb-0.5 [color:#294650] [font-size:12px]">
             <div>
               <strong>Provider and model</strong>
               <span>{loading ? "Loading…" : "Choose which model to use"}</span>
@@ -561,7 +561,7 @@ export function AssistantSettings({
             const active = selectedProvider === provider;
             return (
               <div
-                className={`assistant-provider-card grid gap-3 p-3.5 [background:#fff] [border:1px_solid_#e1e9eb] rounded-md [box-shadow:0_2px_8px_rgb(27_62_72_/_3%)] ${active ? "active" : ""}`}
+                className={`assistant-provider-card max-[700px]:p-3 grid gap-3 p-3.5 [background:#fff] [border:1px_solid_#e1e9eb] rounded-md [box-shadow:0_2px_8px_rgb(27_62_72_/_3%)] ${active ? "active" : ""}`}
                 key={provider}
               >
                 <div className="assistant-provider-heading flex items-center justify-between [color:#294650] [font-size:12px]">
@@ -578,7 +578,7 @@ export function AssistantSettings({
                     {savedKeys[provider] ? "Key saved" : "No key"}
                   </span>
                 </div>
-                <div className="assistant-model-row grid [grid-template-columns:minmax(0,_1fr)_auto] [align-items:end] gap-2">
+                <div className="assistant-model-row max-[420px]:[grid-template-columns:1fr] grid [grid-template-columns:minmax(0,_1fr)_auto] [align-items:end] gap-2">
                   <label className="assistant-field-label grid [gap:5px] [color:#536a73] [font-size:10px] font-bold">
                     Model
                     <select
@@ -636,7 +636,7 @@ export function AssistantSettings({
                           {authMethod === "chatgpt" ? "Using ChatGPT plan" : "Use ChatGPT plan"}
                         </button>
                         {authMethod === "chatgpt" && (
-                          <span className="assistant-active-model [margin-left:auto] [color:#176b7d] [font-size:10px] font-bold">
+                          <span className="assistant-active-model max-[420px]:[width:100%] max-[420px]:[margin-left:0] [margin-left:auto] [color:#176b7d] [font-size:10px] font-bold">
                             In use
                           </span>
                         )}
@@ -728,7 +728,7 @@ export function AssistantSettings({
                             placeholder={`${redirectUri}?code=…&state=…`}
                           />
                         </label>
-                        <div className="assistant-chatgpt-paste flex [gap:7px] flex-wrap">
+                        <div className="assistant-chatgpt-paste max-[420px]:grid max-[420px]:[grid-template-columns:1fr] flex [gap:7px] flex-wrap">
                           <button
                             type="button"
                             className="assistant-key-save [min-height:30px] [color:#42606a] [background:#fff] [border-color:#176b7d] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [font:inherit] [font-size:10px] font-bold cursor-pointer disabled:[color:#f1f5f6] disabled:[background:#9aafb4] disabled:[border-color:#9aafb4] disabled:cursor-not-allowed"
@@ -797,7 +797,7 @@ export function AssistantSettings({
                       </button>
                     )}
                     {active && (
-                      <span className="assistant-active-model [margin-left:auto] [color:#176b7d] [font-size:10px] font-bold">
+                      <span className="assistant-active-model max-[420px]:[width:100%] max-[420px]:[margin-left:0] [margin-left:auto] [color:#176b7d] [font-size:10px] font-bold">
                         In use
                       </span>
                     )}
@@ -833,7 +833,7 @@ export function AssistantSettings({
         )}
         {onForget ? (
           <section className="assistant-settings-section grid gap-2.5 mb-4 assistant-conversation-settings">
-            <div className="assistant-settings-title flex items-center justify-between mb-0.5 [color:#294650] [font-size:12px]">
+            <div className="assistant-settings-title max-[700px]:items-start max-[700px]:gap-2 flex items-center justify-between mb-0.5 [color:#294650] [font-size:12px]">
               <strong>Conversation</strong>
               <span>Manage saved assistant data</span>
             </div>

@@ -1435,14 +1435,9 @@ h2 {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .assistant-working-indicator,
   .assistant-tool-card.running .assistant-tool-status-dot {
     animation: none;
   }
-  .assistant-thread-viewport {
-    scroll-behavior: auto;
-  }
-  .assistant-tooltip-button,
   .assistant-suggestions button,
   .assistant-followups button {
     transition: none;
@@ -1986,77 +1981,23 @@ h2 {
   transform: translateX(3px);
 }
 @media (max-width: 1050px) {
-  .auth-shell {
-    grid-template-columns: minmax(0, 1fr) minmax(380px, 0.86fr);
-  }
-  .auth-showcase-inner {
-    padding-inline: 42px;
-  }
-  .auth-card {
-    padding-inline: 56px;
-  }
 }
 @media (max-width: 800px) {
-  .auth-shell {
-    display: block;
-  }
-  .auth-showcase {
-    min-height: 54vh;
-  }
-  .auth-showcase-inner {
-    min-height: 54vh;
-    padding: 28px 26px 28px;
-  }
-  .auth-showcase-copy {
-    margin: auto 0 0;
-  }
   .auth-showcase-copy > p {
     margin-top: 10px;
     font-size: 13px;
-  }
-  .tech-heading-wrap {
-    height: 180px;
-  }
-  .auth-card {
-    min-height: 46vh;
-    padding: 50px 26px 58px;
-  }
-  .auth-card-content {
-    width: min(100%, 480px);
-    margin: 0 auto;
-  }
-  .auth-accent {
-    margin-bottom: 24px;
   }
   .auth-card h2 {
     font-size: clamp(40px, 10vw, 56px);
   }
 }
 @media (max-width: 520px) {
-  .auth-showcase {
-    min-height: 49vh;
-  }
-  .auth-showcase-inner {
-    min-height: 49vh;
-  }
-  .tech-heading-wrap {
-    height: 164px;
-  }
   .auth-showcase-copy > p {
     max-width: 340px;
     line-height: 1.55;
   }
-  .auth-card {
-    min-height: 51vh;
-    padding-top: 38px;
-  }
   .auth-card h2 {
     letter-spacing: -2.6px;
-  }
-  .auth-actions {
-    width: 100%;
-    flex-wrap: wrap;
-    gap: 8px;
   }
   .auth-actions .primary.auth-cta {
     width: 100%;
@@ -2259,29 +2200,12 @@ h2 {
   grid-column: 1 / -1;
 }
 @media (max-width: 700px) {
-  .profile-page-header {
-    padding-inline: 18px;
-  }
-  .profile-back-button {
-    font-size: 0;
-  }
   .profile-back-button svg {
     margin: 0;
-  }
-  .profile-page-grid,
-  .profile-settings-section {
-    grid-template-columns: 1fr;
   }
   .profile-settings-section:has(.profile-assistant-settings) .profile-settings-intro {
     grid-template-columns: 1fr;
     gap: 8px;
-  }
-  .profile-page-content {
-    padding-top: 46px;
-  }
-  .profile-create-token {
-    margin-top: 20px;
-    padding-inline: 12px;
   }
 }
 .home-brand {
@@ -3200,40 +3124,8 @@ h2 {
   margin: 0 0 8px;
 }
 @media (max-width: 1200px) {
-  .topbar {
-    gap: 12px;
-    padding: 0 12px;
-  }
-  .left-panel,
-  .right-panel {
-    width: 220px;
-    flex-basis: 220px;
-  }
-  .brand-mark {
-    min-width: 180px;
-  }
-  .document-title {
-    flex: 1 1 auto;
-    min-width: 180px;
-    overflow: hidden;
-  }
-  .document-name-group {
-    max-width: 100%;
-  }
-  .document-name {
-    min-width: 0;
-    max-width: 180px;
-  }
-  .top-actions {
-    flex-shrink: 0;
-    gap: 4px;
-  }
 }
 @media (max-width: 900px) {
-  .topbar {
-    min-width: max-content;
-    overflow-x: auto;
-  }
 }
 .layer-caret:empty {
   visibility: hidden;
@@ -3313,24 +3205,8 @@ body.panel-resizing * {
   }
 }
 @media (max-width: 520px) {
-  .export-dialog {
-    padding: 16px;
-  }
-  .share-url-actions {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
   .share-url-actions button {
     width: 100%;
-  }
-  .export-preview-backdrop {
-    padding: 10px;
-  }
-  .export-preview-dialog {
-    height: calc(100vh - 20px);
-  }
-  .export-preview-viewer {
-    padding: 12px;
   }
 }
 
@@ -3402,27 +3278,12 @@ button.profile-circle {
 }
 
 @media (max-width: 700px) {
-  .presentation-toolbar {
-    display: block;
-    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
-      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-  }
-  .presentation-brand {
-    min-height: 34px;
-    padding: 0 4px 7px;
-  }
   .presentation-brand strong {
     max-width: 72vw;
     font-size: 13px;
   }
   .presentation-brand span {
     display: none;
-  }
-  .presentation-tools {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-    width: 100%;
   }
   .presentation-tools button {
     width: 100%;
@@ -3464,44 +3325,17 @@ button.profile-circle {
     top: 0;
     right: 8px;
   }
-  .presentation-minimap {
-    right: max(8px, env(safe-area-inset-right));
-    bottom: max(8px, env(safe-area-inset-bottom));
-    transform: scale(0.82);
-    transform-origin: bottom right;
-  }
-  .assistant-settings-scroll {
-    padding: 12px 10px 18px;
-  }
-  .assistant-settings-title {
-    align-items: flex-start;
-    gap: 8px;
-  }
   .assistant-settings-title > span {
     text-align: right;
-  }
-  .assistant-provider-card {
-    padding: 12px;
   }
 }
 
 @media (max-width: 420px) {
-  .assistant-model-row {
-    grid-template-columns: 1fr;
-  }
   .assistant-model-row > .assistant-provider-use {
     width: 100%;
   }
   .assistant-provider-actions > button {
     flex: 1 1 auto;
-  }
-  .assistant-active-model {
-    width: 100%;
-    margin-left: 0;
-  }
-  .assistant-chatgpt-paste {
-    display: grid;
-    grid-template-columns: 1fr;
   }
   .assistant-chatgpt-paste .assistant-key-save {
     width: 100%;
@@ -3666,13 +3500,6 @@ button:not(.profile-circle):not(.brand-mark-button).code-action-button:disabled 
 }
 
 @media (max-width: 760px) {
-  .code-fullscreen-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 14px;
-  }
   .code-fullscreen-head > div:first-child {
     flex: 1 1 100%;
   }

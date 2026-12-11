@@ -73,7 +73,7 @@ function TooltipIconButton({
   return (
     <button
       type={type === "submit" ? "submit" : "button"}
-      className={`assistant-tooltip-button relative [display:inline-grid] [width:32px] [height:32px] [flex:0_0_32px] [place-items:center] [padding:0] [color:#607780] [background:transparent] [border:1px_solid_transparent] [border-radius:7px] cursor-pointer disabled:[opacity:0.45] disabled:cursor-not-allowed focus-visible:[outline:2px_solid_#78bcc6] focus-visible:[outline-offset:2px] ${className}`}
+      className={`assistant-tooltip-button motion-reduce:[transition:none] relative [display:inline-grid] [width:32px] [height:32px] [flex:0_0_32px] [place-items:center] [padding:0] [color:#607780] [background:transparent] [border:1px_solid_transparent] [border-radius:7px] cursor-pointer disabled:[opacity:0.45] disabled:cursor-not-allowed focus-visible:[outline:2px_solid_#78bcc6] focus-visible:[outline-offset:2px] ${className}`}
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
@@ -463,7 +463,7 @@ export function AssistantChat({
       className={`assistant-thread relative flex [min-height:0] flex-1 flex-col [background:#fff] ${dragActive ? "drag-active" : ""}`}
     >
       <div
-        className="assistant-thread-viewport relative [min-height:0] flex-1 overflow-auto [overscroll-behavior:contain] [padding:22px_18px_18px] [scroll-behavior:smooth]"
+        className="assistant-thread-viewport motion-reduce:[scroll-behavior:auto] relative [min-height:0] flex-1 overflow-auto [overscroll-behavior:contain] [padding:22px_18px_18px] [scroll-behavior:smooth]"
         ref={viewportRef}
         onScroll={(event) => {
           const viewport = event.currentTarget;
@@ -508,7 +508,7 @@ export function AssistantChat({
             className="assistant-working flex items-center gap-2 [margin:4px_0_14px] [color:#60777e] [font-size:11px]"
             role="status"
           >
-            <span className="assistant-working-indicator [width:7px] [height:7px] [border-radius:50%] [background:#3e91a0] [animation:assistant-pulse_1.2s_ease-in-out_infinite]" />
+            <span className="assistant-working-indicator motion-reduce:[animation:none] [width:7px] [height:7px] [border-radius:50%] [background:#3e91a0] [animation:assistant-pulse_1.2s_ease-in-out_infinite]" />
             Thinking through your diagram…{" "}
             <button type="button" onClick={onStop}>
               Stop

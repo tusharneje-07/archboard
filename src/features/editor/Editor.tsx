@@ -2262,9 +2262,9 @@ export function Editor({
   };
   return (
     <main className="app-shell [height:100vh] flex flex-col [background:#f5f7f7]">
-      <header className="topbar [height:66px] [flex:0_0_66px] flex items-center [padding:0_22px] [background:#fff] [border-bottom:1px_solid_#dce5e7] gap-3">
-        <div className="document-title flex-1 [min-width:0] flex items-center gap-2 pl-0.5 [color:#415762] [font-size:13px]">
-          <div className="document-name-group inline-flex items-center [gap:0] [border:1px_solid_#d2e0e2] rounded-md overflow-hidden [background:#fff] [box-shadow:0_1px_3px_rgb(24_58_67_/_6%)] hover:[border-color:#7db8c2] hover:[background:#fbfefe] focus-within:[border-color:#4a9db3] focus-within:[box-shadow:0_0_0_2px_rgb(74_157_179_/_20%)]">
+      <header className="topbar max-[1200px]:gap-3 max-[1200px]:[padding:0_12px] max-[900px]:[min-width:max-content] max-[900px]:[overflow-x:auto] [height:66px] [flex:0_0_66px] flex items-center [padding:0_22px] [background:#fff] [border-bottom:1px_solid_#dce5e7] gap-3">
+        <div className="document-title max-[1200px]:[flex:1_1_auto] max-[1200px]:[min-width:180px] max-[1200px]:overflow-hidden flex-1 [min-width:0] flex items-center gap-2 pl-0.5 [color:#415762] [font-size:13px]">
+          <div className="document-name-group max-[1200px]:[max-width:100%] inline-flex items-center [gap:0] [border:1px_solid_#d2e0e2] rounded-md overflow-hidden [background:#fff] [box-shadow:0_1px_3px_rgb(24_58_67_/_6%)] hover:[border-color:#7db8c2] hover:[background:#fbfefe] focus-within:[border-color:#4a9db3] focus-within:[box-shadow:0_0_0_2px_rgb(74_157_179_/_20%)]">
             {editingName ? (
               <input
                 ref={documentTitleInputRef}
@@ -2286,7 +2286,7 @@ export function Editor({
               <>
                 <button
                   type="button"
-                  className="document-name inline-flex items-center [padding:5px_12px] [color:#314e58] [border:none] [border-right:1px_solid_#e4eeef] [background:transparent] [font-size:14px] font-semibold [letter-spacing:-0.2px] text-left [cursor:text] [line-height:1] whitespace-nowrap overflow-hidden [text-overflow:ellipsis] hover:[background:transparent] hover:[border-color:transparent]"
+                  className="document-name max-[1200px]:[min-width:0] max-[1200px]:[max-width:180px] inline-flex items-center [padding:5px_12px] [color:#314e58] [border:none] [border-right:1px_solid_#e4eeef] [background:transparent] [font-size:14px] font-semibold [letter-spacing:-0.2px] text-left [cursor:text] [line-height:1] whitespace-nowrap overflow-hidden [text-overflow:ellipsis] hover:[background:transparent] hover:[border-color:transparent]"
                   onClick={() => setEditingName(true)}
                   title="Rename project"
                 >
@@ -2305,7 +2305,7 @@ export function Editor({
             )}
           </div>
         </div>
-        <div className="top-actions flex items-center gap-1.5 [flex:0_0_auto] [margin-left:auto]">
+        <div className="top-actions max-[1200px]:shrink-0 max-[1200px]:gap-1 flex items-center gap-1.5 [flex:0_0_auto] [margin-left:auto]">
           <button
             type="button"
             className="icon-button inline-flex items-center justify-center gap-1.5 [padding:0_12px] [height:34px] [min-width:0] [color:#415762] [font-size:12px] font-semibold [letter-spacing:-0.2px] [border:1px_solid_#d2e0e2] rounded-md [background:#fff] [transition:all_0.15s_ease] cursor-pointer disabled:[opacity:0.45] disabled:cursor-not-allowed disabled:[background:#f7fafb] disabled:[border-color:#e4eeef] focus-visible:[outline:none] focus-visible:[border-color:#4a9db3] focus-visible:[box-shadow:0_0_0_2px_rgb(74_157_179_/_20%)]"
@@ -2371,7 +2371,7 @@ export function Editor({
       </header>
       <div className="workspace flex flex-1 [min-height:0]">
         <aside
-          className="left-panel [width:250px] [flex:0_0_250px] [background:#fff] flex flex-col [border-right:1px_solid_#dce5e7] [padding:23px_17px_15px] relative"
+          className="left-panel max-[1200px]:[width:220px] max-[1200px]:[flex-basis:220px] [width:250px] [flex:0_0_250px] [background:#fff] flex flex-col [border-right:1px_solid_#dce5e7] [padding:23px_17px_15px] relative"
           style={{ width: leftWidth, flexBasis: leftWidth }}
         >
           <div className="panel-tabs flex gap-4.5 [margin:0_-17px_18px] [padding:0_17px]">
@@ -2824,7 +2824,7 @@ export function Editor({
           </div>
         </section>
         <aside
-          className={`right-panel [width:250px] [flex:0_0_250px] [background:#fff] flex flex-col [border-left:1px_solid_#dce5e7] [padding:0] [min-width:0] overflow-hidden relative${rightPanelOpen ? "" : " is-collapsed"}${rightTab === "assistant" ? " assistant-mode" : ""}`}
+          className={`right-panel max-[1200px]:[width:220px] max-[1200px]:[flex-basis:220px] [width:250px] [flex:0_0_250px] [background:#fff] flex flex-col [border-left:1px_solid_#dce5e7] [padding:0] [min-width:0] overflow-hidden relative${rightPanelOpen ? "" : " is-collapsed"}${rightTab === "assistant" ? " assistant-mode" : ""}`}
           style={{ width: rightPanelOpen ? rightWidth : 0, flexBasis: rightPanelOpen ? rightWidth : 0 }}
         >
           <div className="right-panel-head flex [flex:0_0_auto] items-center gap-1.5 [padding:14px_12px_0_17px]">
@@ -2992,7 +2992,7 @@ export function Editor({
         <>
           <div className="export-backdrop fixed [inset:0] [z-index:100] grid [place-items:center] [background:rgba(20,_48,_57,_0.28)]">
             <section
-              className="export-dialog [width:min(420px,_calc(100vw_-_28px))] p-5 [background:#fff] [border:1px_solid_#cbdcde] [box-shadow:0_18px_50px_rgba(19,_57,_67,_0.2)] [max-height:calc(100vh_-_28px)] [overflow-y:auto]"
+              className="export-dialog max-[520px]:p-4 [width:min(420px,_calc(100vw_-_28px))] p-5 [background:#fff] [border:1px_solid_#cbdcde] [box-shadow:0_18px_50px_rgba(19,_57,_67,_0.2)] [max-height:calc(100vh_-_28px)] [overflow-y:auto]"
               role="dialog"
               aria-modal="true"
               aria-labelledby="export-title"
@@ -3183,7 +3183,7 @@ export function Editor({
                         {window.location.origin}
                         {shareUrl}
                       </code>
-                      <div className="share-url-actions flex flex-wrap [gap:7px]">
+                      <div className="share-url-actions max-[520px]:grid max-[520px]:[grid-template-columns:1fr] flex flex-wrap [gap:7px]">
                         <button
                           type="button"
                           onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}${shareUrl}`)}
@@ -3339,9 +3339,9 @@ export function Editor({
             </section>
           </div>
           {exportPreviewOpen && exportPreview && (
-            <div className="export-preview-backdrop fixed [inset:0] [z-index:240] grid [place-items:center] p-6 [background:rgb(15_38_46_/_58%)]">
+            <div className="export-preview-backdrop max-[520px]:p-2.5 fixed [inset:0] [z-index:240] grid [place-items:center] p-6 [background:rgb(15_38_46_/_58%)]">
               <section
-                className="export-preview-dialog flex flex-col [width:min(1120px,_100%)] [height:min(840px,_calc(100vh_-_48px))] [background:#fff] [border:1px_solid_#cbdcde] [box-shadow:0_26px_80px_rgb(12_40_48_/_32%)]"
+                className="export-preview-dialog max-[520px]:[height:calc(100vh_-_20px)] flex flex-col [width:min(1120px,_100%)] [height:min(840px,_calc(100vh_-_48px))] [background:#fff] [border:1px_solid_#cbdcde] [box-shadow:0_26px_80px_rgb(12_40_48_/_32%)]"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="export-preview-title"
@@ -3387,7 +3387,7 @@ export function Editor({
                     </button>
                   </div>
                 </header>
-                <div className="export-preview-viewer flex-1 [min-height:0] overflow-auto p-4.5 [background-color:#f4f8f9] [background-image:linear-gradient(45deg,_#e7eef0_25%,_transparent_25%),_linear-gradient(-45deg,_#e7eef0_25%,_transparent_25%),_linear-gradient(45deg,_transparent_75%,_#e7eef0_75%),_linear-gradient(-45deg,_transparent_75%,_#e7eef0_75%)] [background-size:18px_18px] [background-position:0_0,_0_9px,_9px_-9px,_-9px_0]">
+                <div className="export-preview-viewer max-[520px]:p-3 flex-1 [min-height:0] overflow-auto p-4.5 [background-color:#f4f8f9] [background-image:linear-gradient(45deg,_#e7eef0_25%,_transparent_25%),_linear-gradient(-45deg,_#e7eef0_25%,_transparent_25%),_linear-gradient(45deg,_transparent_75%,_#e7eef0_75%),_linear-gradient(-45deg,_transparent_75%,_#e7eef0_75%)] [background-size:18px_18px] [background-position:0_0,_0_9px,_9px_-9px,_-9px_0]">
                   <img
                     src={exportPreview}
                     alt="Full diagram export preview"
@@ -3472,7 +3472,7 @@ export function Editor({
             aria-modal="true"
             aria-labelledby="fullscreen-code-title"
           >
-            <header className="code-fullscreen-head grid [grid-template-columns:minmax(150px,_1fr)_minmax(260px,_420px)_auto] items-center gap-4 [padding:18px_22px_14px] [border-bottom:1px_solid_#dce7e8]">
+            <header className="code-fullscreen-head max-[760px]:flex max-[760px]:flex-wrap max-[760px]:items-start max-[760px]:gap-3 max-[760px]:p-3.5 grid [grid-template-columns:minmax(150px,_1fr)_minmax(260px,_420px)_auto] items-center gap-4 [padding:18px_22px_14px] [border-bottom:1px_solid_#dce7e8]">
               <div>
                 <span className="eyebrow">Editable source</span>
                 <h2 id="fullscreen-code-title">{codeFormat === "mermaid" ? "Mermaid Markdown" : "Diagram JSON"}</h2>
