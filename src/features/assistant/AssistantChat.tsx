@@ -4,6 +4,8 @@ import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent, ReactNode } from
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { RichMarkdown } from "../../components/richText";
+import { Button } from "../../components/ui/Button";
+import { Textarea } from "../../components/ui/Textarea";
 import { useLatestValue } from "../../components/useLatestValue";
 
 const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -71,7 +73,8 @@ function TooltipIconButton({
   type?: "button" | "submit";
 }) {
   return (
-    <button
+    <Button
+      variant="bare"
       type={type === "submit" ? "submit" : "button"}
       className={`assistant-tooltip-button motion-reduce:[transition:none] relative [display:inline-grid] [width:32px] [height:32px] [flex:0_0_32px] [place-items:center] [padding:0] [color:#607780] [background:transparent] [border:1px_solid_transparent] [border-radius:7px] cursor-pointer disabled:[opacity:0.45] disabled:cursor-not-allowed focus-visible:[outline:2px_solid_#78bcc6] focus-visible:[outline-offset:2px] ${className}`}
       aria-label={label}
@@ -85,7 +88,7 @@ function TooltipIconButton({
       >
         {label}
       </span>
-    </button>
+    </Button>
   );
 }
 
@@ -482,10 +485,10 @@ export function AssistantChat({
             <p>Explore your architecture, refine the layout, or ask for a diagram edit.</p>
             <div className="assistant-suggestions flex [width:100%] flex-wrap justify-center gap-2 mt-5">
               {suggestions.map((prompt) => (
-                <button type="button" key={prompt} onClick={() => onSend(prompt, [])}>
+                <Button variant="bare" type="button" key={prompt} onClick={() => onSend(prompt, [])}>
                   {prompt}
                   <span>↗</span>
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -510,9 +513,9 @@ export function AssistantChat({
           >
             <span className="assistant-working-indicator motion-reduce:[animation:none] [width:7px] [height:7px] [border-radius:50%] [background:#3e91a0] [animation:assistant-pulse_1.2s_ease-in-out_infinite]" />
             Thinking through your diagram…{" "}
-            <button type="button" onClick={onStop}>
+            <Button variant="bare" type="button" onClick={onStop}>
               Stop
-            </button>
+            </Button>
           </div>
         )}
         {hasLatestAssistant && (
@@ -521,9 +524,9 @@ export function AssistantChat({
             aria-label="Suggested follow-up prompts"
           >
             {followUpPrompts.map((prompt) => (
-              <button type="button" key={prompt} onClick={() => onSend(prompt, [])}>
+              <Button variant="bare" type="button" key={prompt} onClick={() => onSend(prompt, [])}>
                 {prompt}
-              </button>
+              </Button>
             ))}
           </section>
         )}
@@ -577,7 +580,7 @@ export function AssistantChat({
           </p>
         )}
         <div className="assistant-compose-box grid [grid-template-columns:minmax(0,_1fr)_auto] [align-items:end] [gap:5px] [padding:7px] [background:#fff] [border:1px_solid_#d4e0e3] [border-radius:10px] [transition:border-color_0.15s,_box-shadow_0.15s] focus-within:[border-color:#70b4bf] focus-within:[box-shadow:0_0_0_3px_rgb(23_107_125_/_9%)]">
-          <textarea
+          <Textarea
             aria-label="Message"
             placeholder="Message the assistant…"
             value={input}

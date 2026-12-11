@@ -8,3 +8,4 @@ dev.db
 .branding/
 .logger.log
 .vitest/
+.vercel/

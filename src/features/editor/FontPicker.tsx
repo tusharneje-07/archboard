@@ -2,6 +2,9 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
+import { Button } from "../../components/ui/Button";
+import { Select } from "../../components/ui/Select";
+import { Text } from "../../components/ui/Text";
 import { isDomNode } from "../../lib/dom";
 import type { GoogleFont } from "../../lib/googleFonts";
 import {
@@ -146,7 +149,8 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
 
   return (
     <div className="font-picker relative [width:100%] [min-width:0]" ref={root}>
-      <button
+      <Button
+        variant="bare"
         type="button"
         className="font-picker-trigger"
         style={{ fontFamily: `"${value}", sans-serif` }}
@@ -157,7 +161,7 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
       >
         <span>{value}</span>
         <ChevronDown size={15} aria-hidden="true" />
-      </button>
+      </Button>
       {open && (
         <div
           className="font-picker-popover fixed [z-index:260] flex [width:min(360px,_calc(100vw_-_24px))] [max-height:min(540px,_calc(100vh_-_24px))] flex-col overflow-hidden [background:#fff] [border:1px_solid_#cbdde0] rounded-lg [box-shadow:0_20px_60px_rgb(15_48_58_/_24%)]"
@@ -165,20 +169,21 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
         >
           <div className="font-picker-head flex items-center justify-between gap-3 [padding:14px_15px_10px] [color:#1d3f4c] [border-bottom:1px_solid_#edf2f3]">
             <strong>Fonts</strong>
-            <button
+            <Button
+              variant="bare"
               type="button"
               className="font-picker-close"
               onClick={() => setOpen(false)}
               aria-label="Close font picker"
             >
               <X size={18} />
-            </button>
+            </Button>
           </div>
           <label className="font-picker-search flex items-center gap-2 [box-sizing:border-box] [height:42px] [min-height:42px] [flex:0_0_42px] [margin:12px_12px_8px] [padding:0_9px] [color:#6d858c] [background:#fff] [border:1px_solid_#b9dce1] rounded-md [transition:border-color_0.15s_ease,_box-shadow_0.15s_ease] focus-within:[border-color:#4a9db3] focus-within:[box-shadow:0_0_0_3px_rgb(74_157_179_/_16%)]">
             <span className="font-picker-search-icon grid flex-none [place-items:center] [color:#6d858c]">
               <Search size={18} aria-hidden="true" />
             </span>
-            <input
+            <Text
               ref={searchInput}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -187,14 +192,15 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
               autoComplete="off"
             />
             {query && (
-              <button
+              <Button
+                variant="bare"
                 type="button"
                 className="font-picker-search-clear"
                 onClick={() => setQuery("")}
                 aria-label="Clear font search"
               >
                 <X size={15} />
-              </button>
+              </Button>
             )}
           </label>
           <div className="font-picker-filter-row flex items-center justify-between gap-2 [padding:0_12px_10px]">
@@ -202,7 +208,7 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
               <span className="sr-only absolute [width:1px] [height:1px] [padding:0] [margin:-1px] overflow-hidden [clip:rect(0,_0,_0,_0)] whitespace-nowrap [border:0]">
                 Font source
               </span>
-              <select
+              <Select
                 value={category}
                 onChange={(event) =>
                   setCategory(
@@ -218,7 +224,7 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
                 <option value="monospace">Monospace</option>
                 <option value="display">Display</option>
                 <option value="handwriting">Handwriting</option>
-              </select>
+              </Select>
               <ChevronDown size={14} aria-hidden="true" />
             </label>
             <span className="font-picker-count flex-none [color:#8b9da2] [font-size:10px]">
@@ -226,13 +232,14 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
             </span>
           </div>
           {loadError && (
-            <button
+            <Button
+              variant="bare"
               type="button"
               className="font-picker-error [margin:0_12px_8px] [padding:8px_9px] [color:#9d5555] [background:#fff4f4] [border:1px_solid_#edc5c5] rounded [font-size:10px] text-left"
               onClick={() => setFonts([])}
             >
               {loadError}
-            </button>
+            </Button>
           )}
           <div
             className="font-picker-list [min-height:120px] [overflow-y:auto] [padding:0_8px_10px] [scrollbar-width:thin]"
@@ -245,7 +252,8 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
                   Built-in fonts
                 </span>
                 {matchingBuiltIns.map((font) => (
-                  <button
+                  <Button
+                    variant="bare"
                     type="button"
                     role="option"
                     aria-selected={font.family === value}
@@ -256,7 +264,7 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
                   >
                     <span>{font.family}</span>
                     {font.family === value && <Check size={16} aria-hidden="true" />}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -266,7 +274,8 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
                   Google fonts{!query && <small>Search to browse all</small>}
                 </span>
                 {matchingFonts.map((font) => (
-                  <button
+                  <Button
+                    variant="bare"
                     type="button"
                     role="option"
                     aria-selected={font.family === value}
@@ -278,7 +287,7 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
                   >
                     <span>{font.family}</span>
                     {font.family === value && <Check size={16} aria-hidden="true" />}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}

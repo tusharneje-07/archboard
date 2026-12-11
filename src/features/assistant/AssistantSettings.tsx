@@ -2,6 +2,9 @@ import { Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 
+import { Button } from "../../components/ui/Button";
+import { Select } from "../../components/ui/Select";
+import { Text } from "../../components/ui/Text";
 import { useLatestValue } from "../../components/useLatestValue";
 import { isError, isRecord } from "../../lib/validation";
 import type { AssistantProvider } from "./assistantAgent";
@@ -538,13 +541,14 @@ export function AssistantSettings({
             <span className="eyebrow">Preferences</span>
             <strong>Assistant settings</strong>
           </div>
-          <button
+          <Button
+            variant="bare"
             type="button"
             className="assistant-settings-done [justify-self:end] [padding:7px_12px] [color:#fff] [background:#176b7d] [border-radius:5px] [font-size:11px] font-bold hover:[background:#125766]"
             onClick={onDone}
           >
             Done
-          </button>
+          </Button>
         </div>
       )}
       <div className="assistant-settings-scroll max-[700px]:[padding:12px_10px_18px] flex-1 [overflow-y:auto] [padding:14px_14px_18px]">
@@ -581,7 +585,7 @@ export function AssistantSettings({
                 <div className="assistant-model-row max-[420px]:[grid-template-columns:1fr] grid [grid-template-columns:minmax(0,_1fr)_auto] [align-items:end] gap-2">
                   <label className="assistant-field-label grid [gap:5px] [color:#536a73] [font-size:10px] font-bold">
                     Model
-                    <select
+                    <Select
                       aria-label={`${name} model`}
                       value={modelByProvider[provider]}
                       disabled={loading || !models[provider].length}
@@ -592,16 +596,17 @@ export function AssistantSettings({
                           {model}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                   {!active && (
-                    <button
+                    <Button
+                      variant="bare"
                       type="button"
                       className="assistant-provider-use [min-height:30px] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [color:#42606a] [background:#fff] [font:inherit] [font-size:10px] font-bold cursor-pointer hover:[background:#f1f6f7]"
                       onClick={() => chooseModel(provider, modelByProvider[provider])}
                     >
                       Use {name}
-                    </button>
+                    </Button>
                   )}
                 </div>
                 {provider === "openai" && (
@@ -624,7 +629,8 @@ export function AssistantSettings({
                     </div>
                     {chatGPTConnected ? (
                       <div className="assistant-chatgpt-actions flex items-center [gap:7px] flex-wrap">
-                        <button
+                        <Button
+                          variant="bare"
                           type="button"
                           className={
                             authMethod === "chatgpt"
@@ -634,29 +640,31 @@ export function AssistantSettings({
                           onClick={() => chooseAuthMethod("chatgpt")}
                         >
                           {authMethod === "chatgpt" ? "Using ChatGPT plan" : "Use ChatGPT plan"}
-                        </button>
+                        </Button>
                         {authMethod === "chatgpt" && (
                           <span className="assistant-active-model max-[420px]:[width:100%] max-[420px]:[margin-left:0] [margin-left:auto] [color:#176b7d] [font-size:10px] font-bold">
                             In use
                           </span>
                         )}
-                        <button
+                        <Button
+                          variant="bare"
                           type="button"
                           className="assistant-key-remove [min-height:30px] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [color:#a33a3a] [background:#fff] [font:inherit] [font-size:10px] font-bold cursor-pointer [border-color:#efdada] hover:[background:#fff5f4]"
                           onClick={disconnectChatGPT}
                         >
                           Disconnect
-                        </button>
+                        </Button>
                       </div>
                     ) : (
-                      <button
+                      <Button
+                        variant="bare"
                         type="button"
                         className="assistant-chatgpt-connect [justify-self:start] [min-height:36px] [padding:7px_10px] [color:#fff] [background:#176b7d] [border:1px_solid_#176b7d] rounded [font:inherit] [font-size:10px] font-bold cursor-pointer [width:100%] disabled:[opacity:0.65] disabled:[cursor:wait]"
                         disabled={flowBusy}
                         onClick={() => void prepareChatGPTSignIn()}
                       >
                         {flowBusy ? "Opening ChatGPT…" : "Sign in with ChatGPT"}
-                      </button>
+                      </Button>
                     )}
                     {flowNotice && (
                       <p
@@ -670,7 +678,8 @@ export function AssistantSettings({
                       <div className="assistant-chatgpt-waiting" role="status">
                         <span className="assistant-chatgpt-spinner" aria-hidden="true" />
                         <span>Approve access in the ChatGPT window.</span>
-                        <button
+                        <Button
+                          variant="bare"
                           type="button"
                           onClick={() => {
                             popupRef.current?.close();
@@ -680,7 +689,7 @@ export function AssistantSettings({
                           }}
                         >
                           Use the redirect URL instead
-                        </button>
+                        </Button>
                       </div>
                     )}
                     {!chatGPTConnected &&
@@ -720,7 +729,7 @@ export function AssistantSettings({
                         </p>
                         <label className="assistant-field-label grid [gap:5px] [color:#536a73] [font-size:10px] font-bold">
                           Redirect URL
-                          <input
+                          <Text
                             type="url"
                             autoComplete="off"
                             value={callbackUrl}
@@ -729,21 +738,23 @@ export function AssistantSettings({
                           />
                         </label>
                         <div className="assistant-chatgpt-paste max-[420px]:grid max-[420px]:[grid-template-columns:1fr] flex [gap:7px] flex-wrap">
-                          <button
+                          <Button
+                            variant="bare"
                             type="button"
                             className="assistant-key-save [min-height:30px] [color:#42606a] [background:#fff] [border-color:#176b7d] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [font:inherit] [font-size:10px] font-bold cursor-pointer disabled:[color:#f1f5f6] disabled:[background:#9aafb4] disabled:[border-color:#9aafb4] disabled:cursor-not-allowed"
                             onClick={() => void pasteCallbackUrl()}
                           >
                             Paste from clipboard
-                          </button>
-                          <button
+                          </Button>
+                          <Button
+                            variant="bare"
                             type="button"
                             className="assistant-key-save [min-height:30px] [color:#42606a] [background:#fff] [border-color:#176b7d] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [font:inherit] [font-size:10px] font-bold cursor-pointer disabled:[color:#f1f5f6] disabled:[background:#9aafb4] disabled:[border-color:#9aafb4] disabled:cursor-not-allowed"
                             disabled={flowBusy || !callbackUrl.trim()}
                             onClick={() => void finishChatGPTSignIn()}
                           >
                             {flowBusy ? "Checking sign-in…" : "Finish sign-in"}
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     )}
@@ -760,7 +771,7 @@ export function AssistantSettings({
                 <div className="assistant-api-key grid gap-2 [padding-top:11px] [border-top:1px_solid_#edf2f3]">
                   <label className="assistant-field-label grid [gap:5px] [color:#536a73] [font-size:10px] font-bold">
                     API key
-                    <input
+                    <Text
                       aria-label={`${name} API key`}
                       type="password"
                       autoComplete="new-password"
@@ -770,31 +781,34 @@ export function AssistantSettings({
                     />
                   </label>
                   <div className="assistant-provider-actions flex items-center gap-2 [min-height:30px] flex-wrap">
-                    <button
+                    <Button
+                      variant="bare"
                       type="button"
                       className="assistant-key-save [min-height:30px] [color:#42606a] [background:#fff] [border-color:#176b7d] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [font:inherit] [font-size:10px] font-bold cursor-pointer disabled:[color:#f1f5f6] disabled:[background:#9aafb4] disabled:[border-color:#9aafb4] disabled:cursor-not-allowed"
                       disabled={!keyDrafts[provider].trim()}
                       onClick={() => saveProviderKey(provider)}
                     >
                       {savedKeys[provider] ? "Replace key" : "Save key"}
-                    </button>
+                    </Button>
                     {savedKeys[provider] && (
-                      <button
+                      <Button
+                        variant="bare"
                         type="button"
                         className="assistant-key-remove [min-height:30px] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [color:#a33a3a] [background:#fff] [font:inherit] [font-size:10px] font-bold cursor-pointer [border-color:#efdada] hover:[background:#fff5f4]"
                         onClick={() => removeProviderKey(provider)}
                       >
                         Remove key
-                      </button>
+                      </Button>
                     )}
                     {provider === "openai" && authMethod === "chatgpt" && savedKeys.openai && (
-                      <button
+                      <Button
+                        variant="bare"
                         type="button"
                         className="assistant-provider-use [min-height:30px] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [color:#42606a] [background:#fff] [font:inherit] [font-size:10px] font-bold cursor-pointer hover:[background:#f1f6f7]"
                         onClick={() => chooseAuthMethod("api_key")}
                       >
                         Use API key
-                      </button>
+                      </Button>
                     )}
                     {active && (
                       <span className="assistant-active-model max-[420px]:[width:100%] max-[420px]:[margin-left:0] [margin-left:auto] [color:#176b7d] [font-size:10px] font-bold">
@@ -837,10 +851,16 @@ export function AssistantSettings({
               <strong>Conversation</strong>
               <span>Manage saved assistant data</span>
             </div>
-            <button type="button" className="danger" disabled={forgetBusy} onClick={() => void forgetHistory()}>
+            <Button
+              variant="bare"
+              type="button"
+              className="danger"
+              disabled={forgetBusy}
+              onClick={() => void forgetHistory()}
+            >
               <Trash2 size={14} /> {forgetBusy ? "Deleting conversations…" : "Forget assistant history"}
               <span>Delete saved conversations for every project, but keep API keys and provider settings</span>
-            </button>
+            </Button>
             {notice && (
               <p className="assistant-settings-notice [margin:0] [color:#287a65] [font-size:10px]" role="status">
                 {notice}

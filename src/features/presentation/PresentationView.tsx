@@ -12,6 +12,8 @@ import {
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { Button } from "../../components/ui/Button";
+import { Slider } from "../../components/ui/Slider";
 import { isHtmlElement } from "../../lib/dom";
 import { loadGoogleFontStylesheets } from "../../lib/googleFonts";
 import type { CanvasFlow, ConnectionPoint, EdgeData, NodeData, Project, ShapeKind } from "../diagram/types";
@@ -230,17 +232,23 @@ export function PresentationView({
     const resize = () => {
       const rect = host.getBoundingClientRect();
       const ratio = window.devicePixelRatio || 1;
-      canvas.width = Math.max(1, Math.floor(rect.width * ratio));
-      canvas.height = Math.max(1, Math.floor(rect.height * ratio));
-      canvas.style.width = `${rect.width}px`;
-      canvas.style.height = `${rect.height}px`;
+      const width = Math.max(1, Math.floor(rect.width * ratio));
+      const height = Math.max(1, Math.floor(rect.height * ratio));
+      if (canvas.width !== width) {
+        canvas.width = width;
+      }
+      if (canvas.height !== height) {
+        canvas.height = height;
+      }
       const canvasContext = canvas.getContext("2d");
       canvasContext?.resetTransform();
       canvasContext?.scale(ratio, ratio);
-      trail.width = Math.max(1, Math.floor(rect.width * ratio));
-      trail.height = Math.max(1, Math.floor(rect.height * ratio));
-      trail.style.width = `${rect.width}px`;
-      trail.style.height = `${rect.height}px`;
+      if (trail.width !== width) {
+        trail.width = width;
+      }
+      if (trail.height !== height) {
+        trail.height = height;
+      }
       const trailContext = trail.getContext("2d");
       trailContext?.resetTransform();
       trailContext?.scale(ratio, ratio);
@@ -464,7 +472,8 @@ export function PresentationView({
             <strong>{project.name}</strong>
           </div>
           <div className="presentation-tools max-[700px]:grid max-[700px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[700px]:gap-1.5 max-[700px]:[width:100%] flex flex-wrap items-center justify-end gap-1.5 [flex:1_1_560px] [min-width:0]">
-            <button
+            <Button
+              variant="bare"
               type="button"
               className={tool === "laser" ? "active laser-tool" : ""}
               onClick={() => setTool("laser")}
@@ -472,31 +481,34 @@ export function PresentationView({
             >
               <span className="laser-tool-dot [width:9px] [height:9px] [border-radius:50%] [background:#f04d52] [box-shadow:0_0_0_3px_rgb(240_77_82_/_20%)]" />{" "}
               Laser
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="bare"
               type="button"
               className={tool === "pencil" ? "active" : ""}
               onClick={() => setTool("pencil")}
               title="Pencil (P)"
             >
               <PenLine size={15} /> Pencil
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="bare"
               type="button"
               className={tool === "highlighter" ? "active" : ""}
               onClick={() => setTool("highlighter")}
               title="Highlighter (H)"
             >
               <Highlighter size={15} /> Highlighter
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="bare"
               type="button"
               className={tool === "eraser" ? "active" : ""}
               onClick={() => setTool("eraser")}
               title="Eraser (E)"
             >
               <Eraser size={15} /> Eraser
-            </button>
+            </Button>
             <span className="presentation-divider [width:1px] [height:22px] [margin:0_3px] [background:#31525f]" />
             <label className="presentation-color [min-height:32px] inline-flex items-center [gap:7px] [margin-left:3px] [padding:0_10px] [color:#a9c6cc] [background:#1b3944] [border:1px_solid_#2d4f5b] rounded-md [font-size:10px] font-semibold uppercase [letter-spacing:0.5px]">
               Color{" "}
@@ -510,41 +522,36 @@ export function PresentationView({
               />
             </label>
             <label className="presentation-thickness [min-height:32px] inline-flex items-center [gap:7px] [margin-left:3px] [padding:0_10px] [color:#a9c6cc] [background:#1b3944] [border:1px_solid_#2d4f5b] rounded-md [font-size:10px] font-semibold uppercase [letter-spacing:0.5px]">
-              Size{" "}
-              <input
-                type="range"
-                min="1"
-                max="16"
-                value={inkSize}
-                onChange={(event) => setInkSize(+event.target.value)}
-              />
+              Size <Slider min="1" max="16" value={inkSize} onChange={(event) => setInkSize(+event.target.value)} />
               <b>{inkSize}px</b>
               <small>[ ]</small>
             </label>
-            <button type="button" onClick={clearAnnotations} title="Clear annotations">
+            <Button variant="bare" type="button" onClick={clearAnnotations} title="Clear annotations">
               <Eraser size={15} /> Clear
-            </button>
+            </Button>
             {showExit && (
               <>
                 <span className="presentation-divider [width:1px] [height:22px] [margin:0_3px] [background:#31525f]" />
-                <button
+                <Button
+                  variant="bare"
                   type="button"
                   className="presentation-exit"
                   onClick={() => window.close()}
                   title="Close presentation"
                 >
                   <X size={16} /> Exit
-                </button>
+                </Button>
               </>
             )}
-            <button
+            <Button
+              variant="bare"
               type="button"
               className="presentation-collapse [width:30px] [min-width:30px] [padding:0] [margin-left:3px] [color:#a9c6cc] hover:[color:#fff]"
               onClick={() => setToolbarCollapsed((collapsed) => !collapsed)}
               title={toolbarCollapsed ? "Expand toolbar" : "Collapse toolbar"}
             >
               {toolbarCollapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
-            </button>
+            </Button>
           </div>
         </header>
       )}

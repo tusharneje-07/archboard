@@ -21,9 +21,16 @@ import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode, PointerEv
 import { cloneElement, isValidElement, lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
+import { Button } from "../../components/ui/Button";
+import { Checkbox } from "../../components/ui/Checkbox";
+import { Segmented } from "../../components/ui/Segmented";
+import { Select } from "../../components/ui/Select";
+import { Slider } from "../../components/ui/Slider";
+import { Text } from "../../components/ui/Text";
+import { Textarea } from "../../components/ui/Textarea";
 import { isDomNode } from "../../lib/dom";
 import { isError } from "../../lib/validation";
-import { layerShapeIcons } from "../diagram/diagramNodes";
+import { layerShapeIcons } from "../diagram/diagramShapes";
 import {
   connectionPointCount,
   connectionPointOptions,
@@ -32,6 +39,7 @@ import {
   useInitialFocus,
 } from "../diagram/editorModel";
 import type { EdgeData, NodeData, Theme } from "../diagram/types";
+import { useRenderedTheme } from "../themes/renderedColors";
 import { FontPicker } from "./FontPicker";
 import type { StoreIcon } from "./iconStore";
 import { iconCategories, iconManifest, inferIconCategory } from "./iconStore";
@@ -50,9 +58,63 @@ export function Field({ label, children }: { label: string; children: ReactNode 
     ? cloneElement(children, { "aria-labelledby": labelId })
     : children;
   return (
-    <div className="field [min-width:0] grid gap-1.5 [color:#788e95] [font-size:10px]">
+    <div className="field grid [min-width:0] gap-1.5 [font-size:10px] [color:#788e95]">
       <span id={labelId}>{label}</span>
       {control}
+    </div>
+  );
+}
+
+type FontWeightOption = { label: string; value: number };
+
+function TypographyPicker({
+  fontFamily,
+  onFontFamilyChange,
+  size,
+  onSizeChange,
+  sizeLabel = "Size",
+  sizeMin,
+  sizeMax,
+  weight,
+  weightOptions,
+  onWeightChange,
+}: {
+  fontFamily: string;
+  onFontFamilyChange: (value: string) => void;
+  size: number;
+  onSizeChange: (value: number) => void;
+  sizeLabel?: string;
+  sizeMin?: number;
+  sizeMax?: number;
+  weight: number;
+  weightOptions: ReadonlyArray<FontWeightOption>;
+  onWeightChange: (value: number) => void;
+}) {
+  return (
+    <div className="toolcraft-font-picker grid [min-width:0] gap-3.5">
+      <Field label="Font family">
+        <FontPicker value={fontFamily} onChange={onFontFamilyChange} />
+      </Field>
+      <div className="two-col grid [min-width:0] [grid-template-columns:1fr_1fr] [gap:9px]">
+        <Field label={sizeLabel}>
+          <Text
+            type="number"
+            {...(sizeMin === undefined ? {} : { min: sizeMin })}
+            {...(sizeMax === undefined ? {} : { max: sizeMax })}
+            value={size}
+            onChange={(event) => onSizeChange(+event.target.value)}
+          />
+        </Field>
+        <Field label="Weight">
+          <Select value={weight} onChange={(event) => onWeightChange(+event.target.value)}>
+            {weightOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
     </div>
   );
 }
@@ -182,22 +244,23 @@ export function ColorPicker({
   };
   return (
     <div className="color-picker relative" ref={root}>
-      <button
-        className="color-swatch [width:100%] [height:32px] [padding:3px] [border:1px_solid_#d5e1e3] [border-radius:3px] [background:#fbfdfd] cursor-pointer"
+      <Button
+        variant="bare"
+        className="color-swatch [height:32px] [width:100%] cursor-pointer [border-radius:3px] [padding:3px] [background:#fbfdfd] [border:1px_solid_#d5e1e3]"
         type="button"
         aria-label="Open color picker"
         aria-labelledby={labelledBy}
         onClick={togglePicker}
       >
         <span style={{ background: rgba(value, opacity) }} />
-      </button>
+      </Button>
       {open && (
         <div
-          className="color-popover fixed [z-index:1000] [width:264px] p-3 [color:#e7e7e7] [background:#292929] [border:1px_solid_#454545] [border-radius:7px] [box-shadow:0_16px_34px_rgb(0_0_0_/_28%)]"
+          className="color-popover fixed [z-index:1000] [width:264px] [border-radius:var(--control-radius)] p-3 [color:var(--control-popover-text)] [box-shadow:0_16px_34px_rgb(0_0_0_/_28%)] [background:var(--control-popover-background)] [border:1px_solid_var(--control-popover-border)]"
           style={{ left: popoverPosition.left, top: popoverPosition.top }}
         >
           <div
-            className="color-surface relative [height:188px] overflow-hidden [border-radius:5px] [cursor:crosshair]"
+            className="color-surface relative [height:188px] [cursor:crosshair] overflow-hidden [border-radius:5px]"
             style={{
               background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hsv.h} 100% 50%))`,
             }}
@@ -212,22 +275,23 @@ export function ColorPicker({
             }}
           >
             <span
-              className="color-picker-handle absolute [z-index:1] [width:14px] [height:14px] [transform:translate(-50%,_-50%)] [border:3px_solid_#fff] [border-radius:50%] [box-shadow:0_1px_3px_rgb(0_0_0_/_65%)] [pointer-events:none]"
+              className="color-picker-handle [pointer-events:none] absolute [z-index:1] [height:14px] [width:14px] [transform:translate(-50%,_-50%)] [border-radius:50%] [box-shadow:0_1px_3px_rgb(0_0_0_/_65%)] [border:3px_solid_#fff]"
               style={{ left: `${hsv.s}%`, top: `${100 - hsv.v}%` }}
             />
           </div>
-          <div className="color-control-row flex items-center gap-2.5 [margin:12px_5px_10px]">
-            <button
-              className="color-eyedropper grid [flex:0_0_auto] [place-items:center] [width:22px] [height:22px] [padding:0] [color:#e7e7e7] rounded hover:[color:#fff] hover:[background:#454545] focus-visible:[outline:2px_solid_#76c8d4] focus-visible:[outline-offset:2px]"
+          <div className="color-control-row [margin:12px_5px_10px] flex items-center gap-2.5">
+            <Button
+              variant="bare"
+              className="color-eyedropper grid [height:22px] [width:22px] [flex:0_0_auto] [place-items:center] rounded [padding:0] [color:#e7e7e7] hover:[color:#fff] hover:[background:#454545] focus-visible:[outline:2px_solid_#76c8d4] focus-visible:[outline-offset:2px]"
               type="button"
               title="Pick a color from the screen"
               aria-label="Pick a color from the screen"
               onClick={() => void sampleColor()}
             >
               <Pipette size={16} />
-            </button>
+            </Button>
             <div
-              className="color-hue relative [height:18px] flex-1 [border-radius:10px] [background:linear-gradient(_to_right,_#ff0000_0%,_#ffff00_17%,_#00ff00_33%,_#00ffff_50%,_#0000ff_67%,_#ff00ff_83%,_#ff0000_100%_)] [cursor:ew-resize]"
+              className="color-hue relative [height:18px] flex-1 [cursor:ew-resize] [border-radius:10px] [background:linear-gradient(_to_right,_#ff0000_0%,_#ffff00_17%,_#00ff00_33%,_#00ffff_50%,_#0000ff_67%,_#ff00ff_83%,_#ff0000_100%_)]"
               onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId);
                 setFromPointer(event, "hue");
@@ -239,13 +303,13 @@ export function ColorPicker({
               }}
             >
               <span
-                className="color-picker-handle absolute [z-index:1] [width:14px] [height:14px] [transform:translate(-50%,_-50%)] [border:3px_solid_#fff] [border-radius:50%] [box-shadow:0_1px_3px_rgb(0_0_0_/_65%)] [pointer-events:none]"
+                className="color-picker-handle [pointer-events:none] absolute [z-index:1] [height:14px] [width:14px] [transform:translate(-50%,_-50%)] [border-radius:50%] [box-shadow:0_1px_3px_rgb(0_0_0_/_65%)] [border:3px_solid_#fff]"
                 style={{ left: `${hsv.h / 3.6}%` }}
               />
             </div>
           </div>
           <div
-            className="color-alpha relative [height:18px] [margin:0_5px_13px] overflow-hidden [border-radius:10px] [background-color:#4a4a4a] [background-image:linear-gradient(45deg,_#555_25%,_transparent_25%),_linear-gradient(-45deg,_#555_25%,_transparent_25%),_linear-gradient(45deg,_transparent_75%,_#555_75%),_linear-gradient(-45deg,_transparent_75%,_#555_75%)] [background-size:10px_10px] [background-position:0_0,_0_5px,_5px_-5px,_-5px_0px] [cursor:ew-resize]"
+            className="color-alpha relative [margin:0_5px_13px] [height:18px] [cursor:ew-resize] overflow-hidden [border-radius:10px] [background-color:#4a4a4a] [background-image:linear-gradient(45deg,_#555_25%,_transparent_25%),_linear-gradient(-45deg,_#555_25%,_transparent_25%),_linear-gradient(45deg,_transparent_75%,_#555_75%),_linear-gradient(-45deg,_transparent_75%,_#555_75%)] [background-size:10px_10px] [background-position:0_0,_0_5px,_5px_-5px,_-5px_0px]"
             onPointerDown={(event) => {
               event.currentTarget.setPointerCapture(event.pointerId);
               setFromPointer(event, "alpha");
@@ -258,15 +322,15 @@ export function ColorPicker({
           >
             <span style={{ background: rgba(hsvToHex(hsv.h, hsv.s, hsv.v), alpha) }} />
             <i
-              className="color-picker-handle absolute [z-index:1] [width:14px] [height:14px] [transform:translate(-50%,_-50%)] [border:3px_solid_#fff] [border-radius:50%] [box-shadow:0_1px_3px_rgb(0_0_0_/_65%)] [pointer-events:none]"
+              className="color-picker-handle [pointer-events:none] absolute [z-index:1] [height:14px] [width:14px] [transform:translate(-50%,_-50%)] [border-radius:50%] [box-shadow:0_1px_3px_rgb(0_0_0_/_65%)] [border:3px_solid_#fff]"
               style={{ left: `${alpha}%` }}
             />
           </div>
-          <div className="color-value-row grid [grid-template-columns:68px_1fr_54px_12px] [gap:5px] items-center">
-            <select aria-label="Color format" defaultValue="hex">
+          <div className="color-value-row grid [grid-template-columns:68px_1fr_54px_12px] items-center [gap:5px]">
+            <Select aria-label="Color format" defaultValue="hex">
               <option value="hex">Hex</option>
-            </select>
-            <input
+            </Select>
+            <Text
               aria-label="Hex color"
               value={hsvToHex(hsv.h, hsv.s, hsv.v)}
               onChange={(event) => {
@@ -277,7 +341,7 @@ export function ColorPicker({
                 }
               }}
             />
-            <input
+            <Text
               aria-label="Opacity"
               type="number"
               min="0"
@@ -288,6 +352,112 @@ export function ColorPicker({
             <span>%</span>
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+const gradientPattern = /^linear-gradient\((\d+(?:\.\d+)?)deg,\s*(#[\da-f]{6})\s+0%,\s*(#[\da-f]{6})\s+100%\)$/i;
+
+function gradientValues(value: string): { angle: number; end: string; start: string } | null {
+  const match = gradientPattern.exec(value);
+  if (!match) {
+    return null;
+  }
+  const [, angle, start, end] = match;
+  if (!angle || !start || !end) {
+    return null;
+  }
+  return { angle: Number(angle), end, start };
+}
+
+function makeGradient(angle: number, start: string, end: string): string {
+  return `linear-gradient(${angle}deg, ${start.toUpperCase()} 0%, ${end.toUpperCase()} 100%)`;
+}
+
+export function ColorGradientPicker({
+  value,
+  opacity = 100,
+  onChange,
+}: {
+  value: string;
+  opacity?: number;
+  onChange: (color: string, opacity: number) => void;
+}) {
+  const gradient = gradientValues(value);
+  const [angle, setAngle] = useState(gradient?.angle ?? 90);
+  const [end, setEnd] = useState(gradient?.end ?? "#4285A5");
+  const angleValue = gradient?.angle ?? angle;
+  const start = gradient?.start ?? (value === "transparent" ? "#FFFFFF" : value);
+  const endColor = gradient?.end ?? end;
+  const isGradient = gradient !== null;
+
+  const updateGradient = (nextAngle: number, nextStart: string, nextEnd: string) => {
+    setAngle(nextAngle);
+    setEnd(nextEnd);
+    onChange(makeGradient(nextAngle, nextStart, nextEnd), opacity);
+  };
+
+  return (
+    <div className="color-gradient-picker grid gap-2">
+      <Segmented
+        label="Color or gradient"
+        className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+      >
+        <Button
+          variant="bare"
+          type="button"
+          className={`color-gradient-choice${!isGradient ? " active" : ""}`}
+          aria-pressed={!isGradient}
+          onClick={() => onChange(start, opacity)}
+        >
+          Color
+        </Button>
+        <Button
+          variant="bare"
+          type="button"
+          className={`color-gradient-choice${isGradient ? " active" : ""}`}
+          aria-pressed={isGradient}
+          onClick={() => updateGradient(angleValue, start, endColor)}
+        >
+          Gradient
+        </Button>
+      </Segmented>
+      {isGradient ? (
+        <div className="color-gradient-stops grid [grid-template-columns:1fr_1fr] gap-2">
+          <label className="field grid gap-1.5 [font-size:10px]">
+            <span>Start color</span>
+            <input
+              aria-label="Gradient start color"
+              type="color"
+              value={gradient.start}
+              onChange={(event) => updateGradient(gradient.angle, event.target.value, gradient.end)}
+            />
+          </label>
+          <label className="field grid gap-1.5 [font-size:10px]">
+            <span>End color</span>
+            <input
+              aria-label="Gradient end color"
+              type="color"
+              value={gradient.end}
+              onChange={(event) => updateGradient(gradient.angle, gradient.start, event.target.value)}
+            />
+          </label>
+          <label className="field col-span-2 grid gap-1.5 [font-size:10px]">
+            <span>Angle</span>
+            <Text
+              aria-label="Gradient angle"
+              type="number"
+              min="0"
+              max="360"
+              value={gradient.angle}
+              onChange={(event) =>
+                updateGradient(Math.max(0, Math.min(360, Number(event.target.value))), gradient.start, gradient.end)
+              }
+            />
+          </label>
+        </div>
+      ) : (
+        <ColorPicker value={value} opacity={opacity} onChange={onChange} />
       )}
     </div>
   );
@@ -311,6 +481,7 @@ function ExpandedContentModal({
   onClose: () => void;
   onApply: () => void;
 }) {
+  const renderedTheme = useRenderedTheme();
   const titleId = useId();
   const backdropRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -347,7 +518,7 @@ function ExpandedContentModal({
       className="code-fullscreen-backdrop fixed [inset:0] [z-index:300] grid [place-items:center] p-6 [background:rgb(18_39_46_/_48%)]"
     >
       <section
-        className="code-fullscreen flex flex-col [width:min(1180px,_100%)] [height:min(860px,_94vh)] [min-height:0] overflow-hidden [background:#fff] [border:1px_solid_#d7e3e5] rounded-lg [box-shadow:0_24px_80px_rgb(15_48_58_/_28%)] content-expand-modal [height:min(760px,_88vh)]"
+        className="code-fullscreen content-expand-modal flex [height:min(760px,_88vh)] [height:min(860px,_94vh)] [min-height:0] [width:min(1180px,_100%)] flex-col overflow-hidden rounded-lg [box-shadow:0_24px_80px_rgb(15_48_58_/_28%)] [background:#fff] [border:1px_solid_#d7e3e5]"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -357,15 +528,20 @@ function ExpandedContentModal({
             <span className="eyebrow">Expanded editor</span>
             <h2 id={titleId}>{html ? "HTML source" : "Text content"}</h2>
           </div>
-          <button type="button" className="quiet [color:#9aa8ac] p-0.5 code-action-button" onClick={onClose}>
+          <Button
+            variant="bare"
+            type="button"
+            className="quiet code-action-button p-0.5 [color:#9aa8ac]"
+            onClick={onClose}
+          >
             <X size={16} /> Close
-          </button>
+          </Button>
         </header>
-        <div className="content-expand-editor flex-1 [min-height:0] overflow-hidden [background:#f8fbfb]">
+        <div className="content-expand-editor [min-height:0] flex-1 overflow-hidden [background:#f8fbfb]">
           {html ? (
             <Suspense
               fallback={
-                <div className="content-expand-loading grid [height:100%] [place-items:center] [color:#6c858c] [font-size:13px]">
+                <div className="content-expand-loading grid [height:100%] [place-items:center] [font-size:13px] [color:#6c858c]">
                   Loading code editor…
                 </div>
               }
@@ -373,7 +549,7 @@ function ExpandedContentModal({
               <MonacoEditor
                 height="100%"
                 language="html"
-                theme="light"
+                theme={renderedTheme === "dark" ? "vs-dark" : "light"}
                 value={value}
                 onChange={(nextValue) => onChange(nextValue ?? "")}
                 options={{
@@ -390,7 +566,7 @@ function ExpandedContentModal({
               />
             </Suspense>
           ) : (
-            <textarea
+            <Textarea
               ref={textareaRef}
               className="content-expand-textarea"
               value={value}
@@ -400,12 +576,12 @@ function ExpandedContentModal({
           )}
         </div>
         <footer className="code-fullscreen-actions flex justify-end gap-2 [padding:12px_22px] [border-top:1px_solid_#dce7e8]">
-          <button type="button" className="code-action-button" onClick={onClose}>
+          <Button variant="bare" type="button" className="code-action-button" onClick={onClose}>
             Cancel
-          </button>
-          <button type="button" className="primary code-action-button" onClick={onApply}>
+          </Button>
+          <Button variant="bare" type="button" className="primary code-action-button" onClick={onApply}>
             Apply content
-          </button>
+          </Button>
         </footer>
       </section>
     </div>
@@ -470,10 +646,14 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
     reader.readAsDataURL(file);
   };
   return (
-    <div className="inspector-content [min-width:0] grid gap-3.5 [overflow-y:auto] [overflow-x:hidden] [scrollbar-width:none] pb-2.5">
+    <div className="inspector-content grid [min-width:0] [scrollbar-width:none] gap-3.5 [overflow-x:hidden] [overflow-y:auto] pb-2.5">
       <div className="section-label">Content format</div>
-      <div className="segmented flex [border:1px_solid_#d5e1e3] overflow-hidden [border-radius:var(--control-radius)]">
-        <button
+      <Segmented
+        label="Content format"
+        className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+      >
+        <Button
+          variant="bare"
           type="button"
           className={!html ? "active" : ""}
           onClick={() => {
@@ -482,8 +662,9 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
           }}
         >
           Text
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="bare"
           type="button"
           className={html ? "active" : ""}
           onClick={() => {
@@ -492,20 +673,20 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
           }}
         >
           HTML source
-        </button>
-      </div>
+        </Button>
+      </Segmented>
       {data.kind === "image" && (
         <>
           <Field label="Image URL">
-            <input
+            <Text
               type="url"
               value={data.imageSource === "upload" || data.imageSource === "store" ? "" : (data.imageUrl ?? "")}
               placeholder="https://example.com/image.png"
               onChange={(event) => update({ imageUrl: event.target.value, imageSource: "url" }, imageAssetKeys)}
             />
           </Field>
-          <div className="image-source-actions grid [grid-template-columns:minmax(0,_1fr)_minmax(0,_1fr)] [gap:7px] [min-width:0]">
-            <label className="image-source-button inline-flex items-center justify-center gap-1.5 [min-width:0] [min-height:32px] overflow-hidden [padding:7px_6px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1] [border-radius:3px] cursor-pointer [font-size:10px] font-bold [line-height:1.2] text-center hover:[background:#dff1f3]">
+          <div className="image-source-actions grid [min-width:0] [grid-template-columns:minmax(0,_1fr)_minmax(0,_1fr)] [gap:7px]">
+            <label className="image-source-button inline-flex [min-height:32px] [min-width:0] cursor-pointer items-center justify-center gap-1.5 overflow-hidden [border-radius:3px] [padding:7px_6px] text-center [font-size:10px] [line-height:1.2] font-bold [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3]">
               <Upload size={14} /> Upload Image
               <input
                 ref={uploadInput}
@@ -521,25 +702,30 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
                 }}
               />
             </label>
-            <button
+            <Button
+              variant="bare"
               type="button"
-              className="image-source-button inline-flex items-center justify-center gap-1.5 [min-width:0] [min-height:32px] overflow-hidden [padding:7px_6px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1] [border-radius:3px] cursor-pointer [font-size:10px] font-bold [line-height:1.2] text-center hover:[background:#dff1f3]"
+              className="image-source-button inline-flex [min-height:32px] [min-width:0] cursor-pointer items-center justify-center gap-1.5 overflow-hidden [border-radius:3px] [padding:7px_6px] text-center [font-size:10px] [line-height:1.2] font-bold [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3]"
               onClick={() => setStoreOpen(true)}
             >
               <Grid3X3 size={14} /> Browse from Store
-            </button>
+            </Button>
           </div>
           {data.imageUrl && (
-            <div className="image-source-preview flex items-center gap-2 [min-width:0] [padding:7px] [background:#f7fafb] [border:1px_solid_#dce7e8] [border-radius:3px]">
+            <div className="image-source-preview flex [min-width:0] items-center gap-2 [border-radius:3px] [padding:7px] [background:#f7fafb] [border:1px_solid_#dce7e8]">
               <img src={data.imageUrl} alt={data.imageAssetName ?? "Selected image"} />
               <span>{data.imageAssetName ?? (data.imageSource === "store" ? "Store icon" : "Remote image")}</span>
-              <button type="button" onClick={() => update({ imageUrl: "", imageSource: "url" }, imageAssetKeys)}>
+              <Button
+                variant="bare"
+                type="button"
+                onClick={() => update({ imageUrl: "", imageSource: "url" }, imageAssetKeys)}
+              >
                 Remove
-              </button>
+              </Button>
             </div>
           )}
           {uploadError && (
-            <p className="image-source-error [margin:-7px_0_0] [color:#b34d4d] [font-size:10px]">{uploadError}</p>
+            <p className="image-source-error [margin:-7px_0_0] [font-size:10px] [color:#b34d4d]">{uploadError}</p>
           )}
           {storeOpen && (
             <IconStoreModal
@@ -557,9 +743,9 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
               }}
             />
           )}
-          <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
+          <div className="two-col grid [min-width:0] [grid-template-columns:1fr_1fr] [gap:9px]">
             <Field label="Image position">
-              <select
+              <Select
                 value={data.imagePosition ?? "left"}
                 onChange={(event) => {
                   const imagePosition = event.target.value;
@@ -573,10 +759,10 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
                 <option value="top">Top</option>
                 <option value="bottom">Bottom</option>
                 <option value="center">Center</option>
-              </select>
+              </Select>
             </Field>
             <Field label="Image fit">
-              <select
+              <Select
                 value={data.imageFit ?? "contain"}
                 onChange={(event) => {
                   const imageFit = event.target.value;
@@ -588,13 +774,12 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
                 <option value="contain">Contain</option>
                 <option value="cover">Cover</option>
                 <option value="fill">Stretch</option>
-              </select>
+              </Select>
             </Field>
           </div>
-          <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
+          <div className="two-col grid [min-width:0] [grid-template-columns:1fr_1fr] [gap:9px]">
             <Field label="Image size">
-              <input
-                type="range"
+              <Slider
                 min="15"
                 max="75"
                 value={data.imageSize ?? 42}
@@ -603,8 +788,7 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
               <b>{data.imageSize ?? 42}%</b>
             </Field>
             <Field label="Image opacity">
-              <input
-                type="range"
+              <Slider
                 min="0"
                 max="100"
                 value={data.imageOpacity ?? 100}
@@ -614,7 +798,7 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
             </Field>
           </div>
           <Field label="Image corner radius">
-            <input
+            <Text
               type="number"
               min="0"
               max="48"
@@ -626,19 +810,20 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
       )}
       <div className="section-label">Content</div>
       <Field label="Content">
-        <textarea value={data.label} onChange={(e) => update({ label: e.target.value })} rows={6} />
+        <Textarea value={data.label} onChange={(e) => update({ label: e.target.value })} rows={6} />
       </Field>
-      <button
+      <Button
+        variant="bare"
         type="button"
-        className="content-expand-button inline-flex items-center justify-center gap-1.5 [width:100%] [min-height:32px] [padding:7px_10px] [color:#176b7d] [background:#f1f9fa] [border:1px_solid_#c4dfe2] [border-radius:var(--control-radius)] [font-size:11px] font-semibold cursor-pointer hover:[background:#e4f2f3] hover:[border-color:#7db8c2] active:[transform:translateY(0.5px)]"
+        className="content-expand-button inline-flex [min-height:32px] [width:100%] cursor-pointer items-center justify-center gap-1.5 [border-radius:var(--control-radius)] [padding:7px_10px] [font-size:11px] font-semibold [color:#176b7d] [background:#f1f9fa] [border:1px_solid_#c4dfe2] hover:[border-color:#7db8c2] hover:[background:#e4f2f3] active:[transform:translateY(0.5px)]"
         onClick={() => {
           setExpandedDraft(data.label);
           setExpandedOpen(true);
         }}
       >
         <Maximize2 size={14} /> Expand editor
-      </button>
-      <p className="helper [color:#91a0a4] [font-size:10px] [line-height:1.55] [margin:-5px_0_0]">
+      </Button>
+      <p className="helper [margin:-5px_0_0] [font-size:10px] [line-height:1.55] [color:#91a0a4]">
         HTML is sanitized with DOMPurify. Use &lt;strong&gt;, &lt;em&gt;, &lt;u&gt;, &lt;p&gt;, lists, links and line
         breaks.
       </p>
@@ -655,73 +840,78 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
         />
       )}
       <div className="section-label">Typography</div>
-      <Field label="Font family">
-        <FontPicker value={data.fontFamily} onChange={(fontFamily) => update({ fontFamily })} />
-      </Field>
-      <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
-        <Field label="Size">
-          <input type="number" value={data.fontSize} onChange={(e) => update({ fontSize: +e.target.value })} />
-        </Field>
-        <Field label="Weight">
-          <select value={data.fontWeight} onChange={(e) => update({ fontWeight: +e.target.value })}>
-            <option value="400">Regular</option>
-            <option value="600">Semibold</option>
-            <option value="700">Bold</option>
-          </select>
-        </Field>
-      </div>
+      <TypographyPicker
+        fontFamily={data.fontFamily}
+        onFontFamilyChange={(fontFamily) => update({ fontFamily })}
+        size={data.fontSize}
+        onSizeChange={(fontSize) => update({ fontSize })}
+        weight={data.fontWeight}
+        weightOptions={[
+          { value: 400, label: "Regular" },
+          { value: 600, label: "Semibold" },
+          { value: 700, label: "Bold" },
+        ]}
+        onWeightChange={(fontWeight) => update({ fontWeight })}
+      />
       <div className="section-label">Alignment</div>
-      <div className="align-row flex [gap:5px] items-center">
-        <button
+      <Segmented label="Horizontal alignment" className="segmented align-row flex overflow-hidden [width:100%]">
+        <Button
+          variant="bare"
           type="button"
           className={data.align === "left" ? "active" : ""}
           onClick={() => update({ align: "left" })}
-          title="Align left"
+          aria-label="Align left"
         >
           <AlignLeft size={16} />
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="bare"
           type="button"
           className={data.align === "center" ? "active" : ""}
           onClick={() => update({ align: "center" })}
-          title="Align center"
+          aria-label="Align center"
         >
           <AlignCenter size={16} />
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="bare"
           type="button"
           className={data.align === "right" ? "active" : ""}
           onClick={() => update({ align: "right" })}
-          title="Align right"
+          aria-label="Align right"
         >
           <AlignRight size={16} />
-        </button>
-        <span className="align-divider [width:1px] [height:22px] [background:#d5e1e3] [margin:0_2px]" />
-        <button
+        </Button>
+      </Segmented>
+      <Segmented label="Vertical alignment" className="segmented align-row flex overflow-hidden [width:100%]">
+        <Button
+          variant="bare"
           type="button"
           className={data.vertical === "top" ? "active" : ""}
           onClick={() => update({ vertical: "top" })}
-          title="Align top"
+          aria-label="Align top"
         >
           <AlignVerticalJustifyStart size={16} />
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="bare"
           type="button"
           className={data.vertical === "center" ? "active" : ""}
           onClick={() => update({ vertical: "center" })}
-          title="Align middle"
+          aria-label="Align middle"
         >
           <AlignVerticalJustifyCenter size={16} />
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="bare"
           type="button"
           className={data.vertical === "bottom" ? "active" : ""}
           onClick={() => update({ vertical: "bottom" })}
-          title="Align bottom"
+          aria-label="Align bottom"
         >
           <AlignVerticalJustifyEnd size={16} />
-        </button>
-      </div>
+        </Button>
+      </Segmented>
     </div>
   );
 }
@@ -739,23 +929,24 @@ export function IconStoreCard({
   onSelect: (icon: StoreIcon) => void;
 }) {
   return (
-    <button
+    <Button
+      variant="bare"
       type="button"
-      className={`icon-store-card flex flex-col items-start [gap:5px] [min-width:0] p-2.5 text-left [border:1px_solid_#e0eaec] rounded hover:[background:#f1f9fa] hover:[border-color:#72b7c2] hover:[box-shadow:0_0_0_1px_#b9dce1] ${selected ? "selected" : ""}`}
+      className={`icon-store-card flex [min-width:0] flex-col items-start [gap:5px] rounded p-2.5 text-left [border:1px_solid_#e0eaec] hover:[border-color:#72b7c2] hover:[box-shadow:0_0_0_1px_#b9dce1] hover:[background:#f1f9fa] ${selected ? "selected" : ""}`}
       onClick={() => onSelect(icon)}
     >
-      <span className="icon-store-preview grid [place-items:center] [width:100%] [height:58px] [background:#fbfdfd] [border:1px_solid_#edf2f3] [border-radius:3px]">
+      <span className="icon-store-preview grid [height:58px] [width:100%] [place-items:center] [border-radius:3px] [background:#fbfdfd] [border:1px_solid_#edf2f3]">
         {failed ? (
           <b>{icon.name.slice(0, 2).toUpperCase()}</b>
         ) : svg ? (
           <img src={svg} alt="" />
         ) : (
-          <span className="icon-store-loading [width:22px] [height:22px] [border:2px_solid_#d8e7e9] [border-top-color:#2d8798] [border-radius:50%] [animation:icon-store-spin_0.7s_linear_infinite]" />
+          <span className="icon-store-loading [height:22px] [width:22px] [animation:icon-store-spin_0.7s_linear_infinite] [border-radius:50%] [border-top-color:#2d8798] [border:2px_solid_#d8e7e9]" />
         )}
       </span>
       <strong>{icon.name}</strong>
       <small>{icon.category}</small>
-    </button>
+    </Button>
   );
 }
 export function IconStoreModal({
@@ -931,7 +1122,7 @@ export function IconStoreModal({
   return (
     <div className="icon-store-backdrop fixed [inset:0] [z-index:210] grid [place-items:center] p-7 [background:rgb(18_39_46_/_38%)]">
       <section
-        className="icon-store flex flex-col [width:min(820px,_100%)] [max-height:min(720px,_90vh)] overflow-hidden [background:#fff] [border:1px_solid_#d7e3e5] rounded-md [box-shadow:0_22px_70px_rgb(15_48_58_/_24%)]"
+        className="icon-store flex [max-height:min(720px,_90vh)] [width:min(820px,_100%)] flex-col overflow-hidden rounded-md [box-shadow:0_22px_70px_rgb(15_48_58_/_24%)] [background:#fff] [border:1px_solid_#d7e3e5]"
         role="dialog"
         aria-modal="true"
         aria-labelledby="icon-store-title"
@@ -942,12 +1133,12 @@ export function IconStoreModal({
             <h2 id="icon-store-title">Browse from Store</h2>
             <p>Real logos loaded on demand from Simple Icons, SVG Logos, and Iconify.</p>
           </div>
-          <button type="button" className="quiet [color:#9aa8ac] p-0.5" onClick={onClose} title="Close">
+          <Button variant="bare" type="button" className="quiet p-0.5 [color:#9aa8ac]" onClick={onClose} title="Close">
             <X size={17} />
-          </button>
+          </Button>
         </header>
         <div className="icon-store-tools grid gap-3 [padding:14px_24px_10px]">
-          <input
+          <Text
             ref={searchInputRef}
             type="search"
             value={query}
@@ -957,9 +1148,10 @@ export function IconStoreModal({
               setVisibleCount(24);
             }}
           />
-          <div className="icon-category-list flex [gap:5px] [overflow-x:auto] [padding-bottom:3px] [scrollbar-width:none]">
+          <div className="icon-category-list flex [scrollbar-width:none] [gap:5px] [overflow-x:auto] [padding-bottom:3px]">
             {iconCategories.map((item) => (
-              <button
+              <Button
+                variant="bare"
                 type="button"
                 key={item}
                 className={category === item ? "active" : ""}
@@ -969,7 +1161,7 @@ export function IconStoreModal({
                 }}
               >
                 {item}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -978,12 +1170,12 @@ export function IconStoreModal({
           <span>Showing {visible.length}</span>
         </div>
         {remoteLoading && (
-          <div className="icon-store-status [margin:0_24px_10px] [padding:8px_10px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#c4e1e4] [border-radius:3px] [font-size:10px]">
+          <div className="icon-store-status [margin:0_24px_10px] [border-radius:3px] [padding:8px_10px] [font-size:10px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#c4e1e4]">
             Searching the full Iconify catalog...
           </div>
         )}
         {remoteError && (
-          <div className="icon-store-status [margin:0_24px_10px] [padding:8px_10px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#c4e1e4] [border-radius:3px] [font-size:10px] error">
+          <div className="icon-store-status error [margin:0_24px_10px] [border-radius:3px] [padding:8px_10px] [font-size:10px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#c4e1e4]">
             {remoteError}
           </div>
         )}
@@ -1005,7 +1197,7 @@ export function IconStoreModal({
           </div>
         ) : (
           !remoteLoading && (
-            <div className="icon-store-empty grid [place-items:center] gap-2 [min-height:230px] [color:#91a0a4]">
+            <div className="icon-store-empty grid [min-height:230px] [place-items:center] gap-2 [color:#91a0a4]">
               <Grid3X3 size={22} />
               <strong>No icons found</strong>
               <span>Try another name or category.</span>
@@ -1013,13 +1205,14 @@ export function IconStoreModal({
           )
         )}
         {visible.length < filtered.length && (
-          <button
+          <Button
+            variant="bare"
             type="button"
-            className="icon-store-more [align-self:center] [margin:0_0_18px] [padding:8px_14px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1] [border-radius:3px] [font-size:10px] font-bold"
+            className="icon-store-more [margin:0_0_18px] [align-self:center] [border-radius:3px] [padding:8px_14px] [font-size:10px] font-bold [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1]"
             onClick={() => setVisibleCount((count) => count + 24)}
           >
             Load more icons
-          </button>
+          </Button>
         )}
       </section>
     </div>
@@ -1035,100 +1228,18 @@ export function AppearancePanel({
   arrange: () => void;
 }) {
   return (
-    <div className="inspector-content [min-width:0] grid gap-3.5 [overflow-y:auto] [overflow-x:hidden] [scrollbar-width:none] pb-2.5">
-      {data.kind === "line" && (
-        <>
-          <div className="section-label">Line styling</div>
-          <div className="line-style-row grid [grid-template-columns:minmax(0,_1fr)] gap-3">
-            <Field label="Line color">
-              <ColorPicker value={data.lineStroke ?? "#27576B"} onChange={(color) => update({ lineStroke: color })} />
-            </Field>
-          </div>
-          <Field label="Arrowhead">
-            <select
-              value={data.lineArrow ?? "single"}
-              onChange={(event) => {
-                const lineArrow = event.target.value;
-                if (isOption(lineArrow, "none", "single", "double")) {
-                  update({ lineArrow });
-                }
-              }}
-            >
-              <option value="none">Plain</option>
-              <option value="single">Single</option>
-              <option value="double">Double</option>
-            </select>
+    <div className="inspector-content grid [min-width:0] [scrollbar-width:none] gap-3.5 [overflow-x:hidden] [overflow-y:auto] pb-2.5">
+      <div className="section-label">Colors</div>
+      <div className="color-row grid [min-width:0] [gap:9px]">
+        {data.kind !== "text" && (
+          <Field label="Fill">
+            <ColorGradientPicker
+              value={data.fill}
+              {...(data.fillOpacity === undefined ? {} : { opacity: data.fillOpacity })}
+              onChange={(color, opacity) => update({ fill: color, fillOpacity: opacity })}
+            />
           </Field>
-          <Field label="Stroke">
-            <select
-              value={data.lineDashed ? "dashed" : "solid"}
-              onChange={(event) => update({ lineDashed: event.target.value === "dashed" })}
-            >
-              <option value="solid">Solid</option>
-              <option value="dashed">Dashed</option>
-            </select>
-          </Field>
-          <Field label="Label direction">
-            <select
-              value={data.lineLabelDirection ?? "horizontal"}
-              onChange={(event) => {
-                const lineLabelDirection = event.target.value;
-                if (isOption(lineLabelDirection, "horizontal", "along", "vertical")) {
-                  update({ lineLabelDirection });
-                }
-              }}
-            >
-              <option value="horizontal">Horizontal</option>
-              <option value="along">Along line</option>
-              <option value="vertical">Vertical</option>
-            </select>
-          </Field>
-          <Field label="Route">
-            <select
-              value={data.lineRoute ?? "straight"}
-              onChange={(event) => {
-                const lineRoute = event.target.value;
-                if (isOption(lineRoute, "straight", "orthogonal", "free")) {
-                  update({ lineRoute });
-                }
-              }}
-            >
-              <option value="straight">Straight</option>
-              <option value="orthogonal">Elbow</option>
-              <option value="free">Free</option>
-            </select>
-          </Field>
-          {data.lineDashed && (
-            <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
-              <Field label="Dash length">
-                <input
-                  type="number"
-                  min="1"
-                  value={data.lineDash ?? 6}
-                  onChange={(event) => update({ lineDash: Math.max(1, +event.target.value) })}
-                />
-              </Field>
-              <Field label="Gap">
-                <input
-                  type="number"
-                  min="1"
-                  value={data.lineGap ?? 5}
-                  onChange={(event) => update({ lineGap: Math.max(1, +event.target.value) })}
-                />
-              </Field>
-            </div>
-          )}
-        </>
-      )}
-      <div className="section-label">Surface styling</div>
-      <div className="color-row [min-width:0] grid [grid-template-columns:repeat(3,_1fr)] [gap:9px]">
-        <Field label="Fill">
-          <ColorPicker
-            value={data.fill}
-            {...(data.fillOpacity === undefined ? {} : { opacity: data.fillOpacity })}
-            onChange={(color, opacity) => update({ fill: color, fillOpacity: opacity })}
-          />
-        </Field>
+        )}
         <Field label="Border">
           <ColorPicker
             value={data.border}
@@ -1143,11 +1254,16 @@ export function AppearancePanel({
             onChange={(color, opacity) => update({ textColor: color, textOpacity: opacity })}
           />
         </Field>
+        {data.kind === "line" && (
+          <Field label="Line color">
+            <ColorPicker value={data.lineStroke ?? "#27576B"} onChange={(color) => update({ lineStroke: color })} />
+          </Field>
+        )}
       </div>
       <div className="section-label">Dimensions</div>
-      <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
+      <div className="two-col grid [min-width:0] [grid-template-columns:1fr_1fr] [gap:9px]">
         <Field label="Width">
-          <input
+          <Text
             type="number"
             value={data.width ?? 170}
             onChange={(e) =>
@@ -1159,7 +1275,7 @@ export function AppearancePanel({
           />
         </Field>
         <Field label="Height">
-          <input
+          <Text
             type="number"
             value={data.height ?? 76}
             onChange={(e) =>
@@ -1171,9 +1287,9 @@ export function AppearancePanel({
           />
         </Field>
       </div>
+      <div className="section-label">Border and stroke</div>
       <Field label="Border width">
-        <input
-          type="range"
+        <Slider
           min="0"
           max="5"
           step=".5"
@@ -1184,8 +1300,7 @@ export function AppearancePanel({
       </Field>
       {data.kind === "line" && (
         <Field label="Line thickness">
-          <input
-            type="range"
+          <Slider
             min=".5"
             max="8"
             step=".5"
@@ -1195,20 +1310,51 @@ export function AppearancePanel({
           <b>{data.lineWidth ?? 1.5}px</b>
         </Field>
       )}
-      <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
+      {data.kind === "line" && (
+        <Field label="Line stroke">
+          <Select
+            value={data.lineDashed ? "dashed" : "solid"}
+            onChange={(event) => update({ lineDashed: event.target.value === "dashed" })}
+          >
+            <option value="solid">Solid</option>
+            <option value="dashed">Dashed</option>
+          </Select>
+        </Field>
+      )}
+      {data.kind === "line" && data.lineDashed && (
+        <div className="two-col grid [min-width:0] [grid-template-columns:1fr_1fr] [gap:9px]">
+          <Field label="Dash length">
+            <Text
+              type="number"
+              min="1"
+              value={data.lineDash ?? 6}
+              onChange={(event) => update({ lineDash: Math.max(1, +event.target.value) })}
+            />
+          </Field>
+          <Field label="Gap">
+            <Text
+              type="number"
+              min="1"
+              value={data.lineGap ?? 5}
+              onChange={(event) => update({ lineGap: Math.max(1, +event.target.value) })}
+            />
+          </Field>
+        </div>
+      )}
+      <div className="two-col grid [min-width:0] [grid-template-columns:1fr_1fr] [gap:9px]">
         <Field label="Border style">
-          <select
+          <Select
             value={data.borderStyle}
             onChange={(e) => update({ borderStyle: z.enum(["solid", "dashed"]).parse(e.target.value) })}
           >
             <option>solid</option>
             <option>dashed</option>
-          </select>
+          </Select>
         </Field>
         {data.kind === "container" && data.borderStyle === "dashed" && (
           <>
             <Field label="Dash length">
-              <input
+              <Text
                 type="number"
                 min="1"
                 value={data.dashLength ?? 8}
@@ -1216,7 +1362,7 @@ export function AppearancePanel({
               />
             </Field>
             <Field label="Dash gap">
-              <input
+              <Text
                 type="number"
                 min="1"
                 value={data.dashGap ?? 5}
@@ -1225,26 +1371,25 @@ export function AppearancePanel({
             </Field>
           </>
         )}
-        <Field label="Radius">
-          <input type="number" value={data.radius} onChange={(e) => update({ radius: +e.target.value })} />
-        </Field>
       </div>
+      <div className="section-label">Padding and radius</div>
+      <Field label="Radius">
+        <Text type="number" value={data.radius} onChange={(e) => update({ radius: +e.target.value })} />
+      </Field>
       <Field label="Inner padding">
-        <input
-          type="range"
-          min="0"
-          max="32"
-          value={data.padding}
-          onChange={(e) => update({ padding: +e.target.value })}
-        />
+        <Slider min="0" max="32" value={data.padding} onChange={(e) => update({ padding: +e.target.value })} />
         <b>{data.padding}px</b>
       </Field>
       {data.kind !== "line" && data.kind !== "text" && (
         <>
           <div className="section-label">Connections</div>
-          <div className="segmented flex [border:1px_solid_#d5e1e3] overflow-hidden [border-radius:var(--control-radius)]">
+          <Segmented
+            label="Connection points"
+            className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+          >
             {connectionPointOptions.map((count) => (
-              <button
+              <Button
+                variant="bare"
                 type="button"
                 key={count}
                 className={connectionPointCount(data.connectionPoints) === count ? "active" : ""}
@@ -1252,10 +1397,10 @@ export function AppearancePanel({
                 onClick={() => update({ connectionPoints: count })}
               >
                 {count}
-              </button>
+              </Button>
             ))}
-          </div>
-          <p className="helper [color:#91a0a4] [font-size:10px] [line-height:1.55] [margin:-5px_0_0]">
+          </Segmented>
+          <p className="helper [margin:-5px_0_0] [font-size:10px] [line-height:1.55] [color:#91a0a4]">
             Connection dots are spaced evenly around the shape. Existing connectors snap to the nearest dot.
           </p>
         </>
@@ -1263,105 +1408,107 @@ export function AppearancePanel({
       {data.kind === "container" && (
         <>
           <div className="section-label">Flow</div>
-          <div className="segmented flex [border:1px_solid_#d5e1e3] overflow-hidden [border-radius:var(--control-radius)]">
-            <button
+          <Segmented
+            label="Container flow"
+            className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+          >
+            <Button
+              variant="bare"
               type="button"
               className={(data.layout ?? "grid") === "free" ? "active" : ""}
               onClick={() => update({ layout: "free" })}
             >
               Free
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="bare"
               type="button"
               className={(data.layout ?? "grid") === "grid" ? "active" : ""}
               onClick={() => update({ layout: "grid" })}
             >
               Grid
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="bare"
               type="button"
               className={data.layout === "horizontal" ? "active" : ""}
               onClick={() => update({ layout: "horizontal" })}
             >
               Row
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="bare"
               type="button"
               className={data.layout === "vertical" ? "active" : ""}
               onClick={() => update({ layout: "vertical" })}
             >
               Column
-            </button>
-          </div>
-          <button
+            </Button>
+          </Segmented>
+          <Button
+            variant="bare"
             type="button"
-            className="arrange-frame flex items-center justify-center [gap:7px] p-2 [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1] [font-size:10px] font-bold hover:[background:#dff1f3]"
+            className="arrange-frame flex items-center justify-center [gap:7px] p-2 [font-size:10px] font-bold [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3]"
             onClick={arrange}
           >
             <Grid3X3 size={14} /> Arrange children
-          </button>
-          <label className="frame-toggle flex items-center [gap:7px] [color:#71888f] [font-size:10px]">
-            <input
-              type="checkbox"
-              checked={data.clipContent ?? false}
-              onChange={(e) => update({ clipContent: e.target.checked })}
-            />{" "}
+          </Button>
+          <label className="frame-toggle flex items-center [gap:7px] [font-size:10px] [color:#71888f]">
+            <Checkbox checked={data.clipContent ?? false} onChange={(e) => update({ clipContent: e.target.checked })} />{" "}
             Clip content to frame
           </label>
         </>
       )}
-      <div className="section-label">Alignment</div>
-      <div className="align-row flex [gap:5px] items-center">
-        <button
-          type="button"
-          className={data.align === "left" ? "active" : ""}
-          onClick={() => update({ align: "left" })}
-          title="Align left"
-        >
-          <AlignLeft size={16} />
-        </button>
-        <button
-          type="button"
-          className={data.align === "center" ? "active" : ""}
-          onClick={() => update({ align: "center" })}
-          title="Align center"
-        >
-          <AlignCenter size={16} />
-        </button>
-        <button
-          type="button"
-          className={data.align === "right" ? "active" : ""}
-          onClick={() => update({ align: "right" })}
-          title="Align right"
-        >
-          <AlignRight size={16} />
-        </button>
-        <span className="align-divider [width:1px] [height:22px] [background:#d5e1e3] [margin:0_2px]" />
-        <button
-          type="button"
-          className={data.vertical === "top" ? "active" : ""}
-          onClick={() => update({ vertical: "top" })}
-          title="Align top"
-        >
-          <AlignVerticalJustifyStart size={16} />
-        </button>
-        <button
-          type="button"
-          className={data.vertical === "center" ? "active" : ""}
-          onClick={() => update({ vertical: "center" })}
-          title="Align middle"
-        >
-          <AlignVerticalJustifyCenter size={16} />
-        </button>
-        <button
-          type="button"
-          className={data.vertical === "bottom" ? "active" : ""}
-          onClick={() => update({ vertical: "bottom" })}
-          title="Align bottom"
-        >
-          <AlignVerticalJustifyEnd size={16} />
-        </button>
-      </div>
+      {data.kind === "line" && (
+        <>
+          <div className="section-label">Routing</div>
+          <Field label="Arrowhead">
+            <Select
+              value={data.lineArrow ?? "single"}
+              onChange={(event) => {
+                const lineArrow = event.target.value;
+                if (isOption(lineArrow, "none", "single", "double")) {
+                  update({ lineArrow });
+                }
+              }}
+            >
+              <option value="none">Plain</option>
+              <option value="single">Single</option>
+              <option value="double">Double</option>
+            </Select>
+          </Field>
+          <Field label="Label direction">
+            <Select
+              value={data.lineLabelDirection ?? "horizontal"}
+              onChange={(event) => {
+                const lineLabelDirection = event.target.value;
+                if (isOption(lineLabelDirection, "horizontal", "along", "vertical")) {
+                  update({ lineLabelDirection });
+                }
+              }}
+            >
+              <option value="horizontal">Horizontal</option>
+              <option value="along">Along line</option>
+              <option value="vertical">Vertical</option>
+            </Select>
+          </Field>
+          <Field label="Route">
+            <Select
+              value={data.lineRoute ?? "straight"}
+              onChange={(event) => {
+                const lineRoute = event.target.value;
+                if (isOption(lineRoute, "straight", "orthogonal", "free")) {
+                  update({ lineRoute });
+                }
+              }}
+            >
+              <option value="straight">Straight</option>
+              <option value="orthogonal">Elbow</option>
+              <option value="free">Free</option>
+            </Select>
+          </Field>
+        </>
+      )}
     </div>
   );
 }
@@ -1369,7 +1516,8 @@ export function ThemePanel({ apply }: { apply: (theme: Theme) => void }) {
   return (
     <div className="theme-grid grid [grid-template-columns:repeat(2,_1fr)] gap-1.5 [overflow-y:auto] pb-2.5">
       {themes.map((t) => (
-        <button
+        <Button
+          variant="bare"
           type="button"
           className="theme-swatch flex items-center [gap:7px] [padding:6px_4px] text-left hover:[background:#f1f7f8]"
           key={t.name}
@@ -1384,7 +1532,7 @@ export function ThemePanel({ apply }: { apply: (theme: Theme) => void }) {
             }}
           />
           <small>{t.name}</small>
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -1393,243 +1541,282 @@ export function ConnectorPanel({
   data,
   update,
   includeLabelColors = true,
+  includeAppearance = true,
   includeRouting = true,
 }: {
   data: EdgeData;
   update: (p: Partial<EdgeData>) => void;
   includeLabelColors?: boolean;
+  includeAppearance?: boolean;
   includeRouting?: boolean;
 }) {
   return (
-    <div className="inspector-content [min-width:0] grid gap-3.5 [overflow-y:auto] [overflow-x:hidden] [scrollbar-width:none] pb-2.5">
-      <div className="section-label">Label content</div>
+    <div className="inspector-content grid [min-width:0] [scrollbar-width:none] gap-3.5 [overflow-x:hidden] [overflow-y:auto] pb-2.5">
+      <div className="section-label">Content format</div>
+      <Segmented
+        label="Connector label format"
+        className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+      >
+        <Button
+          variant="bare"
+          type="button"
+          className={!data.labelHtml ? "active" : ""}
+          onClick={() => update({ labelHtml: false })}
+        >
+          Plain text
+        </Button>
+        <Button
+          variant="bare"
+          type="button"
+          className={data.labelHtml ? "active" : ""}
+          onClick={() => update({ labelHtml: true })}
+        >
+          HTML source
+        </Button>
+      </Segmented>
+      <div className="section-label">Content</div>
       <Field label="Label">
-        <textarea
+        <Textarea
           value={data.label ?? ""}
           placeholder="e.g. HTTPS / events"
           rows={3}
           onChange={(e) => update({ label: e.target.value })}
         />
       </Field>
-      <div className="segmented flex [border:1px_solid_#d5e1e3] overflow-hidden [border-radius:var(--control-radius)]">
-        <button type="button" className={!data.labelHtml ? "active" : ""} onClick={() => update({ labelHtml: false })}>
-          Plain text
-        </button>
-        <button type="button" className={data.labelHtml ? "active" : ""} onClick={() => update({ labelHtml: true })}>
-          HTML source
-        </button>
-      </div>
-      <p className="helper [color:#91a0a4] [font-size:10px] [line-height:1.55] [margin:-5px_0_0]">
+      <p className="helper [margin:-5px_0_0] [font-size:10px] [line-height:1.55] [color:#91a0a4]">
         Supports line breaks and sanitized HTML such as &lt;strong&gt;, &lt;em&gt;, lists, links and inline formatting.
       </p>
-      <div className="section-label">Label typography</div>
-      {includeLabelColors && (
-        <div className="color-row [min-width:0] grid [grid-template-columns:repeat(3,_1fr)] [gap:9px]">
-          <Field label="Text color">
-            <ColorPicker value={data.labelColor ?? "#42606b"} onChange={(color) => update({ labelColor: color })} />
-          </Field>
-          <Field label="Fill">
-            <ColorPicker value={data.labelFill ?? "#FFFFFF"} onChange={(color) => update({ labelFill: color })} />
-          </Field>
-          <Field label="Border">
-            <ColorPicker value={data.labelBorder ?? "#C9D9DD"} onChange={(color) => update({ labelBorder: color })} />
-          </Field>
-        </div>
-      )}
-      <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
-        <Field label="Font size">
-          <input
-            type="number"
-            min="8"
-            max="48"
-            value={data.labelFontSize ?? 10}
-            onChange={(event) => update({ labelFontSize: Math.max(8, +event.target.value) })}
-          />
-        </Field>
-        <Field label="Weight">
-          <select
-            value={data.labelFontWeight ?? 400}
-            onChange={(event) => update({ labelFontWeight: +event.target.value })}
-          >
-            <option value="400">Regular</option>
-            <option value="500">Medium</option>
-            <option value="600">Semibold</option>
-            <option value="700">Bold</option>
-          </select>
-        </Field>
-      </div>
-      <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
-        <Field label="Padding">
-          <input
-            type="number"
-            min="0"
-            max="24"
-            value={data.labelPadding ?? 3}
-            onChange={(event) => update({ labelPadding: Math.max(0, +event.target.value) })}
-          />
-        </Field>
-        <Field label="Radius">
-          <input
-            type="number"
-            min="0"
-            max="24"
-            value={data.labelRadius ?? 0}
-            onChange={(event) => update({ labelRadius: Math.max(0, +event.target.value) })}
-          />
-        </Field>
-      </div>
-      <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
-        {includeLabelColors && (
-          <Field label="Border width">
-            <input
-              type="number"
-              min="0"
-              max="6"
-              step=".5"
-              value={data.labelBorderWidth ?? 1}
-              onChange={(event) => update({ labelBorderWidth: Math.max(0, +event.target.value) })}
-            />
-          </Field>
-        )}
-        <Field label="Font family">
-          <FontPicker
-            value={data.labelFontFamily ?? "Google Sans"}
-            onChange={(labelFontFamily) => update({ labelFontFamily })}
-          />
-        </Field>
-      </div>
-      <Field label="Text alignment">
-        <select
-          value={data.labelAlign ?? "center"}
-          onChange={(event) => {
-            const labelAlign = event.target.value;
-            if (isOption(labelAlign, "left", "center", "right")) {
-              update({ labelAlign });
-            }
-          }}
+      <div className="section-label">Typography</div>
+      <TypographyPicker
+        fontFamily={data.labelFontFamily ?? "Google Sans"}
+        onFontFamilyChange={(labelFontFamily) => update({ labelFontFamily })}
+        size={data.labelFontSize ?? 10}
+        onSizeChange={(fontSize) => update({ labelFontSize: Math.max(8, fontSize) })}
+        sizeLabel="Font size"
+        sizeMin={8}
+        sizeMax={48}
+        weight={data.labelFontWeight ?? 400}
+        weightOptions={[
+          { value: 400, label: "Regular" },
+          { value: 500, label: "Medium" },
+          { value: 600, label: "Semibold" },
+          { value: 700, label: "Bold" },
+        ]}
+        onWeightChange={(labelFontWeight) => update({ labelFontWeight })}
+      />
+      <div className="section-label">Alignment</div>
+      <Field label="Horizontal alignment">
+        <Segmented
+          label="Connector label alignment"
+          className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
         >
-          <option value="left">Left</option>
-          <option value="center">Center</option>
-          <option value="right">Right</option>
-        </select>
+          {(["left", "center", "right"] as const).map((labelAlign) => (
+            <Button
+              variant="bare"
+              key={labelAlign}
+              type="button"
+              className={(data.labelAlign ?? "center") === labelAlign ? "active" : ""}
+              aria-pressed={(data.labelAlign ?? "center") === labelAlign}
+              onClick={() => update({ labelAlign })}
+            >
+              {labelAlign.charAt(0).toUpperCase() + labelAlign.slice(1)}
+            </Button>
+          ))}
+        </Segmented>
       </Field>
+      {includeAppearance && (
+        <>
+          <div className="section-label">Appearance · Colors</div>
+          {includeLabelColors && (
+            <div className="color-row grid [min-width:0] [grid-template-columns:repeat(3,_1fr)] [gap:9px]">
+              <Field label="Text color">
+                <ColorPicker value={data.labelColor ?? "#42606b"} onChange={(color) => update({ labelColor: color })} />
+              </Field>
+              <Field label="Fill">
+                <ColorGradientPicker
+                  value={data.labelFill ?? "#FFFFFF"}
+                  onChange={(color) => update({ labelFill: color })}
+                />
+              </Field>
+              <Field label="Border">
+                <ColorPicker
+                  value={data.labelBorder ?? "#C9D9DD"}
+                  onChange={(color) => update({ labelBorder: color })}
+                />
+              </Field>
+            </div>
+          )}
+          <div className="section-label">Border and stroke</div>
+          <div className="two-col grid [min-width:0] [grid-template-columns:1fr_1fr] [gap:9px]">
+            <Field label="Connector color">
+              <ColorPicker value={data.stroke} onChange={(color) => update({ stroke: color })} />
+            </Field>
+            <Field label="Stroke width">
+              <Text
+                type="number"
+                min=".5"
+                max="8"
+                step=".5"
+                value={data.width}
+                onChange={(event) => update({ width: +event.target.value })}
+              />
+            </Field>
+          </div>
+          <Field label="Stroke style">
+            <Select
+              value={data.dashed ? "dashed" : "solid"}
+              onChange={(event) => update({ dashed: event.target.value === "dashed" })}
+            >
+              <option value="solid">Solid</option>
+              <option value="dashed">Dashed</option>
+            </Select>
+          </Field>
+          {data.dashed && (
+            <div className="two-col grid [min-width:0] [grid-template-columns:1fr_1fr] [gap:9px]">
+              <Field label="Dash length">
+                <Text type="number" value={data.dash} onChange={(event) => update({ dash: +event.target.value })} />
+              </Field>
+              <Field label="Gap">
+                <Text type="number" value={data.gap} onChange={(event) => update({ gap: +event.target.value })} />
+              </Field>
+            </div>
+          )}
+          {includeLabelColors && (
+            <Field label="Border width">
+              <Text
+                type="number"
+                min="0"
+                max="6"
+                step=".5"
+                value={data.labelBorderWidth ?? 1}
+                onChange={(event) => update({ labelBorderWidth: Math.max(0, +event.target.value) })}
+              />
+            </Field>
+          )}
+          <div className="section-label">Padding and radius</div>
+          <div className="two-col grid [min-width:0] [grid-template-columns:1fr_1fr] [gap:9px]">
+            <Field label="Padding">
+              <Text
+                type="number"
+                min="0"
+                max="24"
+                value={data.labelPadding ?? 3}
+                onChange={(event) => update({ labelPadding: Math.max(0, +event.target.value) })}
+              />
+            </Field>
+            <Field label="Radius">
+              <Text
+                type="number"
+                min="0"
+                max="24"
+                value={data.labelRadius ?? 0}
+                onChange={(event) => update({ labelRadius: Math.max(0, +event.target.value) })}
+              />
+            </Field>
+          </div>
+        </>
+      )}
       {includeRouting && <div className="section-label">Line behavior</div>}
       {includeRouting && (
-        <div className="segmented flex [border:1px_solid_#d5e1e3] overflow-hidden [border-radius:var(--control-radius)]">
-          <button
+        <Segmented
+          label="Connector label direction"
+          className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+        >
+          <Button
+            variant="bare"
             type="button"
             className={(data.labelDirection ?? "horizontal") === "horizontal" ? "active" : ""}
             onClick={() => update({ labelDirection: "horizontal" })}
           >
             Horizontal
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="bare"
             type="button"
             className={data.labelDirection === "along" ? "active" : ""}
             onClick={() => update({ labelDirection: "along" })}
           >
             Along line
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="bare"
             type="button"
             className={data.labelDirection === "vertical" ? "active" : ""}
             onClick={() => update({ labelDirection: "vertical" })}
           >
             Vertical
-          </button>
-        </div>
+          </Button>
+        </Segmented>
       )}
       {includeRouting && <div className="section-label">Arrowhead</div>}
       {includeRouting && (
-        <div className="segmented flex [border:1px_solid_#d5e1e3] overflow-hidden [border-radius:var(--control-radius)]">
-          <button
+        <Segmented
+          label="Connector arrowhead"
+          className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+        >
+          <Button
+            variant="bare"
             type="button"
             className={data.arrow === "none" ? "active" : ""}
             onClick={() => update({ arrow: "none" })}
           >
             Plain
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="bare"
             type="button"
             className={data.arrow === "single" ? "active" : ""}
             onClick={() => update({ arrow: "single" })}
           >
             Single
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="bare"
             type="button"
             className={data.arrow === "double" ? "active" : ""}
             onClick={() => update({ arrow: "double" })}
           >
             Double
-          </button>
-        </div>
+          </Button>
+        </Segmented>
       )}
       {includeRouting && <div className="section-label">Route</div>}
       {includeRouting && (
-        <div className="segmented flex [border:1px_solid_#d5e1e3] overflow-hidden [border-radius:var(--control-radius)]">
-          <button
+        <Segmented
+          label="Connector route"
+          className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+        >
+          <Button
+            variant="bare"
             type="button"
             className={data.route === "straight" ? "active" : ""}
             onClick={() => update({ route: "straight" })}
           >
             Straight
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="bare"
             type="button"
             className={data.route === "orthogonal" ? "active" : ""}
             onClick={() => update({ route: "orthogonal" })}
           >
             Elbow
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="bare"
             type="button"
             className={data.route === "free" ? "active" : ""}
             onClick={() => update({ route: "free" })}
           >
             Free
-          </button>
-        </div>
-      )}
-      <div className="color-row [min-width:0] grid [grid-template-columns:repeat(3,_1fr)] [gap:9px]">
-        <Field label="Line">
-          <ColorPicker value={data.stroke} onChange={(color) => update({ stroke: color })} />
-        </Field>
-        <Field label="Width">
-          <input
-            type="number"
-            min=".5"
-            max="8"
-            step=".5"
-            value={data.width}
-            onChange={(e) => update({ width: +e.target.value })}
-          />
-        </Field>
-      </div>
-      <Field label="Stroke">
-        <select
-          value={data.dashed ? "dashed" : "solid"}
-          onChange={(e) => update({ dashed: e.target.value === "dashed" })}
-        >
-          <option value="solid">Solid</option>
-          <option value="dashed">Dashed</option>
-        </select>
-      </Field>
-      {data.dashed && (
-        <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
-          <Field label="Dash length">
-            <input type="number" value={data.dash} onChange={(e) => update({ dash: +e.target.value })} />
-          </Field>
-          <Field label="Gap">
-            <input type="number" value={data.gap} onChange={(e) => update({ gap: +e.target.value })} />
-          </Field>
-        </div>
+          </Button>
+        </Segmented>
       )}
     </div>
   );
 }
 
-export function LayerView({
+export function Layers({
   nodes,
   edges,
   selectedIds,
@@ -1687,7 +1874,7 @@ export function LayerView({
         <div
           role="treeitem"
           tabIndex={0}
-          className={`layer-row relative flex items-center [gap:7px] [width:100%] [padding:6px_8px_6px_4px] [color:#5f747b] [font-size:10px] text-left rounded hover:[background:#edf7f8] hover:[color:#17677a]${selectedIds.has(node.id) ? " active" : ""}`}
+          className={`layer-row relative flex [width:100%] items-center [gap:7px] rounded [padding:6px_8px_6px_4px] text-left [font-size:10px] [color:#5f747b] hover:[background:#edf7f8] hover:[color:#17677a]${selectedIds.has(node.id) ? " active" : ""}`}
           title={label}
           draggable
           aria-level={1}
@@ -1728,9 +1915,10 @@ export function LayerView({
           }}
         >
           {children.length > 0 ? (
-            <button
+            <Button
+              variant="bare"
               type="button"
-              className={`layer-caret inline-flex items-center justify-center [width:12px] [height:16px] [flex:0_0_12px] [color:#8ca1a6] cursor-pointer${isExpanded ? "" : " collapsed"}`}
+              className={`layer-caret inline-flex [height:16px] [width:12px] [flex:0_0_12px] items-center justify-center [color:#8ca1a6] cursor-pointer${isExpanded ? "" : " collapsed"}`}
               aria-label={`${isExpanded ? "Collapse" : "Expand"} ${label}`}
               onClick={(event) => {
                 event.stopPropagation();
@@ -1738,19 +1926,19 @@ export function LayerView({
               }}
             >
               {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-            </button>
+            </Button>
           ) : (
             <span
-              className="layer-caret inline-flex items-center justify-center [width:12px] [height:16px] [flex:0_0_12px] [color:#8ca1a6] cursor-pointer empty"
+              className="layer-caret empty inline-flex [height:16px] [width:12px] [flex:0_0_12px] cursor-pointer items-center justify-center [color:#8ca1a6]"
               aria-hidden="true"
             />
           )}
           <span
-            className={`layer-kind-icon inline-flex items-center justify-center [width:18px] [height:18px] [flex:0_0_18px] [color:#5d8b95] [background:#f1f7f8] rounded ${node.data.kind}`}
+            className={`layer-kind-icon inline-flex [height:18px] [width:18px] [flex:0_0_18px] items-center justify-center rounded [color:#5d8b95] [background:#f1f7f8] ${node.data.kind}`}
           >
             <Icon size={13} strokeWidth={2.1} />
           </span>
-          <span className="layer-name flex-1 [min-width:0] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
+          <span className="layer-name [min-width:0] flex-1 overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
             {label}
           </span>
           <small>{node.data.kind === "container" ? "FRAME" : node.data.kind.toUpperCase()}</small>
@@ -1765,12 +1953,13 @@ export function LayerView({
   };
   return (
     <div
-      className="layers-float [width:100%] [max-height:none] overflow-hidden [background:transparent] [border:0] [box-shadow:none] [height:100%]"
+      className="layers-float [height:100%] [max-height:none] [width:100%] overflow-hidden [box-shadow:none] [background:transparent] [border:0]"
       role="tree"
       aria-label="Layers"
     >
-      <button
-        className="layer-row relative flex items-center [gap:7px] [width:100%] [padding:6px_8px_6px_4px] [color:#5f747b] [font-size:10px] text-left rounded hover:[background:#edf7f8] hover:[color:#17677a] layers-canvas-drop hover:[border-color:#80b8c2]"
+      <Button
+        variant="bare"
+        className="layer-row layers-canvas-drop relative flex [width:100%] items-center [gap:7px] rounded [padding:6px_8px_6px_4px] text-left [font-size:10px] [color:#5f747b] hover:[border-color:#80b8c2] hover:[color:#17677a] hover:[background:#edf7f8]"
         type="button"
         aria-expanded={canvasExpanded}
         onClick={() => setCanvasExpanded((value) => !value)}
@@ -1784,29 +1973,29 @@ export function LayerView({
         }}
       >
         <span
-          className={`layer-caret inline-flex items-center justify-center [width:12px] [height:16px] [flex:0_0_12px] [color:#8ca1a6] cursor-pointer${roots.length ? "" : " empty"}`}
+          className={`layer-caret inline-flex [height:16px] [width:12px] [flex:0_0_12px] items-center justify-center [color:#8ca1a6] cursor-pointer${roots.length ? "" : " empty"}`}
         >
           {roots.length ? canvasExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} /> : null}
         </span>
-        <span className="layer-kind-icon inline-flex items-center justify-center [width:18px] [height:18px] [flex:0_0_18px] [color:#5d8b95] [background:#f1f7f8] rounded canvas">
+        <span className="layer-kind-icon canvas inline-flex [height:18px] [width:18px] [flex:0_0_18px] items-center justify-center rounded [color:#5d8b95] [background:#f1f7f8]">
           <Group size={13} strokeWidth={2.1} />
         </span>
-        <span className="layer-name flex-1 [min-width:0] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
+        <span className="layer-name [min-width:0] flex-1 overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
           Canvas
         </span>
         <small>{roots.length}</small>
-      </button>
+      </Button>
       {canvasExpanded && (
-        <div className="layers-float-list relative [max-height:none] [overflow-y:auto] ml-4 [padding:3px_0_3px_8px] [border-left:1px_solid_#d7e4e6] [height:calc(100%_-_43px)] [scrollbar-width:none]">
+        <div className="layers-float-list relative ml-4 [height:calc(100%_-_43px)] [max-height:none] [scrollbar-width:none] [overflow-y:auto] [padding:3px_0_3px_8px] [border-left:1px_solid_#d7e4e6]">
           {roots.map(renderLayer)}
           {edges.length > 0 && (
-            <div className="layer-node relative layer-connector-group [margin-top:5px] [padding-top:5px] [border-top:1px_solid_#e3eaeb]">
-              <div className="layer-row relative flex items-center [gap:7px] [width:100%] [padding:6px_8px_6px_4px] [color:#5f747b] [font-size:10px] text-left rounded hover:[background:#edf7f8] hover:[color:#17677a] layer-section-row cursor-default hover:[color:#5f747b] hover:[background:transparent]">
-                <span className="layer-caret inline-flex items-center justify-center [width:12px] [height:16px] [flex:0_0_12px] [color:#8ca1a6] cursor-pointer empty" />
-                <span className="layer-kind-icon inline-flex items-center justify-center [width:18px] [height:18px] [flex:0_0_18px] [color:#5d8b95] [background:#f1f7f8] rounded connector">
+            <div className="layer-node layer-connector-group relative [margin-top:5px] [padding-top:5px] [border-top:1px_solid_#e3eaeb]">
+              <div className="layer-row layer-section-row relative flex [width:100%] cursor-default items-center [gap:7px] rounded [padding:6px_8px_6px_4px] text-left [font-size:10px] [color:#5f747b] hover:[color:#5f747b] hover:[color:#17677a] hover:[background:#edf7f8] hover:[background:transparent]">
+                <span className="layer-caret empty inline-flex [height:16px] [width:12px] [flex:0_0_12px] cursor-pointer items-center justify-center [color:#8ca1a6]" />
+                <span className="layer-kind-icon connector inline-flex [height:18px] [width:18px] [flex:0_0_18px] items-center justify-center rounded [color:#5d8b95] [background:#f1f7f8]">
                   <Waypoints size={13} strokeWidth={2.1} />
                 </span>
-                <span className="layer-name flex-1 [min-width:0] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
+                <span className="layer-name [min-width:0] flex-1 overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
                   Connectors
                 </span>
                 <small>{edges.length}</small>
@@ -1818,29 +2007,30 @@ export function LayerView({
                   .map((edge) => {
                     const label = cleanLabel(edge.data?.label) || `${nodeName(edge.source)} → ${nodeName(edge.target)}`;
                     return (
-                      <button
+                      <Button
+                        variant="bare"
                         key={edge.id}
-                        className={`layer-row relative flex items-center [gap:7px] [width:100%] [padding:6px_8px_6px_4px] [color:#5f747b] [font-size:10px] text-left rounded hover:[background:#edf7f8] hover:[color:#17677a] layer-edge-row${selectedIds.has(edge.id) ? " active" : ""}`}
+                        className={`layer-row relative flex [width:100%] items-center [gap:7px] rounded [padding:6px_8px_6px_4px] text-left [font-size:10px] [color:#5f747b] hover:[color:#17677a] hover:[background:#edf7f8] layer-edge-row${selectedIds.has(edge.id) ? " active" : ""}`}
                         type="button"
                         title={label}
                         onClick={(event) => selectRow(event, edge.id)}
                       >
-                        <span className="layer-caret inline-flex items-center justify-center [width:12px] [height:16px] [flex:0_0_12px] [color:#8ca1a6] cursor-pointer empty" />
-                        <span className="layer-kind-icon inline-flex items-center justify-center [width:18px] [height:18px] [flex:0_0_18px] [color:#5d8b95] [background:#f1f7f8] rounded connector">
+                        <span className="layer-caret empty inline-flex [height:16px] [width:12px] [flex:0_0_12px] cursor-pointer items-center justify-center [color:#8ca1a6]" />
+                        <span className="layer-kind-icon connector inline-flex [height:18px] [width:18px] [flex:0_0_18px] items-center justify-center rounded [color:#5d8b95] [background:#f1f7f8]">
                           <Waypoints size={13} strokeWidth={2.1} />
                         </span>
-                        <span className="layer-name flex-1 [min-width:0] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
+                        <span className="layer-name [min-width:0] flex-1 overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
                           {label}
                         </span>
                         <small>CONNECTOR</small>
-                      </button>
+                      </Button>
                     );
                   })}
               </div>
             </div>
           )}
           {!roots.length && !edges.length && (
-            <div className="layer-empty [padding:10px_8px_10px_0] [color:#94a4a8] [font-size:10px]">No layers yet</div>
+            <div className="layer-empty [padding:10px_8px_10px_0] [font-size:10px] [color:#94a4a8]">No layers yet</div>
           )}
         </div>
       )}

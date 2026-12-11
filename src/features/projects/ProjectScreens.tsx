@@ -1,7 +1,10 @@
 import {
   Check,
+  Code2,
   ChevronRight,
   Copy,
+  Bot,
+  ArrowRight,
   FileJson,
   Folder,
   FolderInput,
@@ -11,9 +14,11 @@ import {
   Loader2,
   LogOut,
   Pencil,
+  Palette,
   Plus,
   Trash2,
   Upload,
+  UserRound,
   X,
 } from "lucide-react";
 import md5 from "md5";
@@ -22,12 +27,18 @@ import { z } from "zod";
 
 import GradientWaves from "../../components/react-bits/GradientWaves/GradientWaves";
 import TechText from "../../components/react-bits/TechText/TechText";
+import { Button } from "../../components/ui/Button";
+import { Radio } from "../../components/ui/Radio";
+import { Segmented } from "../../components/ui/Segmented";
+import { Text } from "../../components/ui/Text";
 import { isDomNode, isElement, isHtmlElement } from "../../lib/dom";
 import { isError, metadataSchema } from "../../lib/validation";
 import { ARCHBOARD_VERSION } from "../../version";
 import { AssistantSettings } from "../assistant/AssistantSettings";
 import { normalizeDiagramEdges, normalizeDiagramNodes, useInitialFocus } from "../diagram/editorModel";
 import type { Project } from "../diagram/types";
+import { useRenderedTheme } from "../themes/renderedColors";
+import type { ThemePreference } from "../themes/themePreference";
 import { authenticatedProjectRequest, deleteRemoteProjects, saveRemoteProject } from "./project-api";
 import {
   compressProject,
@@ -82,9 +93,9 @@ function relativeUpdatedLabel(timestamp: number) {
 }
 export function PremiumAuthScreen({ onStart }: { onStart: () => void }) {
   return (
-    <main className="auth-shell max-[1050px]:[grid-template-columns:minmax(0,_1fr)_minmax(380px,_0.86fr)] max-[800px]:block grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
+    <main className="auth-shell grid [min-height:100vh] [width:100%] [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [background:#f8fbfa] max-[1050px]:[grid-template-columns:minmax(0,_1fr)_minmax(380px,_0.86fr)] max-[800px]:block">
       <section
-        className="auth-showcase max-[800px]:[min-height:54vh] max-[520px]:[min-height:49vh] relative [min-height:100vh] overflow-hidden [isolation:isolate] [color:#e5f4f4] [background:#071b2d]"
+        className="auth-showcase relative [isolation:isolate] [min-height:100vh] overflow-hidden [color:#e5f4f4] [background:#071b2d] max-[800px]:[min-height:54vh] max-[520px]:[min-height:49vh]"
         aria-labelledby="auth-showcase-title"
       >
         <GradientWaves
@@ -114,14 +125,14 @@ export function PremiumAuthScreen({ onStart }: { onStart: () => void }) {
           mouseStrength={0.48}
           swellOnClick
         />
-        <div className="auth-showcase-wash absolute [inset:0] [z-index:1] [pointer-events:none] [background:linear-gradient(115deg,_rgb(4_21_38_/_72%)_0%,_rgb(4_30_45_/_30%)_47%,_rgb(7_25_41_/_40%)_100%),_radial-gradient(circle_at_15%_20%,_rgb(131_221_222_/_11%),_transparent_30%)]" />
-        <div className="auth-showcase-inner max-[1050px]:[padding-inline:42px] max-[800px]:[min-height:54vh] max-[800px]:[padding:28px_26px_28px] max-[520px]:[min-height:49vh] relative [z-index:2] flex flex-col justify-between [min-height:100vh] [padding:42px_clamp(34px,_5vw,_76px)_34px]">
+        <div className="auth-showcase-wash [pointer-events:none] absolute [inset:0] [z-index:1] [background:linear-gradient(115deg,_rgb(4_21_38_/_72%)_0%,_rgb(4_30_45_/_30%)_47%,_rgb(7_25_41_/_40%)_100%),_radial-gradient(circle_at_15%_20%,_rgb(131_221_222_/_11%),_transparent_30%)]" />
+        <div className="auth-showcase-inner relative [z-index:2] flex [min-height:100vh] flex-col justify-between [padding:42px_clamp(34px,_5vw,_76px)_34px] max-[1050px]:[padding-inline:42px] max-[800px]:[min-height:54vh] max-[800px]:[padding:28px_26px_28px] max-[520px]:[min-height:49vh]">
           <BrandMark variant="white" />
-          <div className="auth-showcase-copy max-[800px]:[margin:auto_0_0] relative [z-index:1] [width:min(100%,_690px)] [margin:auto_0_11vh]">
-            <div className="tech-heading-wrap max-[800px]:[height:180px] max-[520px]:[height:164px] flex flex-col [width:100%] [height:clamp(230px,_25vw,_300px)] [max-width:820px]">
+          <div className="auth-showcase-copy relative [z-index:1] [margin:auto_0_11vh] [width:min(100%,_690px)] max-[800px]:[margin:auto_0_0]">
+            <div className="tech-heading-wrap flex [height:clamp(230px,_25vw,_300px)] [width:100%] [max-width:820px] flex-col max-[800px]:[height:180px] max-[520px]:[height:164px]">
               <h1
                 id="auth-showcase-title"
-                className="sr-only absolute [width:1px] [height:1px] [padding:0] [margin:-1px] overflow-hidden [clip:rect(0,_0,_0,_0)] whitespace-nowrap [border:0]"
+                className="sr-only absolute [margin:-1px] [height:1px] [width:1px] overflow-hidden [padding:0] whitespace-nowrap [border:0] [clip:rect(0,_0,_0,_0)]"
               >
                 Shape Systems Clearly
               </h1>
@@ -150,7 +161,7 @@ export function PremiumAuthScreen({ onStart }: { onStart: () => void }) {
                 clickKick
                 intro="none"
                 guides={false}
-                className="auth-tech-text [width:105%] [margin-left:-5%] [color:#f4ffff]"
+                className="auth-tech-text [margin-left:-5%] [width:105%] [color:#f4ffff]"
               />
             </div>
             <p>Turn complex architecture into a shared visual language for the people building what comes next.</p>
@@ -158,14 +169,14 @@ export function PremiumAuthScreen({ onStart }: { onStart: () => void }) {
         </div>
       </section>
       <section
-        className="auth-card max-[1050px]:[padding-inline:56px] max-[800px]:[min-height:46vh] max-[800px]:[padding:50px_26px_58px] max-[520px]:[min-height:51vh] max-[520px]:pt-9.5 flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]"
+        className="auth-card flex [min-height:100vh] [width:100%] flex-col justify-center [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc] max-[1050px]:[padding-inline:56px] max-[800px]:[min-height:46vh] max-[800px]:[padding:50px_26px_58px] max-[520px]:[min-height:51vh] max-[520px]:pt-9.5"
         aria-labelledby="auth-title"
       >
         <div className="auth-mobile-brand hidden">
           <BrandMark variant="white" />
         </div>
-        <div className="auth-card-content max-[800px]:[width:min(100%,_480px)] max-[800px]:[margin:0_auto] [width:min(100%,_455px)]">
-          <div className="auth-accent max-[800px]:mb-6 flex gap-1 mb-8.5" aria-hidden="true">
+        <div className="auth-card-content [width:min(100%,_455px)] max-[800px]:[margin:0_auto] max-[800px]:[width:min(100%,_480px)]">
+          <div className="auth-accent mb-8.5 flex gap-1 max-[800px]:mb-6" aria-hidden="true">
             <span />
             <span />
             <span />
@@ -177,20 +188,11 @@ export function PremiumAuthScreen({ onStart }: { onStart: () => void }) {
             <em>Archboard.</em>
           </h2>
           <p>Sign in to keep your diagrams close, your thinking clear, and every project backed up.</p>
-          <div className="auth-actions max-[520px]:[width:100%] max-[520px]:flex-wrap max-[520px]:gap-2 flex [max-width:520px] mt-9">
-            <button className="primary auth-cta" type="button" onClick={onStart}>
+          <div className="auth-actions mt-9 flex [max-width:520px] max-[520px]:[width:100%] max-[520px]:flex-wrap max-[520px]:gap-2">
+            <Button variant="primary" className="auth-cta" onClick={onStart}>
               <span>Sign in to workspace</span>
-              <svg viewBox="0 0 20 20" width="19" height="19" aria-hidden="true">
-                <path
-                  d="M3.5 10h11M10.5 5.5 15 10l-4.5 4.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.55"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </button>
+              <ArrowRight size={18} aria-hidden="true" />
+            </Button>
           </div>
           <span className="auth-version">Version {ARCHBOARD_VERSION}</span>
         </div>
@@ -205,6 +207,8 @@ export function ProfileScreen({
   getAccessToken,
   signOut,
   isDev,
+  themePreference,
+  onThemeChange,
 }: {
   userName: string;
   userEmail: string;
@@ -212,6 +216,8 @@ export function ProfileScreen({
   getAccessToken: () => Promise<string | null>;
   signOut: () => Promise<void> | void;
   isDev: boolean;
+  themePreference: ThemePreference;
+  onThemeChange: (preference: ThemePreference) => void;
 }) {
   const [authToken, setAuthToken] = useState("");
   const [loading, setLoading] = useState(!isDev);
@@ -351,158 +357,211 @@ export function ProfileScreen({
   };
   const maskedToken = authToken ? `sk_${"*".repeat(32)}` : "";
   return (
-    <main className="profile-page [width:100%] [min-height:100vh] [overflow-x:hidden] [overflow-y:auto] [background:#f4f8f7]">
-      <header className="profile-page-header max-[700px]:[padding-inline:18px] flex items-center justify-between [min-height:72px] [padding:0_clamp(22px,_5vw,_72px)] [background:#fff] [border-bottom:1px_solid_#dce5e7]">
+    <main className="profile-page settings-page">
+      <header className="profile-page-header settings-header">
         <BrandMark onClick={() => navigate(profileHash ? `/${profileHash}` : "/")} />
-        <div className="profile-page-actions flex items-center gap-2.5">
-          <button
-            className="profile-back-button max-[700px]:[font-size:0] inline-flex items-center [gap:7px] [min-height:36px] [padding:8px_11px] [color:#4e6c74] [background:transparent] [border:1px_solid_transparent] [border-radius:5px] [font-size:12px] font-bold hover:[color:#176b7d] hover:[background:#edf7f8] hover:[border-color:#b9dce1]"
-            type="button"
-            onClick={() => navigate(profileHash ? `/${profileHash}` : "/")}
-          >
+        <div className="profile-page-actions">
+          <Button className="profile-back-button" onClick={() => navigate(profileHash ? `/${profileHash}` : "/")}>
             <ChevronRight size={15} style={{ transform: "rotate(180deg)" }} /> Workspace
-          </button>
+          </Button>
           {!isDev && (
-            <button
-              className="profile-page-signout inline-flex items-center [gap:7px] [min-height:36px] [padding:8px_11px] [color:#8a454b] [background:transparent] [border:1px_solid_transparent] [border-radius:5px] [font-size:12px] font-bold [border-color:#ead4d6] hover:[background:#fff5f5]"
-              type="button"
-              onClick={() => void signOut()}
-            >
+            <Button variant="destructive" onClick={() => void signOut()}>
               <LogOut size={14} /> Sign out
-            </button>
+            </Button>
           )}
         </div>
       </header>
-      <section className="profile-page-content max-[700px]:pt-11.5 [max-width:1060px] [margin:0_auto] [padding:clamp(46px,_8vw,_92px)_clamp(22px,_5vw,_54px)_80px]">
-        <div className="profile-page-intro [max-width:620px]">
-          <span className="eyebrow">Account</span>
-          <h1>Your profile</h1>
-          <p>Manage your Archboard identity and the credentials used by your diagram integrations.</p>
-        </div>
-        <div className="profile-page-grid max-[700px]:[grid-template-columns:1fr] grid [grid-template-columns:minmax(220px,_0.72fr)_minmax(0,_1.28fr)] gap-4.5 mt-10.5">
-          <section className="profile-identity-card [background:#fff] [border:1px_solid_#dce5e7] [border-radius:9px] [box-shadow:0_10px_28px_rgb(27_62_72_/_5%)] flex items-center gap-3.5 [align-self:start] p-5.5">
-            <span className="profile-page-avatar grid flex-none [place-items:center] [width:48px] [height:48px] [color:#fff] [background:#176b7d] [border-radius:50%] [font-size:18px] font-extrabold">
-              {userName.trim().charAt(0).toUpperCase() || "U"}
-            </span>
-            <div>
-              <h2>{userName}</h2>
-              <p>{userEmail}</p>
+      <div className="settings-layout">
+        <nav className="settings-nav" aria-label="Profile settings">
+          <span className="settings-nav-label">Settings</span>
+          <a href="#account">
+            <UserRound size={15} /> Account
+          </a>
+          <a href="#appearance">
+            <Palette size={15} /> Appearance
+          </a>
+          <a href="#developer-access">
+            <Code2 size={15} /> Developer Access
+          </a>
+          <a href="#assistant-settings">
+            <Bot size={15} /> Assistant
+          </a>
+        </nav>
+        <section className="profile-page-content settings-content">
+          <div className="profile-page-intro settings-intro">
+            <h1>Settings</h1>
+            <p>Manage your Archboard account, workspace appearance, and integrations.</p>
+          </div>
+          <section className="settings-group" id="account" aria-labelledby="settings-account-title">
+            <header>
+              <div>
+                <h2 id="settings-account-title">Account</h2>
+                <p>Your Archboard identity and sign-in details.</p>
+              </div>
+            </header>
+            <div className="profile-identity-card settings-row">
+              <span className="profile-page-avatar grid [height:48px] [width:48px] flex-none [place-items:center] [border-radius:50%] [font-size:18px] font-extrabold [color:#fff] [background:#176b7d]">
+                {userName.trim().charAt(0).toUpperCase() || "U"}
+              </span>
+              <div className="settings-row-copy">
+                <h2>{userName}</h2>
+                <p>{userEmail}</p>
+              </div>
             </div>
           </section>
-          {!isDev && (
-            <section
-              className="profile-token-card [background:#fff] [border:1px_solid_#dce5e7] [border-radius:9px] [box-shadow:0_10px_28px_rgb(27_62_72_/_5%)] [padding:clamp(22px,_4vw,_34px)]"
-              aria-labelledby="profile-token-heading"
-            >
-              <div className="profile-token-heading flex [align-items:start] justify-between gap-4">
-                <div>
-                  <span className="eyebrow">Developer access</span>
-                  <h2 id="profile-token-heading">Auth token</h2>
-                </div>
-                <span className="profile-token-status">{authToken ? "Active" : "Not created"}</span>
+          <section className="settings-group" id="appearance" aria-labelledby="settings-appearance-title">
+            <header>
+              <div>
+                <h2 id="settings-appearance-title">Appearance</h2>
+                <p>Choose how Archboard looks on this device.</p>
               </div>
-              <p>
-                Use this token with <code>/view-archboard-dig</code> to upload diagrams into presentation mode.
+            </header>
+            <div className="settings-row">
+              <div className="settings-row-copy">
+                <strong>Theme</strong>
+                <p>System follows your operating system and updates when it changes.</p>
+              </div>
+              <Segmented label="Theme" className="segmented settings-theme-control">
+                {(["system", "light", "dark"] as const).map((preference) => (
+                  <Button
+                    variant="bare"
+                    key={preference}
+                    type="button"
+                    className={themePreference === preference ? "active" : ""}
+                    aria-pressed={themePreference === preference}
+                    onClick={() => onThemeChange(preference)}
+                  >
+                    {preference.charAt(0).toUpperCase() + preference.slice(1)}
+                  </Button>
+                ))}
+              </Segmented>
+            </div>
+          </section>
+          <section className="settings-group" id="developer-access" aria-labelledby="settings-developer-access-title">
+            <header>
+              <div>
+                <h2 id="settings-developer-access-title">Developer Access</h2>
+                <p>Credentials used by diagram integrations.</p>
+              </div>
+            </header>
+            {isDev ? (
+              <p className="settings-row-copy settings-dev-note">
+                Sign in to manage your Archboard API token for diagram integrations.
               </p>
-              {authToken ? (
-                <div className="profile-token-value flex items-center gap-3 mt-4.5 [padding:13px_14px] [background:#f5f9f9] [border:1px_solid_#cbdfe1] rounded-md">
-                  <code>{maskedToken}</code>
-                  <div className="profile-token-actions flex flex-none items-center [gap:7px]">
-                    <button
-                      type="button"
-                      onClick={() => void copyToken()}
-                      disabled={deleting}
-                      aria-label="Copy auth token"
-                      title="Copy auth token"
-                    >
-                      {copied ? <Check size={16} /> : <Copy size={16} />}
-                    </button>
-                    <button
-                      className="profile-token-revoke"
-                      type="button"
-                      onClick={() => void deleteToken()}
-                      disabled={deleting}
-                      aria-label="Revoke auth token"
-                    >
-                      {deleting ? (
-                        "Revoking…"
-                      ) : (
-                        <>
-                          <Trash2 size={14} /> Revoke token
-                        </>
-                      )}
-                    </button>
+            ) : (
+              <section className="profile-token-card settings-token-card" aria-labelledby="profile-token-heading">
+                <div className="profile-token-heading flex [align-items:start] justify-between gap-4">
+                  <div>
+                    <span className="eyebrow">Developer access</span>
+                    <h2 id="profile-token-heading">Auth token</h2>
                   </div>
+                  <span className="profile-token-status">{authToken ? "Active" : "Not created"}</span>
                 </div>
-              ) : (
-                <button
-                  className="primary profile-create-token max-[700px]:mt-5 max-[700px]:[padding-inline:12px] inline-flex items-center justify-center [width:100%] mt-5.5 [padding:11px_16px] [color:#fff] [background:#176b7d] [border:1px_solid_#176b7d] [border-radius:5px] [font-size:12px] font-bold [transition:background_0.15s_ease,_border-color_0.15s_ease,_opacity_0.15s_ease] disabled:cursor-not-allowed disabled:[opacity:0.55]"
-                  type="button"
-                  onClick={() => void createToken()}
-                  disabled={loading || creating}
-                >
-                  {creating ? "Creating auth token…" : loading ? "Loading…" : "Create auth token"}
-                </button>
-              )}
-              {copied && (
-                <span className="profile-copy-status" role="status">
-                  Copied to clipboard
-                </span>
-              )}
-              {error && (
-                <p className="profile-token-error mt-2.5 [color:#a0444d]" role="alert">
-                  {error}
+                <p>
+                  Use this token with <code>/view-archboard-dig</code> to upload diagrams into presentation mode.
                 </p>
-              )}
-              <small>Keep this token private. It is unique to your account.</small>
-            </section>
-          )}
-        </div>
-        <section
-          className="profile-settings-section max-[700px]:[grid-template-columns:1fr] grid [grid-template-columns:minmax(220px,_0.72fr)_minmax(0,_1.28fr)] gap-4.5 [align-items:start] mt-4.5 [scroll-margin-top:24px]"
-          id="assistant-settings"
-          aria-labelledby="profile-settings-heading"
-        >
-          <div className="profile-settings-intro [padding:2px_0_0]">
-            <div className="profile-settings-intro-heading">
-              <span className="eyebrow">Settings</span>
-              <h2 id="profile-settings-heading">Assistant</h2>
-            </div>
-            <div className="profile-settings-intro-copy">
-              <p>Choose the provider and model your diagrams use, and connect a ChatGPT plan or an API key.</p>
-              <small>Keys stay in this browser and go directly to the provider. Archboard never receives them.</small>
-            </div>
-          </div>
-          <AssistantSettings
-            className="profile-assistant-settings flex-none [min-height:0] overflow-hidden [background:#fff] [border:1px_solid_#dce5e7] [border-radius:9px] [box-shadow:0_10px_28px_rgb(27_62_72_/_5%)]"
-            onForget={forgetAssistantHistory}
-            notice={assistantNotice}
-          />
+                {authToken ? (
+                  <div className="profile-token-value mt-4.5 flex items-center gap-3 rounded-md [padding:13px_14px] [background:#f5f9f9] [border:1px_solid_#cbdfe1]">
+                    <code>{maskedToken}</code>
+                    <div className="profile-token-actions flex flex-none items-center [gap:7px]">
+                      <Button
+                        variant="bare"
+                        type="button"
+                        onClick={() => void copyToken()}
+                        disabled={deleting}
+                        aria-label="Copy auth token"
+                        title="Copy auth token"
+                      >
+                        {copied ? <Check size={16} /> : <Copy size={16} />}
+                      </Button>
+                      <Button
+                        variant="bare"
+                        className="profile-token-revoke"
+                        type="button"
+                        onClick={() => void deleteToken()}
+                        disabled={deleting}
+                        aria-label="Revoke auth token"
+                      >
+                        {deleting ? (
+                          "Revoking…"
+                        ) : (
+                          <>
+                            <Trash2 size={14} /> Revoke token
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <Button
+                    variant="bare"
+                    className="primary profile-create-token mt-5.5 inline-flex [width:100%] items-center justify-center [border-radius:5px] [padding:11px_16px] [font-size:12px] font-bold [color:#fff] [background:#176b7d] [border:1px_solid_#176b7d] [transition:background_0.15s_ease,_border-color_0.15s_ease,_opacity_0.15s_ease] disabled:cursor-not-allowed disabled:[opacity:0.55] max-[700px]:mt-5 max-[700px]:[padding-inline:12px]"
+                    type="button"
+                    onClick={() => void createToken()}
+                    disabled={loading || creating}
+                  >
+                    {creating ? "Creating auth token…" : loading ? "Loading…" : "Create auth token"}
+                  </Button>
+                )}
+                {copied && (
+                  <span className="profile-copy-status" role="status">
+                    Copied to clipboard
+                  </span>
+                )}
+                {error && (
+                  <p className="profile-token-error mt-2.5 [color:#a0444d]" role="alert">
+                    {error}
+                  </p>
+                )}
+                <small>Keep this token private. It is unique to your account.</small>
+              </section>
+            )}
+          </section>
+          <section
+            className="profile-settings-section settings-group [scroll-margin-top:24px]"
+            id="assistant-settings"
+            aria-labelledby="profile-settings-heading"
+          >
+            <header>
+              <div>
+                <h2 id="profile-settings-heading">Assistant</h2>
+                <p>Choose the provider and model your diagrams use, and connect a ChatGPT plan or an API key.</p>
+              </div>
+            </header>
+            <AssistantSettings
+              className="profile-assistant-settings [min-height:0] flex-none overflow-hidden [border-radius:9px] [box-shadow:0_10px_28px_rgb(27_62_72_/_5%)] [background:#fff] [border:1px_solid_#dce5e7]"
+              onForget={forgetAssistantHistory}
+              notice={assistantNotice}
+            />
+          </section>
         </section>
-      </section>
+      </div>
     </main>
   );
 }
-export function BrandMark({ onClick, variant = "black" }: { onClick?: () => void; variant?: "black" | "white" }) {
+export function BrandMark({ onClick, variant }: { onClick?: () => void; variant?: "black" | "white" }) {
+  const theme = useRenderedTheme();
+  const logoVariant = variant ?? (theme === "dark" ? "white" : "black");
   const content = (
     <img
-      src={variant === "white" ? "/archboard_logo-white-text.svg" : "/archboard_logo-black-text.svg"}
+      src={logoVariant === "white" ? "/archboard_logo-white-text.svg" : "/archboard_logo-black-text.svg"}
       alt="Archboard"
       className="brand-mark-img block [height:34px] [width:auto] shrink-0"
     />
   );
   return onClick ? (
-    <button
-      className="brand-mark max-[1200px]:[min-width:180px] flex items-center gap-2.5 [min-width:215px] brand-mark-button [padding:0]"
+    <Button
+      variant="bare"
+      className="brand-mark brand-mark-button flex [min-width:215px] items-center gap-2.5 [padding:0] max-[1200px]:[min-width:180px]"
       type="button"
       onClick={onClick}
       title="Go to home"
       aria-label="Go to home"
     >
       {content}
-    </button>
+    </Button>
   ) : (
-    <div className="brand-mark max-[1200px]:[min-width:180px] flex items-center gap-2.5 [min-width:215px]">
+    <div className="brand-mark flex [min-width:215px] items-center gap-2.5 max-[1200px]:[min-width:180px]">
       {content}
     </div>
   );
@@ -943,7 +1002,7 @@ export function HomeScreen({
     const selected = selectedIds.has(project.id);
     return (
       <article
-        className={`project-card relative overflow-hidden [background:#fff] [border:1px_solid_#dce5e7] [border-radius:5px] [box-shadow:0_5px_18px_rgb(27_62_72_/_4%)] [transition:transform_0.15s,_border-color_0.15s,_box-shadow_0.15s] hover:[transform:translateY(-2px)] hover:[border-color:#9ec8cf] hover:[box-shadow:0_10px_24px_rgb(27_62_72_/_10%)] ${selected ? "selected" : ""}`}
+        className={`project-card relative overflow-hidden [border-radius:5px] [box-shadow:0_5px_18px_rgb(27_62_72_/_4%)] [background:#fff] [border:1px_solid_#dce5e7] [transition:transform_0.15s,_border-color_0.15s,_box-shadow_0.15s] hover:[transform:translateY(-2px)] hover:[border-color:#9ec8cf] hover:[box-shadow:0_10px_24px_rgb(27_62_72_/_10%)] ${selected ? "selected" : ""}`}
         key={project.id}
         draggable
         onDragStart={(event) => startProjectDrag(event, project)}
@@ -957,9 +1016,10 @@ export function HomeScreen({
           setHomeMenu({ x: event.clientX, y: event.clientY, projectId: project.id });
         }}
       >
-        <button
+        <Button
+          variant="bare"
           type="button"
-          className={`project-select absolute [top:9px] [left:9px] [z-index:2] grid [place-items:center] [width:24px] [height:24px] [padding:0] [color:#176b7d] [background:#fff] [border:1px_solid_#b9dce1] [border-radius:3px] [opacity:0.8] [transition:opacity_0.15s,_background_0.15s,_color_0.15s] hover:[opacity:1] hover:[background:#edf7f8] ${selected ? "selected" : ""}`}
+          className={`project-select absolute [top:9px] [left:9px] [z-index:2] grid [height:24px] [width:24px] [place-items:center] [border-radius:3px] [padding:0] [color:#176b7d] [opacity:0.8] [background:#fff] [border:1px_solid_#b9dce1] [transition:opacity_0.15s,_background_0.15s,_color_0.15s] hover:[opacity:1] hover:[background:#edf7f8] ${selected ? "selected" : ""}`}
           onClick={(event) => {
             event.stopPropagation();
             toggleProjectSelection(project.id);
@@ -970,10 +1030,11 @@ export function HomeScreen({
           title={selected ? "Deselect project" : "Select project"}
         >
           {selected && <Check size={13} />}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="bare"
           type="button"
-          className="project-preview block [width:100%] [height:162px] p-5 [background-color:#fbfdfd] [background-image:radial-gradient(#d6e6e8_0.8px,_transparent_0.8px)] [background-size:13px_13px] [border-bottom:1px_solid_#e2ebed]"
+          className="project-preview block [height:162px] [width:100%] [background-color:#fbfdfd] [background-image:radial-gradient(#d6e6e8_0.8px,_transparent_0.8px)] [background-size:13px_13px] p-5 [border-bottom:1px_solid_#e2ebed]"
           aria-label={`Open ${project.name}`}
           onClick={() =>
             navigate(
@@ -981,12 +1042,12 @@ export function HomeScreen({
             )
           }
         >
-          <span className="preview-frame relative block [width:100%] [height:100%] [padding:18px_14px] [border:1px_solid_#8cbac1] [border-radius:5px] [background:rgb(232_247_248_/_70%)]">
+          <span className="preview-frame relative block [height:100%] [width:100%] [border-radius:5px] [padding:18px_14px] [background:rgb(232_247_248_/_70%)] [border:1px_solid_#8cbac1]">
             <span />
             <span />
             <span />
           </span>
-        </button>
+        </Button>
         <div className="project-card-body flex items-center justify-between gap-2.5 [padding:15px_16px]">
           <div>
             <h2>{project.name}</h2>
@@ -995,38 +1056,42 @@ export function HomeScreen({
             </p>
           </div>
           <div className="project-actions flex flex-none items-center gap-0.5">
-            <button
+            <Button
+              variant="bare"
               type="button"
               title="Open project"
               aria-label={`Open ${project.name}`}
               onClick={() => navigate(`/project/${project.id}`)}
             >
               <FolderOpen size={14} />
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="bare"
               type="button"
               title="Rename project"
               aria-label={`Rename ${project.name}`}
               onClick={() => renameProject(project)}
             >
               <Pencil size={14} />
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="bare"
               type="button"
               title="Duplicate project"
               aria-label={`Duplicate ${project.name}`}
               onClick={() => duplicateProject(project)}
             >
               <Copy size={14} />
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="bare"
               type="button"
               title="Delete project"
               aria-label={`Delete ${project.name}`}
               onClick={() => deleteProject(project)}
             >
               <Trash2 size={14} />
-            </button>
+            </Button>
           </div>
         </div>
       </article>
@@ -1034,7 +1099,7 @@ export function HomeScreen({
   };
   return (
     <main
-      className="project-home [width:100%] [height:100vh] [min-height:0] [overflow-x:hidden] [overflow-y:auto] [background:#f5f7f7]"
+      className="project-home [height:100vh] [min-height:0] [width:100%] [overflow-x:hidden] [overflow-y:auto] [background:#f5f7f7]"
       onContextMenu={(event) => {
         if (
           isDomNode(event.target) &&
@@ -1047,12 +1112,11 @@ export function HomeScreen({
         setHomeMenu({ x: event.clientX, y: event.clientY });
       }}
     >
-      <header className="home-header [height:72px] flex items-center justify-between [padding:0_42px] [background:#fff] [border-bottom:1px_solid_#dce5e7]">
+      <header className="home-header flex [height:72px] items-center justify-between [padding:0_42px] [background:#fff] [border-bottom:1px_solid_#dce5e7]">
         <BrandMark />
         <div className="home-actions flex items-center gap-2">
-          <button
-            type="button"
-            className="home-multi-import inline-flex items-center gap-2 [padding:10px_14px] [color:#176b7d] [background:#edf7f8] [border:1px_solid_#b9dce1] [border-radius:3px] [font-size:12px] font-bold hover:[background:#dff1f3] disabled:[cursor:wait] disabled:[opacity:0.7]"
+          <Button
+            className="home-multi-import inline-flex items-center gap-2 [border-radius:3px] [padding:10px_14px] [font-size:12px] font-bold [color:#176b7d] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3] disabled:[cursor:wait] disabled:[opacity:0.7]"
             disabled={importing}
             aria-busy={importing}
             onClick={() => importInput.current?.click()}
@@ -1063,42 +1127,41 @@ export function HomeScreen({
               <Upload size={16} />
             )}{" "}
             {importing ? "Importing…" : "Import"}
-          </button>
-          <button
-            type="button"
-            className="home-multi-import inline-flex items-center gap-2 [padding:10px_14px] [color:#176b7d] [background:#edf7f8] [border:1px_solid_#b9dce1] [border-radius:3px] [font-size:12px] font-bold hover:[background:#dff1f3] disabled:[cursor:wait] disabled:[opacity:0.7] skill-button whitespace-nowrap"
+          </Button>
+          <Button
+            className="home-multi-import skill-button inline-flex items-center gap-2 [border-radius:3px] [padding:10px_14px] [font-size:12px] font-bold whitespace-nowrap [color:#176b7d] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3] disabled:[cursor:wait] disabled:[opacity:0.7]"
             onClick={() => void downloadSkillFile()}
             title="Download SKILL"
           >
             <FileJson size={16} /> Download SKILL
-          </button>
-          <button
-            type="button"
-            className="home-multi-import inline-flex items-center gap-2 [padding:10px_14px] [color:#176b7d] [background:#edf7f8] [border:1px_solid_#b9dce1] [border-radius:3px] [font-size:12px] font-bold hover:[background:#dff1f3] disabled:[cursor:wait] disabled:[opacity:0.7]"
+          </Button>
+          <Button
+            className="home-multi-import inline-flex items-center gap-2 [border-radius:3px] [padding:10px_14px] [font-size:12px] font-bold [color:#176b7d] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3] disabled:[cursor:wait] disabled:[opacity:0.7]"
             onClick={() => {
               setDraftName("");
               setDialog({ type: "workspace-create" });
             }}
           >
             <FolderPlus size={16} /> New workspace
-          </button>
-          <button
-            type="button"
-            className="primary home-create inline-flex items-center gap-2 [padding:10px_14px] [color:#fff] [background:#176b7d] [border:1px_solid_#176b7d] [border-radius:3px] [font-size:12px] font-bold hover:[background:#0f596a]"
+          </Button>
+          <Button
+            variant="primary"
+            className="primary home-create inline-flex items-center gap-2 [border-radius:3px] [padding:10px_14px] [font-size:12px] font-bold [color:#fff] [background:#176b7d] [border:1px_solid_#176b7d] hover:[background:#0f596a]"
             onClick={createProject}
           >
             <Plus size={16} /> New project
-          </button>
+          </Button>
           <div className="profile-menu-wrap relative flex-none">
-            <button
+            <Button
+              variant="bare"
               type="button"
-              className="profile-circle grid [place-items:center] [width:38px] [height:38px] [padding:0] [color:#fff] [background:#176b7d] [border:2px_solid_#fff] [border-radius:50%] [box-shadow:0_0_0_1px_#b9dce1] [font-size:14px] font-extrabold hover:[background:#0f596a]"
+              className="profile-circle grid [height:38px] [width:38px] [place-items:center] [border-radius:50%] [padding:0] [font-size:14px] font-extrabold [color:#fff] [box-shadow:0_0_0_1px_#b9dce1] [background:#176b7d] [border:2px_solid_#fff] hover:[background:#0f596a]"
               onClick={() => navigate("/profile")}
               title="Open profile"
               aria-label="Open profile"
             >
               {profileInitial}
-            </button>
+            </Button>
           </div>
           <input
             ref={importInput}
@@ -1110,8 +1173,8 @@ export function HomeScreen({
           />
         </div>
       </header>
-      <section className="home-content [max-width:1180px] [margin:0_auto] [padding:54px_42px_70px]">
-        <div className="home-intro flex [align-items:end] justify-between mb-7">
+      <section className="home-content [margin:0_auto] [max-width:1180px] [padding:54px_42px_70px]">
+        <div className="home-intro mb-7 flex [align-items:end] justify-between">
           <div>
             <span className="eyebrow">Workspace</span>
             <h1>Your projects</h1>
@@ -1132,34 +1195,35 @@ export function HomeScreen({
         </div>
         {selectedProjects.length > 0 && (
           <div
-            className="project-selection-bar flex items-center gap-2 [margin:0_0_20px] [padding:10px_12px] [background:#edf7f8] [border:1px_solid_#b9dce1] rounded"
+            className="project-selection-bar [margin:0_0_20px] flex items-center gap-2 rounded [padding:10px_12px] [background:#edf7f8] [border:1px_solid_#b9dce1]"
             role="status"
           >
             <strong>{selectedProjects.length} selected</strong>
-            <button type="button" onClick={allSelected ? clearSelection : selectAllProjects}>
+            <Button variant="bare" type="button" onClick={allSelected ? clearSelection : selectAllProjects}>
               {allSelected ? "Clear selection" : "Select all"}
-            </button>
-            <button type="button" onClick={() => openMoveDialog([...selectedIds])}>
+            </Button>
+            <Button variant="bare" type="button" onClick={() => openMoveDialog([...selectedIds])}>
               <FolderInput size={14} /> Move
-            </button>
-            <button type="button" className="danger" onClick={deleteSelectedProjects}>
+            </Button>
+            <Button variant="bare" type="button" className="danger" onClick={deleteSelectedProjects}>
               <Trash2 size={14} /> Delete
-            </button>
-            <button type="button" className="quiet [color:#9aa8ac] p-0.5" onClick={clearSelection}>
+            </Button>
+            <Button variant="bare" type="button" className="quiet p-0.5 [color:#9aa8ac]" onClick={clearSelection}>
               Cancel
-            </button>
+            </Button>
           </div>
         )}
         {workspaceState.folders.length > 0 && (
           <>
             <div className="home-section-label">Workspaces</div>
-            <div className="workspace-grid grid [grid-template-columns:repeat(auto-fill,_minmax(210px,_1fr))] gap-3.5 mb-6.5">
+            <div className="workspace-grid mb-6.5 grid [grid-template-columns:repeat(auto-fill,_minmax(210px,_1fr))] gap-3.5">
               {workspaceState.folders.map((folder) => {
                 const count = projectsInFolder(folder.id).length;
                 return (
-                  <button
+                  <Button
+                    variant="bare"
                     type="button"
-                    className={`workspace-tile flex items-center gap-3.5 [padding:16px_18px] text-left [background:#fff] [border:1px_solid_#dce5e7] [border-radius:5px] [box-shadow:0_5px_18px_rgb(27_62_72_/_4%)] [transition:transform_0.15s,_border-color_0.15s,_box-shadow_0.15s] hover:[transform:translateY(-2px)] hover:[border-color:#9ec8cf] hover:[box-shadow:0_10px_24px_rgb(27_62_72_/_10%)] ${draggingIds.length ? "drop-ready" : ""} ${dragOverWorkspace === folder.id ? "drag-over" : ""}`}
+                    className={`workspace-tile flex items-center gap-3.5 [border-radius:5px] [padding:16px_18px] text-left [box-shadow:0_5px_18px_rgb(27_62_72_/_4%)] [background:#fff] [border:1px_solid_#dce5e7] [transition:transform_0.15s,_border-color_0.15s,_box-shadow_0.15s] hover:[transform:translateY(-2px)] hover:[border-color:#9ec8cf] hover:[box-shadow:0_10px_24px_rgb(27_62_72_/_10%)] ${draggingIds.length ? "drop-ready" : ""} ${dragOverWorkspace === folder.id ? "drag-over" : ""}`}
                     key={folder.id}
                     onClick={() => setOpenWorkspaceId(folder.id)}
                     onContextMenu={(event) => {
@@ -1177,25 +1241,26 @@ export function HomeScreen({
                     title={`Open ${folder.name}`}
                   >
                     <span
-                      className="folder-glyph relative flex-none block [width:58px] [height:42px] [margin-top:7px] [background:linear-gradient(180deg,_#e2f4f6,_#b3dde3)] [border:1px_solid_#8cbac1] [border-radius:3px_7px_7px_7px]"
+                      className="folder-glyph relative [margin-top:7px] block [height:42px] [width:58px] flex-none [border-radius:3px_7px_7px_7px] [background:linear-gradient(180deg,_#e2f4f6,_#b3dde3)] [border:1px_solid_#8cbac1]"
                       aria-hidden="true"
                     />
-                    <span className="workspace-tile-text grid gap-1 [min-width:0]">
+                    <span className="workspace-tile-text grid [min-width:0] gap-1">
                       <strong>{folder.name}</strong>
                       <small>
                         {count} {count === 1 ? "project" : "projects"}
                       </small>
                     </span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>
           </>
         )}
         {draggingIds.length > 0 && draggingIds.some((id) => workspaceState.membership[id]) && (
-          <button
+          <Button
+            variant="bare"
             type="button"
-            className={`workspace-drop-zone grid [place-items:center] [margin:0_0_20px] p-4 [color:#176b7d] [background:#edf7f8] [border:1px_dashed_#9ec8cf] [border-radius:5px] [font-size:12px] font-bold text-center ${dragOverRoot ? "over" : ""}`}
+            className={`workspace-drop-zone [margin:0_0_20px] grid [place-items:center] [border-radius:5px] p-4 text-center [font-size:12px] font-bold [color:#176b7d] [background:#edf7f8] [border:1px_dashed_#9ec8cf] ${dragOverRoot ? "over" : ""}`}
             onDragOver={(event) => {
               event.preventDefault();
               event.dataTransfer.dropEffect = "move";
@@ -1207,10 +1272,10 @@ export function HomeScreen({
           >
             Drop here to move {draggingIds.length === 1 ? "this project" : `${draggingIds.length} projects`} out of the
             workspace
-          </button>
+          </Button>
         )}
         {projects.length === 0 && (
-          <div className="project-empty grid [place-items:center] [min-height:220px] p-8 [color:#5f737a] [background:#fff] [border:1px_dashed_#c9d9dd] [border-radius:5px] text-center">
+          <div className="project-empty grid [min-height:220px] [place-items:center] [border-radius:5px] p-8 text-center [color:#5f737a] [background:#fff] [border:1px_dashed_#c9d9dd]">
             <strong>No projects yet</strong>
             <p>Create a new project or import a JSON diagram.</p>
           </div>
@@ -1225,26 +1290,27 @@ export function HomeScreen({
         )}
       </section>
       {openWorkspace && (
-        <div className="project-dialog-backdrop fixed [inset:0] [z-index:200] grid [place-items:center] p-6 [background:rgb(18_39_46_/_36%)] workspace-popup-backdrop [align-items:start] [padding-top:7vh]">
+        <div className="project-dialog-backdrop workspace-popup-backdrop fixed [inset:0] [z-index:200] grid [place-items:center] [align-items:start] p-6 [padding-top:7vh] [background:rgb(18_39_46_/_36%)]">
           <div
-            className="workspace-popup flex flex-col [width:min(940px,_100%)] [max-height:82vh] [padding:20px_22px_22px] [background:#f7fafa] [border:1px_solid_#d7e3e5] rounded-md [box-shadow:0_20px_60px_rgb(15_48_58_/_22%)]"
+            className="workspace-popup flex [max-height:82vh] [width:min(940px,_100%)] flex-col rounded-md [padding:20px_22px_22px] [box-shadow:0_20px_60px_rgb(15_48_58_/_22%)] [background:#f7fafa] [border:1px_solid_#d7e3e5]"
             role="dialog"
             aria-modal="true"
             aria-label={openWorkspace.name}
           >
             <header className="workspace-popup-header flex items-center gap-3.5 pb-3.5 [border-bottom:1px_solid_#e2ebed]">
               <span
-                className="folder-glyph relative flex-none block [width:58px] [height:42px] [margin-top:7px] [background:linear-gradient(180deg,_#e2f4f6,_#b3dde3)] [border:1px_solid_#8cbac1] [border-radius:3px_7px_7px_7px] folder-glyph-small [width:40px] [height:30px] [margin-top:5px]"
+                className="folder-glyph folder-glyph-small relative [margin-top:5px] [margin-top:7px] block [height:30px] [height:42px] [width:40px] [width:58px] flex-none [border-radius:3px_7px_7px_7px] [background:linear-gradient(180deg,_#e2f4f6,_#b3dde3)] [border:1px_solid_#8cbac1]"
                 aria-hidden="true"
               />
-              <div className="workspace-popup-title grid gap-1 [min-width:0]">
+              <div className="workspace-popup-title grid [min-width:0] gap-1">
                 <strong>{openWorkspace.name}</strong>
                 <small>
                   {openWorkspaceProjects.length} {openWorkspaceProjects.length === 1 ? "project" : "projects"}
                 </small>
               </div>
-              <div className="workspace-popup-actions flex items-center gap-0.5 [margin-left:auto]">
-                <button
+              <div className="workspace-popup-actions [margin-left:auto] flex items-center gap-0.5">
+                <Button
+                  variant="bare"
                   type="button"
                   title="Rename workspace"
                   aria-label={`Rename ${openWorkspace.name}`}
@@ -1254,16 +1320,18 @@ export function HomeScreen({
                   }}
                 >
                   <Pencil size={15} />
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="bare"
                   type="button"
                   title="Delete workspace"
                   aria-label={`Delete ${openWorkspace.name}`}
                   onClick={() => setDialog({ type: "workspace-delete", folder: openWorkspace })}
                 >
                   <Trash2 size={15} />
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="bare"
                   type="button"
                   className="workspace-popup-close ml-1.5 [color:#4a646d]"
                   title="Close workspace"
@@ -1271,38 +1339,41 @@ export function HomeScreen({
                   onClick={() => setOpenWorkspaceId("")}
                 >
                   <X size={16} />
-                </button>
+                </Button>
               </div>
             </header>
             {selectedInOpenWorkspace.length > 0 && (
               <div
-                className="project-selection-bar flex items-center gap-2 [margin:0_0_20px] [padding:10px_12px] [background:#edf7f8] [border:1px_solid_#b9dce1] rounded"
+                className="project-selection-bar [margin:0_0_20px] flex items-center gap-2 rounded [padding:10px_12px] [background:#edf7f8] [border:1px_solid_#b9dce1]"
                 role="status"
               >
                 <strong>{selectedInOpenWorkspace.length} selected</strong>
-                <button
+                <Button
+                  variant="bare"
                   type="button"
                   onClick={() => openMoveDialog(selectedInOpenWorkspace.map((project) => project.id))}
                 >
                   <FolderInput size={14} /> Move
-                </button>
-                <button
+                </Button>
+                <Button
+                  variant="bare"
                   type="button"
                   className="danger"
                   onClick={() => setDialog({ type: "delete", projects: selectedInOpenWorkspace })}
                 >
                   <Trash2 size={14} /> Delete
-                </button>
-                <button type="button" className="quiet [color:#9aa8ac] p-0.5" onClick={clearSelection}>
+                </Button>
+                <Button variant="bare" type="button" className="quiet p-0.5 [color:#9aa8ac]" onClick={clearSelection}>
                   Cancel
-                </button>
+                </Button>
               </div>
             )}
-            <div className="workspace-popup-body [min-height:0] mt-4.5 [overflow-y:auto]">
+            <div className="workspace-popup-body mt-4.5 [min-height:0] [overflow-y:auto]">
               {draggingIds.length > 0 && (
-                <button
+                <Button
+                  variant="bare"
                   type="button"
-                  className={`workspace-drop-zone grid [place-items:center] [margin:0_0_20px] p-4 [color:#176b7d] [background:#edf7f8] [border:1px_dashed_#9ec8cf] [border-radius:5px] [font-size:12px] font-bold text-center ${dragOverOut ? "over" : ""}`}
+                  className={`workspace-drop-zone [margin:0_0_20px] grid [place-items:center] [border-radius:5px] p-4 text-center [font-size:12px] font-bold [color:#176b7d] [background:#edf7f8] [border:1px_dashed_#9ec8cf] ${dragOverOut ? "over" : ""}`}
                   onDragOver={(event) => {
                     event.preventDefault();
                     event.dataTransfer.dropEffect = "move";
@@ -1313,14 +1384,14 @@ export function HomeScreen({
                   onClick={moveDraggingProjectsToRoot}
                 >
                   Drop here to move out of this workspace
-                </button>
+                </Button>
               )}
               {openWorkspaceProjects.length > 0 ? (
                 <div className="project-grid grid [grid-template-columns:repeat(auto-fill,_minmax(270px,_1fr))] gap-4.5">
                   {openWorkspaceProjects.map(renderProjectCard)}
                 </div>
               ) : (
-                <div className="workspace-empty grid [place-items:center] [min-height:88px] p-5.5 [color:#5f737a] [background:#fbfdfd] [border:1px_dashed_#c9d9dd] rounded [font-size:12px] text-center">
+                <div className="workspace-empty grid [min-height:88px] [place-items:center] rounded p-5.5 text-center [font-size:12px] [color:#5f737a] [background:#fbfdfd] [border:1px_dashed_#c9d9dd]">
                   This workspace is empty. Select projects on the home screen and use Move to add them.
                 </div>
               )}
@@ -1330,7 +1401,7 @@ export function HomeScreen({
       )}
       {homeMenu && (
         <div
-          className="shape-context-menu fixed [z-index:100] grid [min-width:190px] [padding:5px] [background:#fff] [border:1px_solid_#d7e4e6] [border-radius:7px] [box-shadow:0_10px_28px_rgb(37_73_82_/_18%)] home-context-menu"
+          className="shape-context-menu home-context-menu fixed [z-index:100] grid [min-width:190px] [border-radius:7px] [padding:5px] [box-shadow:0_10px_28px_rgb(37_73_82_/_18%)] [background:#fff] [border:1px_solid_#d7e4e6]"
           style={{ left: homeMenu.x, top: homeMenu.y }}
         >
           {homeMenu.projectId ? (
@@ -1339,7 +1410,8 @@ export function HomeScreen({
               const folder = projectFolder(menuProject.id);
               return (
                 <>
-                  <button
+                  <Button
+                    variant="bare"
                     type="button"
                     onClick={() => {
                       navigate(
@@ -1351,8 +1423,9 @@ export function HomeScreen({
                     }}
                   >
                     <FolderOpen size={14} /> Open
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="bare"
                     type="button"
                     onClick={() => {
                       renameProject(menuProject);
@@ -1360,8 +1433,9 @@ export function HomeScreen({
                     }}
                   >
                     <Pencil size={14} /> Rename
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="bare"
                     type="button"
                     onClick={() => {
                       duplicateProject(menuProject);
@@ -1369,12 +1443,13 @@ export function HomeScreen({
                     }}
                   >
                     <Copy size={14} /> Duplicate
-                  </button>
-                  <button type="button" onClick={() => openMoveDialog([menuProject.id])}>
+                  </Button>
+                  <Button variant="bare" type="button" onClick={() => openMoveDialog([menuProject.id])}>
                     <FolderInput size={14} /> Move to workspace…
-                  </button>
+                  </Button>
                   {folder && (
-                    <button
+                    <Button
+                      variant="bare"
                       type="button"
                       onClick={() => {
                         moveProjectsToWorkspace([menuProject.id], null);
@@ -1384,9 +1459,10 @@ export function HomeScreen({
                       }}
                     >
                       <FolderMinus size={14} /> Remove from “{folder.name}”
-                    </button>
+                    </Button>
                   )}
-                  <button
+                  <Button
+                    variant="bare"
                     type="button"
                     className="danger"
                     onClick={() => {
@@ -1395,13 +1471,14 @@ export function HomeScreen({
                     }}
                   >
                     <Trash2 size={14} /> Delete
-                  </button>
+                  </Button>
                 </>
               );
             })()
           ) : menuWorkspace ? (
             <>
-              <button
+              <Button
+                variant="bare"
                 type="button"
                 onClick={() => {
                   setOpenWorkspaceId(menuWorkspace.id);
@@ -1409,8 +1486,9 @@ export function HomeScreen({
                 }}
               >
                 <FolderOpen size={14} /> Open workspace
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="bare"
                 type="button"
                 onClick={() => {
                   setDraftName(menuWorkspace.name);
@@ -1419,8 +1497,9 @@ export function HomeScreen({
                 }}
               >
                 <Pencil size={14} /> Rename workspace
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="bare"
                 type="button"
                 className="danger"
                 onClick={() => {
@@ -1429,11 +1508,12 @@ export function HomeScreen({
                 }}
               >
                 <Trash2 size={14} /> Delete workspace
-              </button>
+              </Button>
             </>
           ) : (
             <>
-              <button
+              <Button
+                variant="bare"
                 type="button"
                 onClick={() => {
                   createProject();
@@ -1441,8 +1521,9 @@ export function HomeScreen({
                 }}
               >
                 <Plus size={14} /> New project
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="bare"
                 type="button"
                 onClick={() => {
                   setDraftName("");
@@ -1451,8 +1532,9 @@ export function HomeScreen({
                 }}
               >
                 <FolderPlus size={14} /> New workspace
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="bare"
                 type="button"
                 onClick={() => {
                   importInput.current?.click();
@@ -1460,7 +1542,7 @@ export function HomeScreen({
                 }}
               >
                 <Upload size={14} /> Import JSON
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -1468,7 +1550,7 @@ export function HomeScreen({
       {moveDialog && (
         <div className="project-dialog-backdrop fixed [inset:0] [z-index:200] grid [place-items:center] p-6 [background:rgb(18_39_46_/_36%)]">
           <div
-            className="project-dialog [width:min(390px,_100%)] p-6 [background:#fff] [border:1px_solid_#d7e3e5] rounded-md [box-shadow:0_20px_60px_rgb(15_48_58_/_22%)]"
+            className="project-dialog [width:min(390px,_100%)] rounded-md p-6 [box-shadow:0_20px_60px_rgb(15_48_58_/_22%)] [background:#fff] [border:1px_solid_#d7e3e5]"
             role="dialog"
             aria-modal="true"
           >
@@ -1478,20 +1560,19 @@ export function HomeScreen({
                 ? `Move “${projects.find((project) => project.id === moveDialog.projectIds[0])?.name ?? "project"}”`
                 : `Move ${moveDialog.projectIds.length} projects`}
             </h2>
-            <div className="move-dialog-list grid gap-1.5 [max-height:260px] [margin:12px_0_18px] [overflow-y:auto]">
+            <div className="move-dialog-list [margin:12px_0_18px] grid [max-height:260px] gap-1.5 [overflow-y:auto]">
               <label
-                className={`move-option flex items-center gap-2 [padding:9px_10px] [color:#314e58] [background:#fff] [border:1px_solid_#dce5e7] rounded [font-size:12px] cursor-pointer hover:[background:#f5f9f9] ${moveTarget === "" ? "selected" : ""}`}
+                className={`move-option flex cursor-pointer items-center gap-2 rounded [padding:9px_10px] [font-size:12px] [color:#314e58] [background:#fff] [border:1px_solid_#dce5e7] hover:[background:#f5f9f9] ${moveTarget === "" ? "selected" : ""}`}
               >
-                <input type="radio" name="move-target" checked={moveTarget === ""} onChange={() => setMoveTarget("")} />
+                <Radio name="move-target" checked={moveTarget === ""} onChange={() => setMoveTarget("")} />
                 <span>No workspace (root)</span>
               </label>
               {workspaceState.folders.map((folder) => (
                 <label
                   key={folder.id}
-                  className={`move-option flex items-center gap-2 [padding:9px_10px] [color:#314e58] [background:#fff] [border:1px_solid_#dce5e7] rounded [font-size:12px] cursor-pointer hover:[background:#f5f9f9] ${moveTarget === folder.id ? "selected" : ""}`}
+                  className={`move-option flex cursor-pointer items-center gap-2 rounded [padding:9px_10px] [font-size:12px] [color:#314e58] [background:#fff] [border:1px_solid_#dce5e7] hover:[background:#f5f9f9] ${moveTarget === folder.id ? "selected" : ""}`}
                 >
-                  <input
-                    type="radio"
+                  <Radio
                     name="move-target"
                     checked={moveTarget === folder.id}
                     onChange={() => setMoveTarget(folder.id)}
@@ -1501,10 +1582,9 @@ export function HomeScreen({
                 </label>
               ))}
               <label
-                className={`move-option flex items-center gap-2 [padding:9px_10px] [color:#314e58] [background:#fff] [border:1px_solid_#dce5e7] rounded [font-size:12px] cursor-pointer hover:[background:#f5f9f9] ${moveTarget === "__new__" ? "selected" : ""}`}
+                className={`move-option flex cursor-pointer items-center gap-2 rounded [padding:9px_10px] [font-size:12px] [color:#314e58] [background:#fff] [border:1px_solid_#dce5e7] hover:[background:#f5f9f9] ${moveTarget === "__new__" ? "selected" : ""}`}
               >
-                <input
-                  type="radio"
+                <Radio
                   name="move-target"
                   checked={moveTarget === "__new__"}
                   onChange={() => setMoveTarget("__new__")}
@@ -1513,7 +1593,7 @@ export function HomeScreen({
                 <span>New workspace…</span>
               </label>
               {moveTarget === "__new__" && (
-                <input
+                <Text
                   ref={moveNewInputRef}
                   className="move-new-input"
                   placeholder="Workspace name"
@@ -1524,17 +1604,18 @@ export function HomeScreen({
               )}
             </div>
             <div className="project-dialog-actions flex justify-end gap-2">
-              <button type="button" onClick={() => setMoveDialog(null)}>
+              <Button variant="bare" type="button" onClick={() => setMoveDialog(null)}>
                 Cancel
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="bare"
                 type="button"
                 className="primary"
                 disabled={moveTarget === "__new__" && !moveNewName.trim()}
                 onClick={submitMove}
               >
                 Move
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -1542,14 +1623,14 @@ export function HomeScreen({
       {dialog && (
         <div className="project-dialog-backdrop fixed [inset:0] [z-index:200] grid [place-items:center] p-6 [background:rgb(18_39_46_/_36%)]">
           <div
-            className="project-dialog [width:min(390px,_100%)] p-6 [background:#fff] [border:1px_solid_#d7e3e5] rounded-md [box-shadow:0_20px_60px_rgb(15_48_58_/_22%)]"
+            className="project-dialog [width:min(390px,_100%)] rounded-md p-6 [box-shadow:0_20px_60px_rgb(15_48_58_/_22%)] [background:#fff] [border:1px_solid_#d7e3e5]"
             role="dialog"
             aria-modal="true"
           >
             <span className="eyebrow">{dialogEyebrow}</span>
             <h2>{dialogHeading}</h2>
             {dialogHasInput ? (
-              <input
+              <Text
                 ref={dialogInputRef}
                 value={draftName}
                 onChange={(event) => setDraftName(event.target.value)}
@@ -1559,12 +1640,17 @@ export function HomeScreen({
               <p>{dialogBody}</p>
             )}
             <div className="project-dialog-actions flex justify-end gap-2">
-              <button type="button" onClick={closeDialog}>
+              <Button variant="bare" type="button" onClick={closeDialog}>
                 Cancel
-              </button>
-              <button type="button" className={dialogDanger ? "danger" : "primary"} onClick={submitDialog}>
+              </Button>
+              <Button
+                variant="bare"
+                type="button"
+                className={dialogDanger ? "danger" : "primary"}
+                onClick={submitDialog}
+              >
                 {dialogConfirm}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
