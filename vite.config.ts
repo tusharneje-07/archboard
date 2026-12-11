@@ -250,8 +250,15 @@ export default defineConfig(() => {
           rules: { "typescript/no-explicit-any": "error", "typescript/no-non-null-assertion": "error" },
         },
       ],
-      jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
-      rules: { "vite-plus/prefer-vite-plus-imports": "error" },
+      jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }, "oxlint-tailwindcss"],
+      settings: { tailwindcss: { entryPoint: "src/styles/styles.css" } },
+      rules: {
+        "vite-plus/prefer-vite-plus-imports": "error",
+        // Keep legacy component selectors visible without failing lint during the Tailwind migration.
+        "tailwindcss/no-unknown-classes": "warn",
+        "tailwindcss/no-conflicting-classes": "warn",
+        "tailwindcss/enforce-sort-order": "warn",
+      },
       options: { typeAware: true },
     },
     define,

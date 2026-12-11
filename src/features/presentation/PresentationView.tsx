@@ -454,21 +454,24 @@ export function PresentationView({
   };
   const presentationNodes = nodes;
   return (
-    <main className="presentation-shell">
+    <main className="presentation-shell [width:100vw] [height:100vh] [min-width:0] flex flex-col overflow-hidden [background:#f7fafb] [min-height:100dvh]">
       {showToolbar && (
-        <header className={`presentation-toolbar ${toolbarCollapsed ? "collapsed" : ""}`}>
-          <div className="presentation-brand">
+        <header
+          className={`presentation-toolbar max-[700px]:block max-[700px]:[padding:max(8px,_env(safe-area-inset-top))_max(8px,_env(safe-area-inset-right))_max(8px,_env(safe-area-inset-bottom))_max(8px,_env(safe-area-inset-left))] relative [z-index:30] flex items-center justify-between gap-4 [min-height:60px] [padding:max(10px,_env(safe-area-inset-top))_max(18px,_env(safe-area-inset-right))_max(10px,_env(safe-area-inset-bottom))_max(18px,_env(safe-area-inset-left))] [color:#dcecef] [background:linear-gradient(180deg,_#1a3743,_#152d38)] [border-bottom:1px_solid_#2b4b57] [box-shadow:0_4px_18px_rgb(10_30_38_/_30%)] flex-wrap [height:auto] ${toolbarCollapsed ? "collapsed" : ""}`}
+        >
+          <div className="presentation-brand max-[700px]:[min-height:34px] max-[700px]:[padding:0_4px_7px] flex items-center gap-2.5 [min-width:0] [color:#8fc4cc] [flex:1_1_180px]">
             <PresentationIcon size={17} />
             <strong>{project.name}</strong>
           </div>
-          <div className="presentation-tools">
+          <div className="presentation-tools max-[700px]:grid max-[700px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[700px]:gap-1.5 max-[700px]:[width:100%] flex flex-wrap items-center justify-end gap-1.5 [flex:1_1_560px] [min-width:0]">
             <button
               type="button"
               className={tool === "laser" ? "active laser-tool" : ""}
               onClick={() => setTool("laser")}
               title="Red laser pointer (L)"
             >
-              <span className="laser-tool-dot" /> Laser
+              <span className="laser-tool-dot [width:9px] [height:9px] [border-radius:50%] [background:#f04d52] [box-shadow:0_0_0_3px_rgb(240_77_82_/_20%)]" />{" "}
+              Laser
             </button>
             <button
               type="button"
@@ -494,8 +497,8 @@ export function PresentationView({
             >
               <Eraser size={15} /> Eraser
             </button>
-            <span className="presentation-divider" />
-            <label className="presentation-color">
+            <span className="presentation-divider [width:1px] [height:22px] [margin:0_3px] [background:#31525f]" />
+            <label className="presentation-color [min-height:32px] inline-flex items-center [gap:7px] [margin-left:3px] [padding:0_10px] [color:#a9c6cc] [background:#1b3944] [border:1px_solid_#2d4f5b] rounded-md [font-size:10px] font-semibold uppercase [letter-spacing:0.5px]">
               Color{" "}
               <input
                 type="color"
@@ -506,7 +509,7 @@ export function PresentationView({
                 }
               />
             </label>
-            <label className="presentation-thickness">
+            <label className="presentation-thickness [min-height:32px] inline-flex items-center [gap:7px] [margin-left:3px] [padding:0_10px] [color:#a9c6cc] [background:#1b3944] [border:1px_solid_#2d4f5b] rounded-md [font-size:10px] font-semibold uppercase [letter-spacing:0.5px]">
               Size{" "}
               <input
                 type="range"
@@ -523,7 +526,7 @@ export function PresentationView({
             </button>
             {showExit && (
               <>
-                <span className="presentation-divider" />
+                <span className="presentation-divider [width:1px] [height:22px] [margin:0_3px] [background:#31525f]" />
                 <button
                   type="button"
                   className="presentation-exit"
@@ -536,7 +539,7 @@ export function PresentationView({
             )}
             <button
               type="button"
-              className="presentation-collapse"
+              className="presentation-collapse [width:30px] [min-width:30px] [padding:0] [margin-left:3px] [color:#a9c6cc] hover:[color:#fff]"
               onClick={() => setToolbarCollapsed((collapsed) => !collapsed)}
               title={toolbarCollapsed ? "Expand toolbar" : "Collapse toolbar"}
             >
@@ -546,7 +549,7 @@ export function PresentationView({
         </header>
       )}
       <section
-        className="presentation-stage"
+        className="presentation-stage relative flex-1 [min-height:0] overflow-hidden [min-width:0] [touch-action:none]"
         ref={surface}
         onPointerMove={showToolbar && tool === "laser" ? onPointerMove : undefined}
         onPointerLeave={() => {
@@ -556,7 +559,7 @@ export function PresentationView({
         }}
       >
         <ReactFlow
-          className="presentation-flow"
+          className="presentation-flow [width:100%] [height:100%]"
           nodes={presentationNodes}
           edges={edges}
           nodeTypes={nodeTypes}
@@ -576,7 +579,7 @@ export function PresentationView({
         >
           <Background gap={20} size={2} color="#d7e2e4" />
           <MiniMap<Node<NodeData>>
-            className="presentation-minimap"
+            className="presentation-minimap max-[700px]:[right:max(8px,_env(safe-area-inset-right))] max-[700px]:[bottom:max(8px,_env(safe-area-inset-bottom))] max-[700px]:[transform:scale(0.82)] max-[700px]:[transform-origin:bottom_right]"
             pannable
             zoomable
             nodeColor={(node) => node.data.fill}
@@ -585,7 +588,12 @@ export function PresentationView({
         </ReactFlow>
         {showToolbar && (
           <>
-            <p id="presentation-canvas-status" className="sr-only" role="status" aria-live="polite">
+            <p
+              id="presentation-canvas-status"
+              className="sr-only absolute [width:1px] [height:1px] [padding:0] [margin:-1px] overflow-hidden [clip:rect(0,_0,_0,_0)] whitespace-nowrap [border:0]"
+              role="status"
+              aria-live="polite"
+            >
               Active presentation tool: {tool}.{" "}
               {spaceHeld
                 ? "Canvas navigation is enabled while Space is held."
@@ -595,7 +603,7 @@ export function PresentationView({
             </p>
             <canvas
               ref={drawing}
-              className={`presentation-ink ${spaceHeld ? "space-held" : tool === "laser" ? "laser-active" : "drawing"}`}
+              className={`presentation-ink absolute [inset:0] [z-index:20] [width:100%] [height:100%] [pointer-events:none] [touch-action:none] ${spaceHeld ? "space-held" : tool === "laser" ? "laser-active" : "drawing"}`}
               role="img"
               aria-label={`Presentation drawing canvas. Active tool: ${tool}.`}
               aria-describedby="presentation-canvas-status"
@@ -614,14 +622,14 @@ export function PresentationView({
             />
             <canvas
               ref={laserTrail}
-              className="presentation-laser-trail"
+              className="presentation-laser-trail absolute [inset:0] [z-index:19] [width:100%] [height:100%] [opacity:1] [pointer-events:none] [transition:opacity_0.3s_ease-out]"
               role="img"
               aria-label="Laser pointer trail canvas."
               aria-describedby="presentation-canvas-status"
             />
             <div
               ref={laser}
-              className="presentation-laser"
+              className="presentation-laser fixed [z-index:1000] [opacity:0] [pointer-events:none] [border:2px_solid_#fff] [border-radius:50%] [background:#ee3d45] [box-shadow:0_0_0_3px_rgb(238_61_69_/_28%),_0_0_20px_6px_rgb(238_61_69_/_70%)] [transition:opacity_0.1s,_width_0.12s,_height_0.12s]"
               style={{ width: laserMarkerSize, height: laserMarkerSize }}
             />
           </>
@@ -665,7 +673,7 @@ export function LivePresentationView({ shareId, projectFromViewPayload, ...depen
   }, [shareId, projectFromViewPayload]);
   if (status === "loading") {
     return (
-      <div className="auth-loading">
+      <div className="auth-loading grid [place-items:center] [width:100%] [height:100vh] [color:#55727a] [background:#f5f7f7] [font-size:16px] text-center">
         <span>Loading presentation…</span>
       </div>
     );

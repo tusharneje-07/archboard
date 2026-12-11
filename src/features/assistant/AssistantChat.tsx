@@ -73,13 +73,16 @@ function TooltipIconButton({
   return (
     <button
       type={type === "submit" ? "submit" : "button"}
-      className={`assistant-tooltip-button ${className}`}
+      className={`assistant-tooltip-button motion-reduce:[transition:none] relative [display:inline-grid] [width:32px] [height:32px] [flex:0_0_32px] [place-items:center] [padding:0] [color:#607780] [background:transparent] [border:1px_solid_transparent] [border-radius:7px] cursor-pointer disabled:[opacity:0.45] disabled:cursor-not-allowed focus-visible:[outline:2px_solid_#78bcc6] focus-visible:[outline-offset:2px] ${className}`}
       aria-label={label}
       onClick={onClick}
       disabled={disabled}
     >
       {children}
-      <span className="assistant-tooltip" role="tooltip">
+      <span
+        className="assistant-tooltip absolute [z-index:8] [right:0] [bottom:calc(100%_+_7px)] [width:max-content] [max-width:220px] [padding:6px_8px] [color:#fff] [background:#203b45] [border-radius:5px] [box-shadow:0_3px_10px_rgb(23_49_61_/_18%)] [font-size:10px] font-medium [line-height:1.3] [opacity:0] [pointer-events:none] [transform:translateY(3px)] [transition:opacity_0.12s,_transform_0.12s]"
+        role="tooltip"
+      >
         {label}
       </span>
     </button>
@@ -98,15 +101,20 @@ function AssistantMarkdown({ text }: { text: string }) {
 function AttachmentPreview({ attachment, onRemove }: { attachment: ChatAttachment; onRemove?: () => void }) {
   const isImage = attachment.mimeType.startsWith("image/");
   return (
-    <div className={`assistant-attachment ${isImage ? "image" : "file"}`}>
+    <div
+      className={`assistant-attachment relative flex [width:150px] [min-width:150px] [height:48px] items-center gap-2 [padding:5px_7px] [background:#f7fafb] [border:1px_solid_#e1e9eb] [border-radius:7px] ${isImage ? "image" : "file"}`}
+    >
       {isImage ? (
         <img src={attachment.dataUrl} alt={attachment.name} />
       ) : (
-        <span className="assistant-file-icon">
+        <span className="assistant-file-icon grid [width:32px] [height:32px] [flex:0_0_32px] [place-items:center] [color:#347987] [background:#e8f3f4] [border-radius:5px]">
           <FileText size={17} />
         </span>
       )}
-      <span className="assistant-attachment-name" title={attachment.name}>
+      <span
+        className="assistant-attachment-name grid [min-width:0] flex-1 gap-0.5 overflow-hidden [color:#36545e] [font-size:9px] font-semibold [text-overflow:ellipsis] whitespace-nowrap"
+        title={attachment.name}
+      >
         {attachment.name}
         <small>{formatBytes(attachment.size)}</small>
       </span>
@@ -132,7 +140,13 @@ function formatBytes(bytes = 0) {
 function PartImage({ data, mimeType, alt = "Diagram attachment" }: { data: string; mimeType: string; alt?: string }) {
   const src = data.startsWith("data:") ? data : `data:${mimeType};base64,${data}`;
   return (
-    <a className="assistant-image-preview" href={src} target="_blank" rel="noreferrer" aria-label={`Open ${alt}`}>
+    <a
+      className="assistant-image-preview relative block [width:min(100%,_300px)] [margin:4px_0_10px] overflow-hidden [background:#f4f8f9] [border:1px_solid_#dce7e9] [border-radius:7px]"
+      href={src}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={`Open ${alt}`}
+    >
       <img src={src} alt={alt} loading="lazy" />
       <span>
         <ImageIcon size={13} /> Open image
@@ -145,24 +159,32 @@ function ToolCallCard({ part }: { part: Extract<ChatPart, { type: "tool-call" }>
   const title = toolLabel(part.name);
   const status = part.status ?? "done";
   return (
-    <details className={`assistant-tool-card ${status}`} open={status === "running" || status === "error"}>
+    <details
+      className={`assistant-tool-card overflow-hidden [color:#4d666e] [background:#fff] [border:1px_solid_#e3ebed] [border-radius:7px] ${status}`}
+      open={status === "running" || status === "error"}
+    >
       <summary>
-        <span className="assistant-tool-status-dot" />
+        <span className="assistant-tool-status-dot [width:7px] [height:7px] [border-radius:50%] [background:#4b9b71]" />
         <span>{status === "running" ? `${title}…` : status === "error" ? `${title} failed` : title}</span>
         <ChevronDown size={14} />
       </summary>
-      <div className="assistant-tool-body">
+      <div className="assistant-tool-body grid [gap:7px] p-2 [border-top:1px_solid_#e8eef0]">
         {part.args !== undefined && <pre className="assistant-tool-json">{JSON.stringify(part.args, null, 2)}</pre>}
         {part.result?.map((result) =>
           result.type === "text" ? (
-            <div className={`assistant-tool-result ${status === "error" ? "error" : ""}`} key={partKey(result)}>
+            <div
+              className={`assistant-tool-result [max-height:160px] overflow-auto [color:#5b737a] [font-size:10px] [line-height:1.5] whitespace-pre-wrap ${status === "error" ? "error" : ""}`}
+              key={partKey(result)}
+            >
               {result.text}
             </div>
           ) : result.type === "image" ? (
             <PartImage key={partKey(result)} data={result.data} mimeType={result.mimeType} alt="Diagram export" />
           ) : null,
         )}
-        {!part.result?.length && status === "running" && <span className="assistant-tool-wait">Working…</span>}
+        {!part.result?.length && status === "running" && (
+          <span className="assistant-tool-wait [color:#809297] [font-size:10px]">Working…</span>
+        )}
       </div>
     </details>
   );
@@ -210,19 +232,22 @@ function MessageParts({ parts }: { parts: Array<ChatPart> }) {
     }
   }
   return (
-    <div className="assistant-message-parts">
+    <div className="assistant-message-parts [color:#294650] [font-size:12px] [line-height:1.65] [overflow-wrap:anywhere]">
       {groups.map((group) => {
         if (group.type === "tools") {
           return (
-            <details className="assistant-tool-group" key={`tools-${group.parts[0].id}`}>
+            <details
+              className="assistant-tool-group overflow-hidden [color:#4d666e] [background:#f8fafb] [border:1px_solid_#e3ebed] [border-radius:7px] [margin:0_0_12px]"
+              key={`tools-${group.parts[0].id}`}
+            >
               <summary>
-                <span className="assistant-tool-group-mark">
+                <span className="assistant-tool-group-mark grid [width:19px] [height:19px] [place-items:center] [color:#397b60] [background:#e7f3ed] [border-radius:50%]">
                   <Check size={12} />
                 </span>
                 {group.parts.length === 1 ? "Used 1 tool" : `Used ${group.parts.length} tools`}
                 <ChevronDown size={14} />
               </summary>
-              <div className="assistant-tool-group-list">
+              <div className="assistant-tool-group-list grid gap-1.5 [padding:0_7px_7px]">
                 {group.parts.map((part) => (
                   <ToolCallCard key={part.id} part={part} />
                 ))}
@@ -236,9 +261,12 @@ function MessageParts({ parts }: { parts: Array<ChatPart> }) {
         }
         if (part.type === "reasoning") {
           return (
-            <details className="assistant-reasoning" key={partKey(part)}>
+            <details
+              className="assistant-reasoning overflow-hidden [color:#4d666e] [background:#f8fafb] [border:1px_solid_#e3ebed] [border-radius:7px] [margin:0_0_10px]"
+              key={partKey(part)}
+            >
               <summary>
-                <span className="assistant-reasoning-mark">✳</span>Reasoning
+                <span className="assistant-reasoning-mark [color:#758e94] [font-size:14px]">✳</span>Reasoning
                 <ChevronDown size={14} />
               </summary>
               <div>
@@ -259,7 +287,12 @@ function MessageParts({ parts }: { parts: Array<ChatPart> }) {
         }
         if (part.type === "file") {
           return part.dataUrl ? (
-            <a className="assistant-message-file" href={part.dataUrl} download={part.name} key={partKey(part)}>
+            <a
+              className="assistant-message-file flex [min-width:0] items-center [gap:9px] [padding:8px_10px] [color:#47616a] [background:#fff] [border:1px_solid_#dce7e9] rounded-md [font-size:10px] [text-decoration:none] hover:[border-color:#a8d0d6]"
+              href={part.dataUrl}
+              download={part.name}
+              key={partKey(part)}
+            >
               <FileText size={15} />
               <span>
                 {part.name}
@@ -270,7 +303,10 @@ function MessageParts({ parts }: { parts: Array<ChatPart> }) {
               </span>
             </a>
           ) : (
-            <div className="assistant-message-file" key={partKey(part)}>
+            <div
+              className="assistant-message-file flex [min-width:0] items-center [gap:9px] [padding:8px_10px] [color:#47616a] [background:#fff] [border:1px_solid_#dce7e9] rounded-md [font-size:10px] [text-decoration:none] hover:[border-color:#a8d0d6]"
+              key={partKey(part)}
+            >
               <FileText size={15} />
               <span>
                 {part.name}
@@ -423,9 +459,11 @@ export function AssistantChat({
 
   const suggestions = messages.length === 0 ? starterPrompts : followUpPrompts;
   return (
-    <div className={`assistant-thread ${dragActive ? "drag-active" : ""}`}>
+    <div
+      className={`assistant-thread relative flex [min-height:0] flex-1 flex-col [background:#fff] ${dragActive ? "drag-active" : ""}`}
+    >
       <div
-        className="assistant-thread-viewport"
+        className="assistant-thread-viewport motion-reduce:[scroll-behavior:auto] relative [min-height:0] flex-1 overflow-auto [overscroll-behavior:contain] [padding:22px_18px_18px] [scroll-behavior:smooth]"
         ref={viewportRef}
         onScroll={(event) => {
           const viewport = event.currentTarget;
@@ -436,13 +474,13 @@ export function AssistantChat({
         aria-live="polite"
       >
         {messages.length === 0 && (
-          <div className="assistant-welcome">
-            <span className="assistant-welcome-mark">
+          <div className="assistant-welcome flex [min-height:100%] flex-col items-center justify-center [padding:16px_4px_34px] text-center">
+            <span className="assistant-welcome-mark grid [width:42px] [height:42px] [place-items:center] [color:#176b7d] [background:#eaf5f6] [border:1px_solid_#d6ebed] [border-radius:13px]">
               <ImageIcon size={18} />
             </span>
             <h2>What are you designing?</h2>
             <p>Explore your architecture, refine the layout, or ask for a diagram edit.</p>
-            <div className="assistant-suggestions">
+            <div className="assistant-suggestions flex [width:100%] flex-wrap justify-center gap-2 mt-5">
               {suggestions.map((prompt) => (
                 <button type="button" key={prompt} onClick={() => onSend(prompt, [])}>
                   {prompt}
@@ -453,17 +491,24 @@ export function AssistantChat({
           </div>
         )}
         {messages.map((message) => (
-          <article key={message.id} className={`assistant-message ${message.role}`}>
-            <div className="assistant-message-meta">
+          <article key={message.id} className={`assistant-message [max-width:100%] [margin:0_0_20px] ${message.role}`}>
+            <div className="assistant-message-meta flex items-center [gap:7px] [margin:0_0_6px] [color:#74888e] [font-size:10px] font-bold [letter-spacing:0.035em]">
               <span>{message.role === "user" ? "You" : "Archboard assistant"}</span>
             </div>
             <MessageParts parts={message.parts} />
-            {message.status && <small className="assistant-interrupted">{message.status}</small>}
+            {message.status && (
+              <small className="assistant-interrupted block mt-1.5 [color:#8a6767] [font-size:10px] [line-height:1.5]">
+                {message.status}
+              </small>
+            )}
           </article>
         ))}
         {busy && (
-          <div className="assistant-working" role="status">
-            <span className="assistant-working-indicator" />
+          <div
+            className="assistant-working flex items-center gap-2 [margin:4px_0_14px] [color:#60777e] [font-size:11px]"
+            role="status"
+          >
+            <span className="assistant-working-indicator motion-reduce:[animation:none] [width:7px] [height:7px] [border-radius:50%] [background:#3e91a0] [animation:assistant-pulse_1.2s_ease-in-out_infinite]" />
             Thinking through your diagram…{" "}
             <button type="button" onClick={onStop}>
               Stop
@@ -471,7 +516,10 @@ export function AssistantChat({
           </div>
         )}
         {hasLatestAssistant && (
-          <section className="assistant-followups" aria-label="Suggested follow-up prompts">
+          <section
+            className="assistant-followups flex [width:100%] flex-wrap justify-start gap-2 mt-5 [margin:-2px_0_15px]"
+            aria-label="Suggested follow-up prompts"
+          >
             {followUpPrompts.map((prompt) => (
               <button type="button" key={prompt} onClick={() => onSend(prompt, [])}>
                 {prompt}
@@ -480,24 +528,37 @@ export function AssistantChat({
           </section>
         )}
         {error && (
-          <p className="assistant-error" role="alert">
+          <p
+            className="assistant-error [margin:0] [padding:8px_16px] [color:#a32828] [background:#fff3f1] [font-size:12px]"
+            role="alert"
+          >
             {error}
           </p>
         )}
       </div>
       {showScrollButton && (
         <TooltipIconButton
-          className="assistant-scroll-bottom"
+          className="assistant-scroll-bottom absolute [right:16px] [bottom:116px] [z-index:2] [box-shadow:0_2px_9px_rgb(23_49_61_/_14%)]"
           label="Scroll to latest message"
           onClick={() => viewportRef.current?.scrollTo({ top: viewportRef.current.scrollHeight, behavior: "smooth" })}
         >
           <ArrowDown size={16} />
         </TooltipIconButton>
       )}
-      {dragActive && <div className="assistant-drop-overlay">Drop images or text files to attach</div>}
-      <form className="assistant-compose" onSubmit={onSubmit}>
+      {dragActive && (
+        <div className="assistant-drop-overlay absolute [z-index:4] [inset:8px] grid [place-items:center] [color:#176b7d] [background:rgb(234_245_246_/_94%)] [border:2px_dashed_#79b8c2] [border-radius:10px] [font-size:13px] [font-weight:650] [pointer-events:none]">
+          Drop images or text files to attach
+        </div>
+      )}
+      <form
+        className="assistant-compose grid [flex:0_0_auto] gap-2 [padding:10px_13px_8px] [border-top:1px_solid_#e8eef0] [background:#fff]"
+        onSubmit={onSubmit}
+      >
         {attachments.length > 0 && (
-          <section className="assistant-attachments" aria-label="Attachments">
+          <section
+            className="assistant-attachments flex [gap:7px] [overflow-x:auto] [padding:0_1px_2px]"
+            aria-label="Attachments"
+          >
             {attachments.map((attachment) => (
               <AttachmentPreview
                 key={attachment.id}
@@ -508,11 +569,14 @@ export function AssistantChat({
           </section>
         )}
         {attachmentError && (
-          <p className="assistant-attachment-error" role="alert">
+          <p
+            className="assistant-attachment-error [margin:0_2px] [color:#a33a3a] [font-size:10px] [line-height:1.4]"
+            role="alert"
+          >
             {attachmentError}
           </p>
         )}
-        <div className="assistant-compose-box">
+        <div className="assistant-compose-box grid [grid-template-columns:minmax(0,_1fr)_auto] [align-items:end] [gap:5px] [padding:7px] [background:#fff] [border:1px_solid_#d4e0e3] [border-radius:10px] [transition:border-color_0.15s,_box-shadow_0.15s] focus-within:[border-color:#70b4bf] focus-within:[box-shadow:0_0_0_3px_rgb(23_107_125_/_9%)]">
           <textarea
             aria-label="Message"
             placeholder="Message the assistant…"
@@ -521,7 +585,7 @@ export function AssistantChat({
             onKeyDown={onKeyDown}
             rows={1}
           />
-          <div className="assistant-compose-actions">
+          <div className="assistant-compose-actions flex items-center [gap:5px] [padding-bottom:1px]">
             <TooltipIconButton
               label="Attach image or text file"
               onClick={() => fileRef.current?.click()}
@@ -531,20 +595,24 @@ export function AssistantChat({
             </TooltipIconButton>
             <input
               ref={fileRef}
-              className="assistant-file-input"
+              className="assistant-file-input hidden"
               type="file"
               accept="image/*,.txt,.md,.markdown,.json,.csv,.xml,.yaml,.yml,.log,.ts,.tsx,.js,.jsx,.css,.html,.sql"
               multiple
               onChange={onFileInput}
             />
             {busy ? (
-              <TooltipIconButton className="assistant-send-button stop" label="Stop response" onClick={onStop}>
+              <TooltipIconButton
+                className="assistant-send-button [color:#fff] [background:#176b7d] [border-color:#176b7d] disabled:[color:#f4f7f7] disabled:[background:#a8b9bd] disabled:[border-color:#a8b9bd] stop"
+                label="Stop response"
+                onClick={onStop}
+              >
                 <Square size={13} fill="currentColor" />
               </TooltipIconButton>
             ) : (
               <TooltipIconButton
                 type="submit"
-                className="assistant-send-button"
+                className="assistant-send-button [color:#fff] [background:#176b7d] [border-color:#176b7d] disabled:[color:#f4f7f7] disabled:[background:#a8b9bd] disabled:[border-color:#a8b9bd]"
                 label="Send message"
                 onClick={() => {}}
                 disabled={!input.trim() && attachments.length === 0}
