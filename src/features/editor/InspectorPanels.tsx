@@ -50,7 +50,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
     ? cloneElement(children, { "aria-labelledby": labelId })
     : children;
   return (
-    <div className="field">
+    <div className="field [min-width:0] grid gap-1.5 [color:#788e95] [font-size:10px]">
       <span id={labelId}>{label}</span>
       {control}
     </div>
@@ -181,9 +181,9 @@ export function ColorPicker({
     setOpen(!open);
   };
   return (
-    <div className="color-picker" ref={root}>
+    <div className="color-picker relative" ref={root}>
       <button
-        className="color-swatch"
+        className="color-swatch [width:100%] [height:32px] [padding:3px] [border:1px_solid_#d5e1e3] [border-radius:3px] [background:#fbfdfd] cursor-pointer"
         type="button"
         aria-label="Open color picker"
         aria-labelledby={labelledBy}
@@ -192,9 +192,12 @@ export function ColorPicker({
         <span style={{ background: rgba(value, opacity) }} />
       </button>
       {open && (
-        <div className="color-popover" style={{ left: popoverPosition.left, top: popoverPosition.top }}>
+        <div
+          className="color-popover fixed [z-index:1000] [width:264px] p-3 [color:#e7e7e7] [background:#292929] [border:1px_solid_#454545] [border-radius:7px] [box-shadow:0_16px_34px_rgb(0_0_0_/_28%)]"
+          style={{ left: popoverPosition.left, top: popoverPosition.top }}
+        >
           <div
-            className="color-surface"
+            className="color-surface relative [height:188px] overflow-hidden [border-radius:5px] [cursor:crosshair]"
             style={{
               background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hsv.h} 100% 50%))`,
             }}
@@ -208,11 +211,14 @@ export function ColorPicker({
               }
             }}
           >
-            <span className="color-picker-handle" style={{ left: `${hsv.s}%`, top: `${100 - hsv.v}%` }} />
+            <span
+              className="color-picker-handle absolute [z-index:1] [width:14px] [height:14px] [transform:translate(-50%,_-50%)] [border:3px_solid_#fff] [border-radius:50%] [box-shadow:0_1px_3px_rgb(0_0_0_/_65%)] [pointer-events:none]"
+              style={{ left: `${hsv.s}%`, top: `${100 - hsv.v}%` }}
+            />
           </div>
-          <div className="color-control-row">
+          <div className="color-control-row flex items-center gap-2.5 [margin:12px_5px_10px]">
             <button
-              className="color-eyedropper"
+              className="color-eyedropper grid [flex:0_0_auto] [place-items:center] [width:22px] [height:22px] [padding:0] [color:#e7e7e7] rounded hover:[color:#fff] hover:[background:#454545] focus-visible:[outline:2px_solid_#76c8d4] focus-visible:[outline-offset:2px]"
               type="button"
               title="Pick a color from the screen"
               aria-label="Pick a color from the screen"
@@ -221,7 +227,7 @@ export function ColorPicker({
               <Pipette size={16} />
             </button>
             <div
-              className="color-hue"
+              className="color-hue relative [height:18px] flex-1 [border-radius:10px] [background:linear-gradient(_to_right,_#ff0000_0%,_#ffff00_17%,_#00ff00_33%,_#00ffff_50%,_#0000ff_67%,_#ff00ff_83%,_#ff0000_100%_)] [cursor:ew-resize]"
               onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId);
                 setFromPointer(event, "hue");
@@ -232,11 +238,14 @@ export function ColorPicker({
                 }
               }}
             >
-              <span className="color-picker-handle" style={{ left: `${hsv.h / 3.6}%` }} />
+              <span
+                className="color-picker-handle absolute [z-index:1] [width:14px] [height:14px] [transform:translate(-50%,_-50%)] [border:3px_solid_#fff] [border-radius:50%] [box-shadow:0_1px_3px_rgb(0_0_0_/_65%)] [pointer-events:none]"
+                style={{ left: `${hsv.h / 3.6}%` }}
+              />
             </div>
           </div>
           <div
-            className="color-alpha"
+            className="color-alpha relative [height:18px] [margin:0_5px_13px] overflow-hidden [border-radius:10px] [background-color:#4a4a4a] [background-image:linear-gradient(45deg,_#555_25%,_transparent_25%),_linear-gradient(-45deg,_#555_25%,_transparent_25%),_linear-gradient(45deg,_transparent_75%,_#555_75%),_linear-gradient(-45deg,_transparent_75%,_#555_75%)] [background-size:10px_10px] [background-position:0_0,_0_5px,_5px_-5px,_-5px_0px] [cursor:ew-resize]"
             onPointerDown={(event) => {
               event.currentTarget.setPointerCapture(event.pointerId);
               setFromPointer(event, "alpha");
@@ -248,9 +257,12 @@ export function ColorPicker({
             }}
           >
             <span style={{ background: rgba(hsvToHex(hsv.h, hsv.s, hsv.v), alpha) }} />
-            <i className="color-picker-handle" style={{ left: `${alpha}%` }} />
+            <i
+              className="color-picker-handle absolute [z-index:1] [width:14px] [height:14px] [transform:translate(-50%,_-50%)] [border:3px_solid_#fff] [border-radius:50%] [box-shadow:0_1px_3px_rgb(0_0_0_/_65%)] [pointer-events:none]"
+              style={{ left: `${alpha}%` }}
+            />
           </div>
-          <div className="color-value-row">
+          <div className="color-value-row grid [grid-template-columns:68px_1fr_54px_12px] [gap:5px] items-center">
             <select aria-label="Color format" defaultValue="hex">
               <option value="hex">Hex</option>
             </select>
@@ -330,25 +342,34 @@ function ExpandedContentModal({
     }
   }, [html]);
   return (
-    <div ref={backdropRef} className="code-fullscreen-backdrop">
+    <div
+      ref={backdropRef}
+      className="code-fullscreen-backdrop fixed [inset:0] [z-index:300] grid [place-items:center] p-6 [background:rgb(18_39_46_/_48%)]"
+    >
       <section
-        className="code-fullscreen content-expand-modal"
+        className="code-fullscreen flex flex-col [width:min(1180px,_100%)] [height:min(860px,_94vh)] [min-height:0] overflow-hidden [background:#fff] [border:1px_solid_#d7e3e5] rounded-lg [box-shadow:0_24px_80px_rgb(15_48_58_/_28%)] content-expand-modal [height:min(760px,_88vh)]"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <header className="content-expand-head">
+        <header className="content-expand-head flex items-start justify-between gap-4 [padding:18px_22px_14px] [border-bottom:1px_solid_#dce7e8]">
           <div>
             <span className="eyebrow">Expanded editor</span>
             <h2 id={titleId}>{html ? "HTML source" : "Text content"}</h2>
           </div>
-          <button type="button" className="quiet code-action-button" onClick={onClose}>
+          <button type="button" className="quiet [color:#9aa8ac] p-0.5 code-action-button" onClick={onClose}>
             <X size={16} /> Close
           </button>
         </header>
-        <div className="content-expand-editor">
+        <div className="content-expand-editor flex-1 [min-height:0] overflow-hidden [background:#f8fbfb]">
           {html ? (
-            <Suspense fallback={<div className="content-expand-loading">Loading code editor…</div>}>
+            <Suspense
+              fallback={
+                <div className="content-expand-loading grid [height:100%] [place-items:center] [color:#6c858c] [font-size:13px]">
+                  Loading code editor…
+                </div>
+              }
+            >
               <MonacoEditor
                 height="100%"
                 language="html"
@@ -378,7 +399,7 @@ function ExpandedContentModal({
             />
           )}
         </div>
-        <footer className="code-fullscreen-actions">
+        <footer className="code-fullscreen-actions flex justify-end gap-2 [padding:12px_22px] [border-top:1px_solid_#dce7e8]">
           <button type="button" className="code-action-button" onClick={onClose}>
             Cancel
           </button>
@@ -449,9 +470,9 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
     reader.readAsDataURL(file);
   };
   return (
-    <div className="inspector-content">
+    <div className="inspector-content [min-width:0] grid gap-3.5 [overflow-y:auto] [overflow-x:hidden] [scrollbar-width:none] pb-2.5">
       <div className="section-label">Content format</div>
-      <div className="segmented">
+      <div className="segmented flex [border:1px_solid_#d5e1e3] overflow-hidden [border-radius:var(--control-radius)]">
         <button
           type="button"
           className={!html ? "active" : ""}
@@ -483,8 +504,8 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
               onChange={(event) => update({ imageUrl: event.target.value, imageSource: "url" }, imageAssetKeys)}
             />
           </Field>
-          <div className="image-source-actions">
-            <label className="image-source-button">
+          <div className="image-source-actions grid [grid-template-columns:minmax(0,_1fr)_minmax(0,_1fr)] [gap:7px] [min-width:0]">
+            <label className="image-source-button inline-flex items-center justify-center gap-1.5 [min-width:0] [min-height:32px] overflow-hidden [padding:7px_6px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1] [border-radius:3px] cursor-pointer [font-size:10px] font-bold [line-height:1.2] text-center hover:[background:#dff1f3]">
               <Upload size={14} /> Upload Image
               <input
                 ref={uploadInput}
@@ -500,12 +521,16 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
                 }}
               />
             </label>
-            <button type="button" className="image-source-button" onClick={() => setStoreOpen(true)}>
+            <button
+              type="button"
+              className="image-source-button inline-flex items-center justify-center gap-1.5 [min-width:0] [min-height:32px] overflow-hidden [padding:7px_6px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1] [border-radius:3px] cursor-pointer [font-size:10px] font-bold [line-height:1.2] text-center hover:[background:#dff1f3]"
+              onClick={() => setStoreOpen(true)}
+            >
               <Grid3X3 size={14} /> Browse from Store
             </button>
           </div>
           {data.imageUrl && (
-            <div className="image-source-preview">
+            <div className="image-source-preview flex items-center gap-2 [min-width:0] [padding:7px] [background:#f7fafb] [border:1px_solid_#dce7e8] [border-radius:3px]">
               <img src={data.imageUrl} alt={data.imageAssetName ?? "Selected image"} />
               <span>{data.imageAssetName ?? (data.imageSource === "store" ? "Store icon" : "Remote image")}</span>
               <button type="button" onClick={() => update({ imageUrl: "", imageSource: "url" }, imageAssetKeys)}>
@@ -513,7 +538,9 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
               </button>
             </div>
           )}
-          {uploadError && <p className="image-source-error">{uploadError}</p>}
+          {uploadError && (
+            <p className="image-source-error [margin:-7px_0_0] [color:#b34d4d] [font-size:10px]">{uploadError}</p>
+          )}
           {storeOpen && (
             <IconStoreModal
               {...(data.imageAssetId === undefined ? {} : { selectedId: data.imageAssetId })}
@@ -530,7 +557,7 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
               }}
             />
           )}
-          <div className="two-col">
+          <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
             <Field label="Image position">
               <select
                 value={data.imagePosition ?? "left"}
@@ -564,7 +591,7 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
               </select>
             </Field>
           </div>
-          <div className="two-col">
+          <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
             <Field label="Image size">
               <input
                 type="range"
@@ -603,7 +630,7 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
       </Field>
       <button
         type="button"
-        className="content-expand-button"
+        className="content-expand-button inline-flex items-center justify-center gap-1.5 [width:100%] [min-height:32px] [padding:7px_10px] [color:#176b7d] [background:#f1f9fa] [border:1px_solid_#c4dfe2] [border-radius:var(--control-radius)] [font-size:11px] font-semibold cursor-pointer hover:[background:#e4f2f3] hover:[border-color:#7db8c2] active:[transform:translateY(0.5px)]"
         onClick={() => {
           setExpandedDraft(data.label);
           setExpandedOpen(true);
@@ -611,7 +638,7 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
       >
         <Maximize2 size={14} /> Expand editor
       </button>
-      <p className="helper">
+      <p className="helper [color:#91a0a4] [font-size:10px] [line-height:1.55] [margin:-5px_0_0]">
         HTML is sanitized with DOMPurify. Use &lt;strong&gt;, &lt;em&gt;, &lt;u&gt;, &lt;p&gt;, lists, links and line
         breaks.
       </p>
@@ -631,7 +658,7 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
       <Field label="Font family">
         <FontPicker value={data.fontFamily} onChange={(fontFamily) => update({ fontFamily })} />
       </Field>
-      <div className="two-col">
+      <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
         <Field label="Size">
           <input type="number" value={data.fontSize} onChange={(e) => update({ fontSize: +e.target.value })} />
         </Field>
@@ -644,7 +671,7 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
         </Field>
       </div>
       <div className="section-label">Alignment</div>
-      <div className="align-row">
+      <div className="align-row flex [gap:5px] items-center">
         <button
           type="button"
           className={data.align === "left" ? "active" : ""}
@@ -669,7 +696,7 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
         >
           <AlignRight size={16} />
         </button>
-        <span className="align-divider" />
+        <span className="align-divider [width:1px] [height:22px] [background:#d5e1e3] [margin:0_2px]" />
         <button
           type="button"
           className={data.vertical === "top" ? "active" : ""}
@@ -712,14 +739,18 @@ export function IconStoreCard({
   onSelect: (icon: StoreIcon) => void;
 }) {
   return (
-    <button type="button" className={`icon-store-card ${selected ? "selected" : ""}`} onClick={() => onSelect(icon)}>
-      <span className="icon-store-preview">
+    <button
+      type="button"
+      className={`icon-store-card flex flex-col items-start [gap:5px] [min-width:0] p-2.5 text-left [border:1px_solid_#e0eaec] rounded hover:[background:#f1f9fa] hover:[border-color:#72b7c2] hover:[box-shadow:0_0_0_1px_#b9dce1] ${selected ? "selected" : ""}`}
+      onClick={() => onSelect(icon)}
+    >
+      <span className="icon-store-preview grid [place-items:center] [width:100%] [height:58px] [background:#fbfdfd] [border:1px_solid_#edf2f3] [border-radius:3px]">
         {failed ? (
           <b>{icon.name.slice(0, 2).toUpperCase()}</b>
         ) : svg ? (
           <img src={svg} alt="" />
         ) : (
-          <span className="icon-store-loading" />
+          <span className="icon-store-loading [width:22px] [height:22px] [border:2px_solid_#d8e7e9] [border-top-color:#2d8798] [border-radius:50%] [animation:icon-store-spin_0.7s_linear_infinite]" />
         )}
       </span>
       <strong>{icon.name}</strong>
@@ -898,19 +929,24 @@ export function IconStoreModal({
     };
   }, [visible, assetSvgs]);
   return (
-    <div className="icon-store-backdrop">
-      <section className="icon-store" role="dialog" aria-modal="true" aria-labelledby="icon-store-title">
-        <header className="icon-store-head">
+    <div className="icon-store-backdrop fixed [inset:0] [z-index:210] grid [place-items:center] p-7 [background:rgb(18_39_46_/_38%)]">
+      <section
+        className="icon-store flex flex-col [width:min(820px,_100%)] [max-height:min(720px,_90vh)] overflow-hidden [background:#fff] [border:1px_solid_#d7e3e5] rounded-md [box-shadow:0_22px_70px_rgb(15_48_58_/_24%)]"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="icon-store-title"
+      >
+        <header className="icon-store-head flex justify-between gap-5 [padding:22px_24px_16px] [border-bottom:1px_solid_#e5edef]">
           <div>
             <span className="eyebrow">Asset library</span>
             <h2 id="icon-store-title">Browse from Store</h2>
             <p>Real logos loaded on demand from Simple Icons, SVG Logos, and Iconify.</p>
           </div>
-          <button type="button" className="quiet" onClick={onClose} title="Close">
+          <button type="button" className="quiet [color:#9aa8ac] p-0.5" onClick={onClose} title="Close">
             <X size={17} />
           </button>
         </header>
-        <div className="icon-store-tools">
+        <div className="icon-store-tools grid gap-3 [padding:14px_24px_10px]">
           <input
             ref={searchInputRef}
             type="search"
@@ -921,7 +957,7 @@ export function IconStoreModal({
               setVisibleCount(24);
             }}
           />
-          <div className="icon-category-list">
+          <div className="icon-category-list flex [gap:5px] [overflow-x:auto] [padding-bottom:3px] [scrollbar-width:none]">
             {iconCategories.map((item) => (
               <button
                 type="button"
@@ -941,10 +977,18 @@ export function IconStoreModal({
           <span>{filtered.length} matching icons</span>
           <span>Showing {visible.length}</span>
         </div>
-        {remoteLoading && <div className="icon-store-status">Searching the full Iconify catalog...</div>}
-        {remoteError && <div className="icon-store-status error">{remoteError}</div>}
+        {remoteLoading && (
+          <div className="icon-store-status [margin:0_24px_10px] [padding:8px_10px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#c4e1e4] [border-radius:3px] [font-size:10px]">
+            Searching the full Iconify catalog...
+          </div>
+        )}
+        {remoteError && (
+          <div className="icon-store-status [margin:0_24px_10px] [padding:8px_10px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#c4e1e4] [border-radius:3px] [font-size:10px] error">
+            {remoteError}
+          </div>
+        )}
         {visible.length ? (
-          <div className="icon-store-grid">
+          <div className="icon-store-grid grid [grid-template-columns:repeat(auto-fill,_minmax(118px,_1fr))] gap-2 [overflow-y:auto] [padding:0_24px_18px]">
             {visible.map((icon) => {
               const svg = icon.source === "iconify" ? assetSvgs[icon.id] : icon.url;
               return (
@@ -961,7 +1005,7 @@ export function IconStoreModal({
           </div>
         ) : (
           !remoteLoading && (
-            <div className="icon-store-empty">
+            <div className="icon-store-empty grid [place-items:center] gap-2 [min-height:230px] [color:#91a0a4]">
               <Grid3X3 size={22} />
               <strong>No icons found</strong>
               <span>Try another name or category.</span>
@@ -969,7 +1013,11 @@ export function IconStoreModal({
           )
         )}
         {visible.length < filtered.length && (
-          <button type="button" className="icon-store-more" onClick={() => setVisibleCount((count) => count + 24)}>
+          <button
+            type="button"
+            className="icon-store-more [align-self:center] [margin:0_0_18px] [padding:8px_14px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1] [border-radius:3px] [font-size:10px] font-bold"
+            onClick={() => setVisibleCount((count) => count + 24)}
+          >
             Load more icons
           </button>
         )}
@@ -987,11 +1035,11 @@ export function AppearancePanel({
   arrange: () => void;
 }) {
   return (
-    <div className="inspector-content">
+    <div className="inspector-content [min-width:0] grid gap-3.5 [overflow-y:auto] [overflow-x:hidden] [scrollbar-width:none] pb-2.5">
       {data.kind === "line" && (
         <>
           <div className="section-label">Line styling</div>
-          <div className="line-style-row">
+          <div className="line-style-row grid [grid-template-columns:minmax(0,_1fr)] gap-3">
             <Field label="Line color">
               <ColorPicker value={data.lineStroke ?? "#27576B"} onChange={(color) => update({ lineStroke: color })} />
             </Field>
@@ -1051,7 +1099,7 @@ export function AppearancePanel({
             </select>
           </Field>
           {data.lineDashed && (
-            <div className="two-col">
+            <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
               <Field label="Dash length">
                 <input
                   type="number"
@@ -1073,7 +1121,7 @@ export function AppearancePanel({
         </>
       )}
       <div className="section-label">Surface styling</div>
-      <div className="color-row">
+      <div className="color-row [min-width:0] grid [grid-template-columns:repeat(3,_1fr)] [gap:9px]">
         <Field label="Fill">
           <ColorPicker
             value={data.fill}
@@ -1097,7 +1145,7 @@ export function AppearancePanel({
         </Field>
       </div>
       <div className="section-label">Dimensions</div>
-      <div className="two-col">
+      <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
         <Field label="Width">
           <input
             type="number"
@@ -1147,7 +1195,7 @@ export function AppearancePanel({
           <b>{data.lineWidth ?? 1.5}px</b>
         </Field>
       )}
-      <div className="two-col">
+      <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
         <Field label="Border style">
           <select
             value={data.borderStyle}
@@ -1194,7 +1242,7 @@ export function AppearancePanel({
       {data.kind !== "line" && data.kind !== "text" && (
         <>
           <div className="section-label">Connections</div>
-          <div className="segmented">
+          <div className="segmented flex [border:1px_solid_#d5e1e3] overflow-hidden [border-radius:var(--control-radius)]">
             {connectionPointOptions.map((count) => (
               <button
                 type="button"
@@ -1207,7 +1255,7 @@ export function AppearancePanel({
               </button>
             ))}
           </div>
-          <p className="helper">
+          <p className="helper [color:#91a0a4] [font-size:10px] [line-height:1.55] [margin:-5px_0_0]">
             Connection dots are spaced evenly around the shape. Existing connectors snap to the nearest dot.
           </p>
         </>
@@ -1215,7 +1263,7 @@ export function AppearancePanel({
       {data.kind === "container" && (
         <>
           <div className="section-label">Flow</div>
-          <div className="segmented">
+          <div className="segmented flex [border:1px_solid_#d5e1e3] overflow-hidden [border-radius:var(--control-radius)]">
             <button
               type="button"
               className={(data.layout ?? "grid") === "free" ? "active" : ""}
@@ -1245,10 +1293,14 @@ export function AppearancePanel({
               Column
             </button>
           </div>
-          <button type="button" className="arrange-frame" onClick={arrange}>
+          <button
+            type="button"
+            className="arrange-frame flex items-center justify-center [gap:7px] p-2 [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1] [font-size:10px] font-bold hover:[background:#dff1f3]"
+            onClick={arrange}
+          >
             <Grid3X3 size={14} /> Arrange children
           </button>
-          <label className="frame-toggle">
+          <label className="frame-toggle flex items-center [gap:7px] [color:#71888f] [font-size:10px]">
             <input
               type="checkbox"
               checked={data.clipContent ?? false}
@@ -1259,7 +1311,7 @@ export function AppearancePanel({
         </>
       )}
       <div className="section-label">Alignment</div>
-      <div className="align-row">
+      <div className="align-row flex [gap:5px] items-center">
         <button
           type="button"
           className={data.align === "left" ? "active" : ""}
@@ -1284,7 +1336,7 @@ export function AppearancePanel({
         >
           <AlignRight size={16} />
         </button>
-        <span className="align-divider" />
+        <span className="align-divider [width:1px] [height:22px] [background:#d5e1e3] [margin:0_2px]" />
         <button
           type="button"
           className={data.vertical === "top" ? "active" : ""}
@@ -1315,9 +1367,14 @@ export function AppearancePanel({
 }
 export function ThemePanel({ apply }: { apply: (theme: Theme) => void }) {
   return (
-    <div className="theme-grid">
+    <div className="theme-grid grid [grid-template-columns:repeat(2,_1fr)] gap-1.5 [overflow-y:auto] pb-2.5">
       {themes.map((t) => (
-        <button type="button" className="theme-swatch" key={t.name} onClick={() => apply(t)}>
+        <button
+          type="button"
+          className="theme-swatch flex items-center [gap:7px] [padding:6px_4px] text-left hover:[background:#f1f7f8]"
+          key={t.name}
+          onClick={() => apply(t)}
+        >
           <span
             className={t.fill === "transparent" ? "is-transparent" : ""}
             style={{
@@ -1344,7 +1401,7 @@ export function ConnectorPanel({
   includeRouting?: boolean;
 }) {
   return (
-    <div className="inspector-content">
+    <div className="inspector-content [min-width:0] grid gap-3.5 [overflow-y:auto] [overflow-x:hidden] [scrollbar-width:none] pb-2.5">
       <div className="section-label">Label content</div>
       <Field label="Label">
         <textarea
@@ -1354,7 +1411,7 @@ export function ConnectorPanel({
           onChange={(e) => update({ label: e.target.value })}
         />
       </Field>
-      <div className="segmented">
+      <div className="segmented flex [border:1px_solid_#d5e1e3] overflow-hidden [border-radius:var(--control-radius)]">
         <button type="button" className={!data.labelHtml ? "active" : ""} onClick={() => update({ labelHtml: false })}>
           Plain text
         </button>
@@ -1362,12 +1419,12 @@ export function ConnectorPanel({
           HTML source
         </button>
       </div>
-      <p className="helper">
+      <p className="helper [color:#91a0a4] [font-size:10px] [line-height:1.55] [margin:-5px_0_0]">
         Supports line breaks and sanitized HTML such as &lt;strong&gt;, &lt;em&gt;, lists, links and inline formatting.
       </p>
       <div className="section-label">Label typography</div>
       {includeLabelColors && (
-        <div className="color-row">
+        <div className="color-row [min-width:0] grid [grid-template-columns:repeat(3,_1fr)] [gap:9px]">
           <Field label="Text color">
             <ColorPicker value={data.labelColor ?? "#42606b"} onChange={(color) => update({ labelColor: color })} />
           </Field>
@@ -1379,7 +1436,7 @@ export function ConnectorPanel({
           </Field>
         </div>
       )}
-      <div className="two-col">
+      <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
         <Field label="Font size">
           <input
             type="number"
@@ -1401,7 +1458,7 @@ export function ConnectorPanel({
           </select>
         </Field>
       </div>
-      <div className="two-col">
+      <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
         <Field label="Padding">
           <input
             type="number"
@@ -1421,7 +1478,7 @@ export function ConnectorPanel({
           />
         </Field>
       </div>
-      <div className="two-col">
+      <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
         {includeLabelColors && (
           <Field label="Border width">
             <input
@@ -1458,7 +1515,7 @@ export function ConnectorPanel({
       </Field>
       {includeRouting && <div className="section-label">Line behavior</div>}
       {includeRouting && (
-        <div className="segmented">
+        <div className="segmented flex [border:1px_solid_#d5e1e3] overflow-hidden [border-radius:var(--control-radius)]">
           <button
             type="button"
             className={(data.labelDirection ?? "horizontal") === "horizontal" ? "active" : ""}
@@ -1484,7 +1541,7 @@ export function ConnectorPanel({
       )}
       {includeRouting && <div className="section-label">Arrowhead</div>}
       {includeRouting && (
-        <div className="segmented">
+        <div className="segmented flex [border:1px_solid_#d5e1e3] overflow-hidden [border-radius:var(--control-radius)]">
           <button
             type="button"
             className={data.arrow === "none" ? "active" : ""}
@@ -1510,7 +1567,7 @@ export function ConnectorPanel({
       )}
       {includeRouting && <div className="section-label">Route</div>}
       {includeRouting && (
-        <div className="segmented">
+        <div className="segmented flex [border:1px_solid_#d5e1e3] overflow-hidden [border-radius:var(--control-radius)]">
           <button
             type="button"
             className={data.route === "straight" ? "active" : ""}
@@ -1534,7 +1591,7 @@ export function ConnectorPanel({
           </button>
         </div>
       )}
-      <div className="color-row">
+      <div className="color-row [min-width:0] grid [grid-template-columns:repeat(3,_1fr)] [gap:9px]">
         <Field label="Line">
           <ColorPicker value={data.stroke} onChange={(color) => update({ stroke: color })} />
         </Field>
@@ -1559,7 +1616,7 @@ export function ConnectorPanel({
         </select>
       </Field>
       {data.dashed && (
-        <div className="two-col">
+        <div className="two-col [min-width:0] grid [grid-template-columns:1fr_1fr] [gap:9px]">
           <Field label="Dash length">
             <input type="number" value={data.dash} onChange={(e) => update({ dash: +e.target.value })} />
           </Field>
@@ -1626,11 +1683,11 @@ export function LayerView({
     const Icon = layerShapeIcons[node.data.kind];
     const label = cleanLabel(node.data.label) || (node.data.kind === "line" ? "Line" : "Untitled");
     return (
-      <div className="layer-node" key={node.id}>
+      <div className="layer-node relative" key={node.id}>
         <div
           role="treeitem"
           tabIndex={0}
-          className={`layer-row${selectedIds.has(node.id) ? " active" : ""}`}
+          className={`layer-row relative flex items-center [gap:7px] [width:100%] [padding:6px_8px_6px_4px] [color:#5f747b] [font-size:10px] text-left rounded hover:[background:#edf7f8] hover:[color:#17677a]${selectedIds.has(node.id) ? " active" : ""}`}
           title={label}
           draggable
           aria-level={1}
@@ -1673,7 +1730,7 @@ export function LayerView({
           {children.length > 0 ? (
             <button
               type="button"
-              className={`layer-caret${isExpanded ? "" : " collapsed"}`}
+              className={`layer-caret inline-flex items-center justify-center [width:12px] [height:16px] [flex:0_0_12px] [color:#8ca1a6] cursor-pointer${isExpanded ? "" : " collapsed"}`}
               aria-label={`${isExpanded ? "Collapse" : "Expand"} ${label}`}
               onClick={(event) => {
                 event.stopPropagation();
@@ -1683,22 +1740,37 @@ export function LayerView({
               {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
             </button>
           ) : (
-            <span className="layer-caret empty" aria-hidden="true" />
+            <span
+              className="layer-caret inline-flex items-center justify-center [width:12px] [height:16px] [flex:0_0_12px] [color:#8ca1a6] cursor-pointer empty"
+              aria-hidden="true"
+            />
           )}
-          <span className={`layer-kind-icon ${node.data.kind}`}>
+          <span
+            className={`layer-kind-icon inline-flex items-center justify-center [width:18px] [height:18px] [flex:0_0_18px] [color:#5d8b95] [background:#f1f7f8] rounded ${node.data.kind}`}
+          >
             <Icon size={13} strokeWidth={2.1} />
           </span>
-          <span className="layer-name">{label}</span>
+          <span className="layer-name flex-1 [min-width:0] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
+            {label}
+          </span>
           <small>{node.data.kind === "container" ? "FRAME" : node.data.kind.toUpperCase()}</small>
         </div>
-        {children.length > 0 && isExpanded && <div className="layer-children">{children.map(renderLayer)}</div>}
+        {children.length > 0 && isExpanded && (
+          <div className="layer-children relative ml-4 pl-2 [border-left:1px_solid_#d7e4e6]">
+            {children.map(renderLayer)}
+          </div>
+        )}
       </div>
     );
   };
   return (
-    <div className="layers-float" role="tree" aria-label="Layers">
+    <div
+      className="layers-float [width:100%] [max-height:none] overflow-hidden [background:transparent] [border:0] [box-shadow:none] [height:100%]"
+      role="tree"
+      aria-label="Layers"
+    >
       <button
-        className="layer-row layers-canvas-drop"
+        className="layer-row relative flex items-center [gap:7px] [width:100%] [padding:6px_8px_6px_4px] [color:#5f747b] [font-size:10px] text-left rounded hover:[background:#edf7f8] hover:[color:#17677a] layers-canvas-drop hover:[border-color:#80b8c2]"
         type="button"
         aria-expanded={canvasExpanded}
         onClick={() => setCanvasExpanded((value) => !value)}
@@ -1711,29 +1783,35 @@ export function LayerView({
           }
         }}
       >
-        <span className={`layer-caret${roots.length ? "" : " empty"}`}>
+        <span
+          className={`layer-caret inline-flex items-center justify-center [width:12px] [height:16px] [flex:0_0_12px] [color:#8ca1a6] cursor-pointer${roots.length ? "" : " empty"}`}
+        >
           {roots.length ? canvasExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} /> : null}
         </span>
-        <span className="layer-kind-icon canvas">
+        <span className="layer-kind-icon inline-flex items-center justify-center [width:18px] [height:18px] [flex:0_0_18px] [color:#5d8b95] [background:#f1f7f8] rounded canvas">
           <Group size={13} strokeWidth={2.1} />
         </span>
-        <span className="layer-name">Canvas</span>
+        <span className="layer-name flex-1 [min-width:0] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
+          Canvas
+        </span>
         <small>{roots.length}</small>
       </button>
       {canvasExpanded && (
-        <div className="layers-float-list">
+        <div className="layers-float-list relative [max-height:none] [overflow-y:auto] ml-4 [padding:3px_0_3px_8px] [border-left:1px_solid_#d7e4e6] [height:calc(100%_-_43px)] [scrollbar-width:none]">
           {roots.map(renderLayer)}
           {edges.length > 0 && (
-            <div className="layer-node layer-connector-group">
-              <div className="layer-row layer-section-row">
-                <span className="layer-caret empty" />
-                <span className="layer-kind-icon connector">
+            <div className="layer-node relative layer-connector-group [margin-top:5px] [padding-top:5px] [border-top:1px_solid_#e3eaeb]">
+              <div className="layer-row relative flex items-center [gap:7px] [width:100%] [padding:6px_8px_6px_4px] [color:#5f747b] [font-size:10px] text-left rounded hover:[background:#edf7f8] hover:[color:#17677a] layer-section-row cursor-default hover:[color:#5f747b] hover:[background:transparent]">
+                <span className="layer-caret inline-flex items-center justify-center [width:12px] [height:16px] [flex:0_0_12px] [color:#8ca1a6] cursor-pointer empty" />
+                <span className="layer-kind-icon inline-flex items-center justify-center [width:18px] [height:18px] [flex:0_0_18px] [color:#5d8b95] [background:#f1f7f8] rounded connector">
                   <Waypoints size={13} strokeWidth={2.1} />
                 </span>
-                <span className="layer-name">Connectors</span>
+                <span className="layer-name flex-1 [min-width:0] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
+                  Connectors
+                </span>
                 <small>{edges.length}</small>
               </div>
-              <div className="layer-children">
+              <div className="layer-children relative ml-4 pl-2 [border-left:1px_solid_#d7e4e6]">
                 {edges
                   .slice()
                   .reverse()
@@ -1742,16 +1820,18 @@ export function LayerView({
                     return (
                       <button
                         key={edge.id}
-                        className={`layer-row layer-edge-row${selectedIds.has(edge.id) ? " active" : ""}`}
+                        className={`layer-row relative flex items-center [gap:7px] [width:100%] [padding:6px_8px_6px_4px] [color:#5f747b] [font-size:10px] text-left rounded hover:[background:#edf7f8] hover:[color:#17677a] layer-edge-row${selectedIds.has(edge.id) ? " active" : ""}`}
                         type="button"
                         title={label}
                         onClick={(event) => selectRow(event, edge.id)}
                       >
-                        <span className="layer-caret empty" />
-                        <span className="layer-kind-icon connector">
+                        <span className="layer-caret inline-flex items-center justify-center [width:12px] [height:16px] [flex:0_0_12px] [color:#8ca1a6] cursor-pointer empty" />
+                        <span className="layer-kind-icon inline-flex items-center justify-center [width:18px] [height:18px] [flex:0_0_18px] [color:#5d8b95] [background:#f1f7f8] rounded connector">
                           <Waypoints size={13} strokeWidth={2.1} />
                         </span>
-                        <span className="layer-name">{label}</span>
+                        <span className="layer-name flex-1 [min-width:0] overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
+                          {label}
+                        </span>
                         <small>CONNECTOR</small>
                       </button>
                     );
@@ -1759,7 +1839,9 @@ export function LayerView({
               </div>
             </div>
           )}
-          {!roots.length && !edges.length && <div className="layer-empty">No layers yet</div>}
+          {!roots.length && !edges.length && (
+            <div className="layer-empty [padding:10px_8px_10px_0] [color:#94a4a8] [font-size:10px]">No layers yet</div>
+          )}
         </div>
       )}
     </div>

@@ -145,7 +145,7 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
   };
 
   return (
-    <div className="font-picker" ref={root}>
+    <div className="font-picker relative [width:100%] [min-width:0]" ref={root}>
       <button
         type="button"
         className="font-picker-trigger"
@@ -159,8 +159,11 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
         <ChevronDown size={15} aria-hidden="true" />
       </button>
       {open && (
-        <div className="font-picker-popover" style={{ left: popoverPosition.left, top: popoverPosition.top }}>
-          <div className="font-picker-head">
+        <div
+          className="font-picker-popover fixed [z-index:260] flex [width:min(360px,_calc(100vw_-_24px))] [max-height:min(540px,_calc(100vh_-_24px))] flex-col overflow-hidden [background:#fff] [border:1px_solid_#cbdde0] rounded-lg [box-shadow:0_20px_60px_rgb(15_48_58_/_24%)]"
+          style={{ left: popoverPosition.left, top: popoverPosition.top }}
+        >
+          <div className="font-picker-head flex items-center justify-between gap-3 [padding:14px_15px_10px] [color:#1d3f4c] [border-bottom:1px_solid_#edf2f3]">
             <strong>Fonts</strong>
             <button
               type="button"
@@ -171,8 +174,8 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
               <X size={18} />
             </button>
           </div>
-          <label className="font-picker-search">
-            <span className="font-picker-search-icon">
+          <label className="font-picker-search flex items-center gap-2 [box-sizing:border-box] [height:42px] [min-height:42px] [flex:0_0_42px] [margin:12px_12px_8px] [padding:0_9px] [color:#6d858c] [background:#fff] [border:1px_solid_#b9dce1] rounded-md [transition:border-color_0.15s_ease,_box-shadow_0.15s_ease] focus-within:[border-color:#4a9db3] focus-within:[box-shadow:0_0_0_3px_rgb(74_157_179_/_16%)]">
+            <span className="font-picker-search-icon grid flex-none [place-items:center] [color:#6d858c]">
               <Search size={18} aria-hidden="true" />
             </span>
             <input
@@ -194,9 +197,11 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
               </button>
             )}
           </label>
-          <div className="font-picker-filter-row">
-            <label className="font-picker-category">
-              <span className="sr-only">Font source</span>
+          <div className="font-picker-filter-row flex items-center justify-between gap-2 [padding:0_12px_10px]">
+            <label className="font-picker-category relative flex items-center [min-width:0] [color:#3d606b]">
+              <span className="sr-only absolute [width:1px] [height:1px] [padding:0] [margin:-1px] overflow-hidden [clip:rect(0,_0,_0,_0)] whitespace-nowrap [border:0]">
+                Font source
+              </span>
               <select
                 value={category}
                 onChange={(event) =>
@@ -216,19 +221,29 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
               </select>
               <ChevronDown size={14} aria-hidden="true" />
             </label>
-            <span className="font-picker-count">
+            <span className="font-picker-count flex-none [color:#8b9da2] [font-size:10px]">
               {fonts.length ? `${fonts.length.toLocaleString()} families` : "Loading catalog"}
             </span>
           </div>
           {loadError && (
-            <button type="button" className="font-picker-error" onClick={() => setFonts([])}>
+            <button
+              type="button"
+              className="font-picker-error [margin:0_12px_8px] [padding:8px_9px] [color:#9d5555] [background:#fff4f4] [border:1px_solid_#edc5c5] rounded [font-size:10px] text-left"
+              onClick={() => setFonts([])}
+            >
               {loadError}
             </button>
           )}
-          <div className="font-picker-list" role="listbox" aria-label="Font families">
+          <div
+            className="font-picker-list [min-height:120px] [overflow-y:auto] [padding:0_8px_10px] [scrollbar-width:thin]"
+            role="listbox"
+            aria-label="Font families"
+          >
             {matchingBuiltIns.length > 0 && (
-              <div className="font-picker-section">
-                <span className="font-picker-section-label">Built-in fonts</span>
+              <div className="font-picker-section grid gap-0.5">
+                <span className="font-picker-section-label flex items-baseline justify-between gap-2 [padding:4px_7px_5px] [color:#728a91] [font-size:10px] font-bold [letter-spacing:0.7px] uppercase">
+                  Built-in fonts
+                </span>
                 {matchingBuiltIns.map((font) => (
                   <button
                     type="button"
@@ -246,8 +261,8 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
               </div>
             )}
             {matchingFonts.length > 0 && (
-              <div className="font-picker-section">
-                <span className="font-picker-section-label">
+              <div className="font-picker-section grid gap-0.5">
+                <span className="font-picker-section-label flex items-baseline justify-between gap-2 [padding:4px_7px_5px] [color:#728a91] [font-size:10px] font-bold [letter-spacing:0.7px] uppercase">
                   Google fonts{!query && <small>Search to browse all</small>}
                 </span>
                 {matchingFonts.map((font) => (
@@ -268,9 +283,15 @@ export function FontPicker({ value, onChange, "aria-labelledby": labelledBy }: F
               </div>
             )}
             {!loading && !matchingBuiltIns.length && !matchingFonts.length && (
-              <div className="font-picker-empty">No fonts match “{query}”.</div>
+              <div className="font-picker-empty grid [min-height:150px] [place-items:center] p-5 [color:#8b9da2] [font-size:12px] text-center">
+                No fonts match “{query}”.
+              </div>
             )}
-            {loading && <div className="font-picker-empty">Loading Google Fonts…</div>}
+            {loading && (
+              <div className="font-picker-empty grid [min-height:150px] [place-items:center] p-5 [color:#8b9da2] [font-size:12px] text-center">
+                Loading Google Fonts…
+              </div>
+            )}
           </div>
         </div>
       )}

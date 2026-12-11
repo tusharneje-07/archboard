@@ -15,7 +15,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { hasError
 
     return (
       <main
-        className="app-error"
+        className="app-error grid [min-height:100dvh] [align-content:center] [justify-items:center] gap-4 p-6 text-center"
         aria-labelledby="app-error-title"
         aria-describedby="app-error-description"
         tabIndex={-1}

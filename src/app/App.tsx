@@ -442,19 +442,19 @@ function App() {
       (hasPresentationAuth && !localProject && (remotePresentation.id !== presentationId || remotePresentation.loading))
     ) {
       return (
-        <div className="auth-loading">
+        <div className="auth-loading grid [place-items:center] [width:100%] [height:100vh] [color:#55727a] [background:#f5f7f7] [font-size:16px] text-center">
           <span>Loading presentation…</span>
         </div>
       );
     }
     if (!hasPresentationAuth) {
       return (
-        <main className="auth-shell">
-          <section className="auth-card">
+        <main className="auth-shell grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
+          <section className="auth-card flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]">
             <BrandMark />
             <h1>Authentication required</h1>
             <p>Sign in to open this project.</p>
-            <div className="auth-actions">
+            <div className="auth-actions flex [max-width:520px] mt-9">
               <button className="primary" type="button" onClick={() => startAuth()}>
                 Sign in
               </button>
@@ -474,12 +474,12 @@ function App() {
   if (isLoading) {
     if (authTimedOut) {
       return (
-        <main className="auth-shell">
-          <section className="auth-card">
+        <main className="auth-shell grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
+          <section className="auth-card flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]">
             <BrandMark />
             <h1>Login is taking too long</h1>
             <p>The callback may not have completed. Retry sign-in or clear this browser session and try again.</p>
-            <div className="auth-actions">
+            <div className="auth-actions flex [max-width:520px] mt-9">
               <button type="button" className="primary" onClick={() => startAuth()}>
                 Retry sign-in
               </button>
@@ -503,7 +503,7 @@ function App() {
       );
     }
     return (
-      <div className="auth-loading">
+      <div className="auth-loading grid [place-items:center] [width:100%] [height:100vh] [color:#55727a] [background:#f5f7f7] [font-size:16px] text-center">
         <span>Checking Your Workspace...</span>
       </div>
     );
@@ -516,12 +516,12 @@ function App() {
       return <PremiumAuthScreen onStart={() => startAuth()} />;
     }
     return (
-      <main className="auth-shell">
-        <section className="auth-card">
+      <main className="auth-shell grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
+        <section className="auth-card flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]">
           <BrandMark />
           <h1>Authentication required</h1>
           <p>Sign in to open this project.</p>
-          <div className="auth-actions">
+          <div className="auth-actions flex [max-width:520px] mt-9">
             <button type="button" className="primary" onClick={() => startAuth()}>
               Sign in
             </button>
@@ -587,7 +587,7 @@ function App() {
   if (!loadedProject || loadedProject.id !== projectId) {
     if (isDev && projectId) {
       return (
-        <div className="auth-loading">
+        <div className="auth-loading grid [place-items:center] [width:100%] [height:100vh] [color:#55727a] [background:#f5f7f7] [font-size:16px] text-center">
           <span>Loading local project…</span>
         </div>
       );
