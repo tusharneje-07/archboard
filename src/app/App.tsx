@@ -2,8 +2,9 @@ import { ReactFlowProvider } from "@xyflow/react";
 import md5 from "md5";
 import { useCallback, useEffect, useState } from "react";
 
+import { Button } from "../components/ui/Button";
 import { useAppAuth } from "../features/auth/useAppAuth";
-import { edgeTypes, nodeTypes } from "../features/diagram/diagramNodes";
+import { edgeTypes, nodeTypes } from "../features/diagram/diagramNodeTypes";
 import { connectionPointsFor, useCanvasWheelNavigation } from "../features/diagram/editorModel";
 import type { Project } from "../features/diagram/types";
 import { Editor } from "../features/editor/Editor";
@@ -29,6 +30,8 @@ import {
   writeProjectSummaries,
 } from "../features/projects/projectStorage";
 import type { ProjectSummary } from "../features/projects/types";
+import { readThemePreference, saveThemePreference } from "../features/themes/themePreference";
+import type { ThemePreference } from "../features/themes/themePreference";
 
 const presentationDependencies = {
   nodeTypes,
@@ -38,6 +41,21 @@ const presentationDependencies = {
 };
 function App() {
   const { isLoading, isDev, user, signIn, signOut, getAccessToken } = useAppAuth();
+  const [themePreference, setThemePreference] = useState(readThemePreference);
+  useEffect(() => {
+    const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+    const applyTheme = () => {
+      const theme = themePreference === "system" ? (systemTheme.matches ? "dark" : "light") : themePreference;
+      document.documentElement.dataset.theme = theme;
+    };
+    applyTheme();
+    systemTheme.addEventListener("change", applyTheme);
+    return () => systemTheme.removeEventListener("change", applyTheme);
+  }, [themePreference]);
+  const changeTheme = (preference: ThemePreference) => {
+    setThemePreference(preference);
+    saveThemePreference(preference);
+  };
   if (isDev) {
     setProjectStorageScope("dev-user");
   }
@@ -442,22 +460,22 @@ function App() {
       (hasPresentationAuth && !localProject && (remotePresentation.id !== presentationId || remotePresentation.loading))
     ) {
       return (
-        <div className="auth-loading grid [place-items:center] [width:100%] [height:100vh] [color:#55727a] [background:#f5f7f7] [font-size:16px] text-center">
+        <div className="auth-loading grid [height:100vh] [width:100%] [place-items:center] text-center [font-size:16px] [color:#55727a] [background:#f5f7f7]">
           <span>Loading presentation…</span>
         </div>
       );
     }
     if (!hasPresentationAuth) {
       return (
-        <main className="auth-shell max-[1050px]:[grid-template-columns:minmax(0,_1fr)_minmax(380px,_0.86fr)] max-[800px]:block grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
-          <section className="auth-card max-[1050px]:[padding-inline:56px] max-[800px]:[min-height:46vh] max-[800px]:[padding:50px_26px_58px] max-[520px]:[min-height:51vh] max-[520px]:pt-9.5 flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]">
+        <main className="auth-shell grid [min-height:100vh] [width:100%] [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [background:#f8fbfa] max-[1050px]:[grid-template-columns:minmax(0,_1fr)_minmax(380px,_0.86fr)] max-[800px]:block">
+          <section className="auth-card flex [min-height:100vh] [width:100%] flex-col justify-center [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc] max-[1050px]:[padding-inline:56px] max-[800px]:[min-height:46vh] max-[800px]:[padding:50px_26px_58px] max-[520px]:[min-height:51vh] max-[520px]:pt-9.5">
             <BrandMark />
             <h1>Authentication required</h1>
             <p>Sign in to open this project.</p>
-            <div className="auth-actions max-[520px]:[width:100%] max-[520px]:flex-wrap max-[520px]:gap-2 flex [max-width:520px] mt-9">
-              <button className="primary" type="button" onClick={() => startAuth()}>
+            <div className="auth-actions mt-9 flex [max-width:520px] max-[520px]:[width:100%] max-[520px]:flex-wrap max-[520px]:gap-2">
+              <Button variant="bare" className="primary" type="button" onClick={() => startAuth()}>
                 Sign in
-              </button>
+              </Button>
             </div>
           </section>
         </main>
@@ -474,16 +492,17 @@ function App() {
   if (isLoading) {
     if (authTimedOut) {
       return (
-        <main className="auth-shell max-[1050px]:[grid-template-columns:minmax(0,_1fr)_minmax(380px,_0.86fr)] max-[800px]:block grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
-          <section className="auth-card max-[1050px]:[padding-inline:56px] max-[800px]:[min-height:46vh] max-[800px]:[padding:50px_26px_58px] max-[520px]:[min-height:51vh] max-[520px]:pt-9.5 flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]">
+        <main className="auth-shell grid [min-height:100vh] [width:100%] [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [background:#f8fbfa] max-[1050px]:[grid-template-columns:minmax(0,_1fr)_minmax(380px,_0.86fr)] max-[800px]:block">
+          <section className="auth-card flex [min-height:100vh] [width:100%] flex-col justify-center [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc] max-[1050px]:[padding-inline:56px] max-[800px]:[min-height:46vh] max-[800px]:[padding:50px_26px_58px] max-[520px]:[min-height:51vh] max-[520px]:pt-9.5">
             <BrandMark />
             <h1>Login is taking too long</h1>
             <p>The callback may not have completed. Retry sign-in or clear this browser session and try again.</p>
-            <div className="auth-actions max-[520px]:[width:100%] max-[520px]:flex-wrap max-[520px]:gap-2 flex [max-width:520px] mt-9">
-              <button type="button" className="primary" onClick={() => startAuth()}>
+            <div className="auth-actions mt-9 flex [max-width:520px] max-[520px]:[width:100%] max-[520px]:flex-wrap max-[520px]:gap-2">
+              <Button variant="bare" type="button" className="primary" onClick={() => startAuth()}>
                 Retry sign-in
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="bare"
                 type="button"
                 onClick={() => {
                   for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
@@ -496,14 +515,14 @@ function App() {
                 }}
               >
                 Reset login state
-              </button>
+              </Button>
             </div>
           </section>
         </main>
       );
     }
     return (
-      <div className="auth-loading grid [place-items:center] [width:100%] [height:100vh] [color:#55727a] [background:#f5f7f7] [font-size:16px] text-center">
+      <div className="auth-loading grid [height:100vh] [width:100%] [place-items:center] text-center [font-size:16px] [color:#55727a] [background:#f5f7f7]">
         <span>Checking Your Workspace...</span>
       </div>
     );
@@ -516,21 +535,21 @@ function App() {
       return <PremiumAuthScreen onStart={() => startAuth()} />;
     }
     return (
-      <main className="auth-shell max-[1050px]:[grid-template-columns:minmax(0,_1fr)_minmax(380px,_0.86fr)] max-[800px]:block grid [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [width:100%] [min-height:100vh] [background:#f8fbfa]">
-        <section className="auth-card max-[1050px]:[padding-inline:56px] max-[800px]:[min-height:46vh] max-[800px]:[padding:50px_26px_58px] max-[520px]:[min-height:51vh] max-[520px]:pt-9.5 flex flex-col justify-center [width:100%] [min-height:100vh] [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc]">
+      <main className="auth-shell grid [min-height:100vh] [width:100%] [grid-template-columns:minmax(0,_1.15fr)_minmax(430px,_0.85fr)] [background:#f8fbfa] max-[1050px]:[grid-template-columns:minmax(0,_1fr)_minmax(380px,_0.86fr)] max-[800px]:block">
+        <section className="auth-card flex [min-height:100vh] [width:100%] flex-col justify-center [padding:clamp(44px,_8vw,_116px)] [background:#fbfdfc] max-[1050px]:[padding-inline:56px] max-[800px]:[min-height:46vh] max-[800px]:[padding:50px_26px_58px] max-[520px]:[min-height:51vh] max-[520px]:pt-9.5">
           <BrandMark />
           <h1>Authentication required</h1>
           <p>Sign in to open this project.</p>
-          <div className="auth-actions max-[520px]:[width:100%] max-[520px]:flex-wrap max-[520px]:gap-2 flex [max-width:520px] mt-9">
-            <button type="button" className="primary" onClick={() => startAuth()}>
+          <div className="auth-actions mt-9 flex [max-width:520px] max-[520px]:[width:100%] max-[520px]:flex-wrap max-[520px]:gap-2">
+            <Button variant="bare" type="button" className="primary" onClick={() => startAuth()}>
               Sign in
-            </button>
+            </Button>
           </div>
         </section>
       </main>
     );
   }
-  if (isDev && isRoot) {
+  if (isDev && (isRoot || isAuth)) {
     return (
       <HomeScreen
         projects={projects}
@@ -559,6 +578,8 @@ function App() {
         getAccessToken={getAccessToken}
         signOut={handleSignOut}
         isDev={isDev}
+        themePreference={themePreference}
+        onThemeChange={changeTheme}
       />
     );
   }
@@ -587,7 +608,7 @@ function App() {
   if (!loadedProject || loadedProject.id !== projectId) {
     if (isDev && projectId) {
       return (
-        <div className="auth-loading grid [place-items:center] [width:100%] [height:100vh] [color:#55727a] [background:#f5f7f7] [font-size:16px] text-center">
+        <div className="auth-loading grid [height:100vh] [width:100%] [place-items:center] text-center [font-size:16px] [color:#55727a] [background:#f5f7f7]">
           <span>Loading local project…</span>
         </div>
       );

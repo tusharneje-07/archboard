@@ -8,25 +8,15 @@ import {
   useReactFlow,
   useUpdateNodeInternals,
 } from "@xyflow/react";
-import {
-  Box,
-  Circle,
-  Diamond,
-  Frame,
-  Hexagon,
-  Image as ImageIcon,
-  Minus,
-  PanelRight,
-  RectangleHorizontal,
-  Square,
-  Type,
-} from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 
 import { RichLabel } from "../../components/richText";
+import { Button } from "../../components/ui/Button";
+import { Textarea } from "../../components/ui/Textarea";
 import { useDiagram } from "../projects/projectStorage";
+import { renderedColor, renderedPaint, useRenderedTheme } from "../themes/renderedColors";
 import { connectionPointCount, connectionPointStyle, connectionPointsFor, connectionSidePosition } from "./editorModel";
-import type { EdgeData, NodeData, ShapeKind } from "./types";
+import type { EdgeData, NodeData } from "./types";
 
 const outward = (position?: Position) =>
   position === Position.Top
@@ -40,6 +30,16 @@ const outward = (position?: Position) =>
 function rgba(hex: string | undefined, opacity = 100) {
   if (hex === "transparent") {
     return "transparent";
+  }
+  if (hex?.startsWith("linear-gradient(") && opacity < 100) {
+    return hex.replaceAll(
+      /#([\da-f]{2})([\da-f]{2})([\da-f]{2})/gi,
+      (_match, red: string, green: string, blue: string) =>
+        `rgba(${Number.parseInt(red, 16)}, ${Number.parseInt(green, 16)}, ${Number.parseInt(blue, 16)}, ${Math.max(0, Math.min(100, opacity)) / 100})`,
+    );
+  }
+  if (hex?.startsWith("linear-gradient(")) {
+    return hex;
   }
   const clean = (hex || "#000000").replace("#", "").padEnd(6, "0");
   return `rgba(${Number.parseInt(clean.slice(0, 2), 16)}, ${Number.parseInt(clean.slice(2, 4), 16)}, ${Number.parseInt(clean.slice(4, 6), 16)}, ${Math.max(0, Math.min(100, opacity)) / 100})`;
@@ -101,7 +101,7 @@ export function NodeLabelEditor({
   }
 
   return (
-    <textarea
+    <Textarea
       ref={input}
       className={`${className} label-editor-input block [box-sizing:border-box] [width:100%] [min-height:1.4em] [padding:0] [border:0] [outline:0] [background:transparent] [color:inherit] [font:inherit] [text-align:inherit] whitespace-pre-wrap [overflow-wrap:anywhere] [resize:none] [cursor:text] focus:[outline:2px_solid_rgb(28_141_165_/_70%)] focus:[outline-offset:2px] nodrag nopan nowheel`}
       style={style}
@@ -133,6 +133,15 @@ export function NodeLabelEditor({
 }
 
 export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
+  const theme = useRenderedTheme();
+  const canvasColor = theme === "dark" ? "#171d20" : "#f7fafb";
+  const fill = theme === "export" ? data.fill : renderedPaint(data.fill, canvasColor, 1.35);
+  const border = theme === "export" ? data.border : renderedColor(data.border, canvasColor, 1.7);
+  const textBackground = data.kind === "text" || data.kind === "line" || data.kind === "diamond" ? canvasColor : fill;
+  const textColor =
+    theme === "export" ? data.textColor : renderedColor(data.textColor, textBackground, theme === "dark" ? 7 : 4.5);
+  const lineStroke =
+    theme === "export" ? (data.lineStroke ?? "#27576B") : renderedColor(data.lineStroke ?? "#27576B", canvasColor, 2.5);
   const update = useDiagram((s) => s.setDiagram);
   const snapshot = useDiagram((s) => s.snapshot);
   const editing = useDiagram((s) => s.editingNodeId === id);
@@ -195,15 +204,15 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
         background:
           data.kind === "text" || data.kind === "line" || data.kind === "diamond"
             ? "transparent"
-            : rgba(data.fill, data.fillOpacity),
-        borderColor: rgba(data.border, data.borderOpacity),
+            : rgba(fill, data.fillOpacity),
+        borderColor: rgba(border, data.borderOpacity),
         borderWidth:
           data.kind === "text" || data.kind === "container" || data.kind === "line" || data.kind === "diamond"
             ? 0
             : data.borderWidth,
         borderStyle: data.borderStyle,
         borderRadius: data.kind === "ellipse" ? "50%" : data.radius,
-        color: rgba(data.textColor, data.textOpacity),
+        color: rgba(textColor, data.textOpacity),
         fontFamily: data.fontFamily,
         fontSize: data.fontSize,
         fontWeight: data.fontWeight,
@@ -250,19 +259,19 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
               top: "50%",
               borderTopWidth: data.lineWidth,
               borderTopStyle: data.lineDashed ? "dashed" : "solid",
-              borderTopColor: data.lineStroke,
+              borderTopColor: lineStroke,
             }}
           />
           {data.lineArrow !== "none" && (
             <span
               className="line-arrow absolute [top:50%] [width:0] [height:0] [transform:translateY(-50%)] [border-top:6px_solid_transparent] [border-bottom:6px_solid_transparent] [border-left:12px_solid] line-arrow-end [right:0]"
-              style={{ borderLeftColor: data.lineStroke }}
+              style={{ borderLeftColor: lineStroke }}
             />
           )}
           {data.lineArrow === "double" && (
             <span
               className="line-arrow absolute [top:50%] [width:0] [height:0] [transform:translateY(-50%)] [border-top:6px_solid_transparent] [border-bottom:6px_solid_transparent] [border-left:12px_solid] line-arrow-start [left:0] [transform:translateY(-50%)_rotate(180deg)]"
-              style={{ borderLeftColor: data.lineStroke }}
+              style={{ borderLeftColor: lineStroke }}
             />
           )}
         </div>
@@ -275,12 +284,12 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
           label={`Label for ${data.kind}`}
           className="line-label-box [width:max-content] [max-width:90%] [overflow-wrap:anywhere] [box-shadow:0_1px_3px_rgb(34_76_87_/_8%)] node-copy"
           style={{
-            background: rgba(data.fill, data.fillOpacity),
-            borderColor: rgba(data.border, data.borderOpacity),
+            background: rgba(fill, data.fillOpacity),
+            borderColor: rgba(border, data.borderOpacity),
             borderWidth: data.borderWidth,
             borderStyle: data.borderStyle,
             borderRadius: data.radius,
-            color: rgba(data.textColor, data.textOpacity),
+            color: rgba(textColor, data.textOpacity),
             fontFamily: data.fontFamily,
             fontSize: data.fontSize,
             fontWeight: data.fontWeight,
@@ -307,8 +316,8 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
         >
           <polygon
             points="50,1 99,50 50,99 1,50"
-            fill={rgba(data.fill, data.fillOpacity)}
-            stroke={rgba(data.border, data.borderOpacity)}
+            fill={rgba(fill, data.fillOpacity)}
+            stroke={rgba(border, data.borderOpacity)}
             strokeWidth={Math.max(1, data.borderWidth * 2)}
             strokeDasharray={data.borderStyle === "dashed" ? `${data.dashLength ?? 8} ${data.dashGap ?? 5}` : undefined}
             strokeLinejoin="round"
@@ -331,7 +340,7 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
             height="100%"
             rx={data.radius}
             fill="none"
-            stroke={rgba(data.border, data.borderOpacity)}
+            stroke={rgba(border, data.borderOpacity)}
             strokeWidth={data.borderWidth}
             strokeDasharray={data.borderStyle === "dashed" ? `${data.dashLength ?? 8} ${data.dashGap ?? 5}` : undefined}
           />
@@ -448,6 +457,22 @@ export function SmartEdge({
   targetPosition,
   data,
 }: EdgeProps<Edge<EdgeData>>) {
+  const theme = useRenderedTheme();
+  const canvasColor = theme === "dark" ? "#171d20" : "#f7fafb";
+  const stroke =
+    theme === "export" ? (data?.stroke ?? "#27576b") : renderedColor(data?.stroke ?? "#27576b", canvasColor, 2.5);
+  const labelFill =
+    theme === "export"
+      ? (data?.labelFill ?? "#ffffff")
+      : renderedColor(data?.labelFill ?? "#ffffff", canvasColor, 1.35);
+  const labelBorder =
+    theme === "export"
+      ? (data?.labelBorder ?? "#c9d9dd")
+      : renderedColor(data?.labelBorder ?? "#c9d9dd", canvasColor, 1.7);
+  const labelText =
+    theme === "export"
+      ? (data?.labelColor ?? "#42606b")
+      : renderedColor(data?.labelColor ?? "#42606b", labelFill, theme === "dark" ? 7 : 4.5);
   const update = useDiagram((s) => s.setDiagram);
   const nodes = useDiagram((s) => s.nodes);
   const edges = useDiagram((s) => s.edges);
@@ -543,7 +568,7 @@ export function SmartEdge({
         id={id}
         path={path}
         style={{
-          stroke: data?.stroke,
+          stroke,
           strokeWidth: data?.width,
           strokeDasharray: data?.dashed ? `${data.dash} ${data.gap}` : undefined,
         }}
@@ -560,8 +585,8 @@ export function SmartEdge({
           className="edge-arrow [pointer-events:none]"
           points="0,0 -10,-5 -10,5"
           transform={`translate(${lineTarget.x} ${lineTarget.y}) rotate(${endAngle})`}
-          fill={data?.stroke}
-          stroke={data?.stroke}
+          fill={stroke}
+          stroke={stroke}
           strokeWidth="1"
         />
       )}
@@ -570,22 +595,23 @@ export function SmartEdge({
           className="edge-arrow [pointer-events:none]"
           points="0,0 -10,-5 -10,5"
           transform={`translate(${lineSource.x} ${lineSource.y}) rotate(${startAngle + 180})`}
-          fill={data?.stroke}
-          stroke={data?.stroke}
+          fill={stroke}
+          stroke={stroke}
           strokeWidth="1"
         />
       )}
       {data?.label && (
         <EdgeLabelRenderer>
-          <button
+          <Button
+            variant="bare"
             type="button"
             className="edge-label nodrag nopan"
             data-edge-id={id}
             style={{
               transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px) rotate(${labelAngle}deg)`,
-              color: data?.labelColor ?? "#42606b",
-              background: data?.labelFill ?? "#fff",
-              borderColor: data?.labelBorder ?? "#c9d9dd",
+              color: labelText,
+              background: labelFill,
+              borderColor: labelBorder,
               borderWidth: data?.labelBorderWidth ?? 1,
               borderRadius: data?.labelRadius ?? 0,
               padding: `${data?.labelPadding ?? 3}px ${Math.max(4, (data?.labelPadding ?? 3) + 3)}px`,
@@ -623,33 +649,9 @@ export function SmartEdge({
             >
               {data.labelHtml ? <RichLabel html={data.label} /> : data.label}
             </span>
-          </button>
+          </Button>
         </EdgeLabelRenderer>
       )}
     </>
   );
 }
-
-export const shapeOptions: Array<[ShapeKind, string, typeof Square]> = [
-  ["rectangle", "Rectangle", Square],
-  ["rounded", "Rounded rectangle", Box],
-  ["ellipse", "Ellipse", Circle],
-  ["diamond", "Diamond", Hexagon],
-  ["text", "Text", Type],
-  ["image", "Image", ImageIcon],
-  ["container", "Frame", PanelRight],
-  ["line", "Line", Minus],
-];
-export const layerShapeIcons: Record<ShapeKind, typeof Square> = {
-  rectangle: Square,
-  rounded: RectangleHorizontal,
-  ellipse: Circle,
-  diamond: Diamond,
-  text: Type,
-  image: ImageIcon,
-  container: Frame,
-  line: Minus,
-};
-
-export const nodeTypes = { shape: ShapeNode };
-export const edgeTypes = { smart: SmartEdge };

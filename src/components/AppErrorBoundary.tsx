@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Component } from "react";
 
+import { Button } from "./ui/Button";
+
 export class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
   override state = { hasError: false };
 
@@ -23,9 +25,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { hasError
       >
         <h1 id="app-error-title">Archboard couldn’t load</h1>
         <p id="app-error-description">Reload the page to try again. Unsaved changes may be lost.</p>
-        <button type="button" onClick={() => window.location.reload()}>
+        <Button variant="bare" type="button" onClick={() => window.location.reload()}>
           Reload page
-        </button>
+        </Button>
       </main>
     );
   }
