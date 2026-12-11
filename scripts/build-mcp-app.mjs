@@ -1,9 +1,12 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
 import { build } from "esbuild";
 
 const root = resolve(import.meta.dirname, "..");
+const outputPath = process.env.MCP_APP_OUTPUT_PATH
+  ? resolve(process.env.MCP_APP_OUTPUT_PATH)
+  : resolve(root, "api/mcp-app.html");
 const result = await build({
   absWorkingDir: root,
   entryPoints: ["scripts/mcp-diagram-app.ts"],
@@ -24,6 +27,6 @@ const html = `<!doctype html>
 button:hover{filter:brightness(1.08)}button:focus-visible{outline:2px solid Highlight;outline-offset:2px}.download-note,.download-status{margin:0;color:GrayText;font-size:12px}.error{color:#b42318;margin:0}
 </style></head>
 <body><main id="app" aria-live="polite"></main><script>${script}</script></body></html>`;
-await mkdir(resolve(root, "api"), { recursive: true });
-await writeFile(resolve(root, "api/mcp-app.html"), html);
-await readFile(resolve(root, "api/mcp-app.html"));
+await mkdir(dirname(outputPath), { recursive: true });
+await writeFile(outputPath, html);
+await readFile(outputPath);

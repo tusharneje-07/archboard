@@ -1,6 +1,7 @@
 import { resolve as resolvePath } from "node:path";
 
 import cloudflare from "@cloudflare/oxlint-config/vite-plus";
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite-plus";
 import { defineConfig, lazyPlugins } from "vite-plus";
@@ -260,6 +261,7 @@ export default defineConfig(() => {
       },
     },
     plugins: lazyPlugins(() => [
+      tailwindcss(),
       react(),
       viewArchboardDigDevApi(),
       projectsDevApi(),

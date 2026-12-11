@@ -7,8 +7,6 @@ import { logger } from "../../../../scripts/logger.mjs";
 import { isDomNode, isElement } from "../../../lib/dom";
 import { useLatestValue } from "../../useLatestValue";
 
-import "./GradientWaves.css";
-
 export interface GradientWavesProps {
   horizonColor?: string;
   waveColor?: string;
@@ -59,8 +57,8 @@ interface View {
   height: number;
 }
 
-const ROOT = "gradient-waves-container";
-const CANVAS = "gradient-waves-canvas";
+const ROOT = "relative h-full w-full overflow-hidden";
+const CANVAS = "absolute inset-0 block h-full w-full";
 
 const MAX_SWELLS = 4;
 const SWELL_SECONDS = 3.2;
