@@ -442,10 +442,11 @@ button:disabled {
   position: absolute;
   inset: 0;
 }
-.color-swatch span {
+.color-swatch > .color-swatch-color {
   display: block;
   width: 100%;
   height: 100%;
+  border: 1px solid var(--control-border);
   border-radius: 2px;
 }
 .icon-store-empty span {
@@ -888,19 +889,110 @@ button:disabled {
   overflow: hidden;
   white-space: nowrap;
 }
+.color-gradient-preview {
+  min-height: 42px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--control-radius);
+}
+.color-gradient-stops > .field {
+  min-width: 0;
+}
+.color-gradient-stops .color-picker {
+  width: 100%;
+  min-width: 0;
+}
+.color-swatch-with-value {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  color: var(--control-text);
+  background: var(--surface-control);
+  border-color: var(--control-border);
+  border-radius: var(--control-radius);
+}
+.color-swatch-with-value > .color-swatch-color {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: var(--control-radius);
+}
+.color-swatch-with-value > .color-swatch-value {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: inherit;
+  font-size: 10px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.color-swatch-with-value > svg {
+  flex: 0 0 16px;
+  color: var(--text-secondary);
+}
+.color-gradient-angle {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(30px, 1fr) 72px;
+  align-items: center;
+  gap: 8px;
+}
+.color-gradient-angle > label {
+  color: var(--text-secondary);
+  font-size: 10px;
+}
+.color-gradient-angle > .ui-slider {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.color-gradient-angle-value {
+  position: relative;
+  min-width: 0;
+}
+.color-gradient-angle-value > .ui-text {
+  width: 100%;
+  padding-right: 21px;
+  text-align: center;
+}
+.color-gradient-angle-value > span {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
 .color-row {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 98px), 1fr)) !important;
   align-items: start;
 }
-.color-row:has(.color-gradient-picker) > .field {
-  grid-template-rows: auto 32px 32px;
+.color-row-solid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.color-row-solid > .field:has(.color-gradient-picker) {
+  grid-column: 1 / -1;
+}
+.color-row-gradient {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+.color-row-gradient > .field:first-child {
+  grid-column: 1 / -1;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.color-row-gradient > .field {
+  grid-template-rows: auto auto;
   row-gap: 8px;
 }
-.color-row:has(.color-gradient-picker) > .field > .color-picker {
-  grid-row: 3;
-}
-.color-row:has(.color-gradient-picker) > .field > .color-gradient-picker {
-  grid-row: 2 / span 2;
+.color-row-gradient > .field > .color-picker,
+.color-row-gradient > .field > .color-gradient-picker {
+  grid-row: 2;
 }
 .align-row button {
   display: grid;
@@ -4021,6 +4113,33 @@ button:not(.profile-circle):not(.brand-mark-button).font-picker-option.selected 
 .settings-theme-control button {
   color: var(--text-secondary);
   border-color: var(--border-subtle);
+}
+.settings-theme-control button.settings-theme-choice {
+  display: flex;
+  min-height: 48px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 8px;
+}
+.settings-theme-beta {
+  display: inline-flex;
+  min-height: 14px;
+  align-items: center;
+  padding: 1px 6px 2px;
+  color: var(--text-secondary);
+  background: var(--surface-hover);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.settings-theme-beta-placeholder {
+  visibility: hidden;
 }
 .settings-theme-control button.active {
   color: var(--text-primary);

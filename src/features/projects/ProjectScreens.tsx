@@ -427,11 +427,18 @@ export function ProfileScreen({
                     variant="bare"
                     key={preference}
                     type="button"
-                    className={themePreference === preference ? "active" : ""}
+                    className={`settings-theme-choice${themePreference === preference ? " active" : ""}`}
                     aria-pressed={themePreference === preference}
                     onClick={() => onThemeChange(preference)}
                   >
-                    {preference.charAt(0).toUpperCase() + preference.slice(1)}
+                    {preference === "system" || preference === "dark" ? (
+                      <span className="settings-theme-beta">Beta</span>
+                    ) : (
+                      <span className="settings-theme-beta settings-theme-beta-placeholder" aria-hidden="true">
+                        Beta
+                      </span>
+                    )}
+                    <span>{preference.charAt(0).toUpperCase() + preference.slice(1)}</span>
                   </Button>
                 ))}
               </Segmented>

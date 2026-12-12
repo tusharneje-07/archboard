@@ -168,11 +168,13 @@ export function ColorPicker({
   value,
   opacity = 100,
   onChange,
+  showValue = false,
   "aria-labelledby": labelledBy,
 }: {
   value: string;
   opacity?: number;
   onChange: (color: string, opacity: number) => void;
+  showValue?: boolean;
   "aria-labelledby"?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -246,13 +248,15 @@ export function ColorPicker({
     <div className="color-picker relative" ref={root}>
       <Button
         variant="bare"
-        className="color-swatch [height:32px] [width:100%] cursor-pointer [border-radius:3px] [padding:3px] [background:#fbfdfd] [border:1px_solid_#d5e1e3]"
+        className={`color-swatch${showValue ? " color-swatch-with-value" : ""} [height:32px] [width:100%] cursor-pointer [border-radius:3px] [padding:3px] [background:#fbfdfd] [border:1px_solid_#d5e1e3]`}
         type="button"
         aria-label="Open color picker"
         aria-labelledby={labelledBy}
         onClick={togglePicker}
       >
-        <span style={{ background: rgba(value, opacity) }} />
+        <span className="color-swatch-color" style={{ background: rgba(value, opacity) }} />
+        {showValue && <span className="color-swatch-value">{value.toUpperCase()}</span>}
+        {showValue && <ChevronDown size={16} aria-hidden="true" />}
       </Button>
       {open && (
         <div
@@ -386,6 +390,7 @@ export function ColorGradientPicker({
   const gradient = gradientValues(value);
   const [angle, setAngle] = useState(gradient?.angle ?? 90);
   const [end, setEnd] = useState(gradient?.end ?? "#4285A5");
+  const angleControlId = useId();
   const angleValue = gradient?.angle ?? angle;
   const start = gradient?.start ?? (value === "transparent" ? "#FFFFFF" : value);
   const endColor = gradient?.end ?? end;
@@ -423,39 +428,53 @@ export function ColorGradientPicker({
         </Button>
       </Segmented>
       {isGradient ? (
-        <div className="color-gradient-stops grid [grid-template-columns:1fr_1fr] gap-2">
-          <label className="field grid gap-1.5 [font-size:10px]">
-            <span>Start color</span>
-            <input
-              aria-label="Gradient start color"
-              type="color"
-              value={gradient.start}
-              onChange={(event) => updateGradient(gradient.angle, event.target.value, gradient.end)}
-            />
-          </label>
-          <label className="field grid gap-1.5 [font-size:10px]">
-            <span>End color</span>
-            <input
-              aria-label="Gradient end color"
-              type="color"
-              value={gradient.end}
-              onChange={(event) => updateGradient(gradient.angle, gradient.start, event.target.value)}
-            />
-          </label>
-          <label className="field col-span-2 grid gap-1.5 [font-size:10px]">
-            <span>Angle</span>
-            <Text
-              aria-label="Gradient angle"
-              type="number"
+        <>
+          <div
+            className="color-gradient-preview"
+            style={{ background: makeGradient(gradient.angle, gradient.start, gradient.end) }}
+            aria-hidden="true"
+          />
+          <div className="color-gradient-stops grid [grid-template-columns:repeat(2,_minmax(0,_1fr))] gap-2">
+            <Field label="Start color">
+              <ColorPicker
+                value={gradient.start}
+                showValue
+                onChange={(color) => updateGradient(gradient.angle, color, gradient.end)}
+              />
+            </Field>
+            <Field label="End color">
+              <ColorPicker
+                value={gradient.end}
+                showValue
+                onChange={(color) => updateGradient(gradient.angle, gradient.start, color)}
+              />
+            </Field>
+          </div>
+          <div className="color-gradient-angle">
+            <label htmlFor={angleControlId}>Angle</label>
+            <Slider
+              id={angleControlId}
               min="0"
               max="360"
+              step="1"
               value={gradient.angle}
-              onChange={(event) =>
-                updateGradient(Math.max(0, Math.min(360, Number(event.target.value))), gradient.start, gradient.end)
-              }
+              onChange={(event) => updateGradient(Number(event.target.value), gradient.start, gradient.end)}
             />
-          </label>
-        </div>
+            <div className="color-gradient-angle-value">
+              <Text
+                aria-label="Gradient angle"
+                type="number"
+                min="0"
+                max="360"
+                value={gradient.angle}
+                onChange={(event) =>
+                  updateGradient(Math.max(0, Math.min(360, Number(event.target.value))), gradient.start, gradient.end)
+                }
+              />
+              <span aria-hidden="true">°</span>
+            </div>
+          </div>
+        </>
       ) : (
         <ColorPicker value={value} opacity={opacity} onChange={onChange} />
       )}
@@ -1227,10 +1246,14 @@ export function AppearancePanel({
   update: NodeUpdate;
   arrange: () => void;
 }) {
+  const hasFillGradient = data.kind !== "text" && gradientValues(data.fill) !== null;
+
   return (
     <div className="inspector-content grid [min-width:0] [scrollbar-width:none] gap-3.5 [overflow-x:hidden] [overflow-y:auto] pb-2.5">
       <div className="section-label">Colors</div>
-      <div className="color-row grid [min-width:0] [gap:9px]">
+      <div
+        className={`color-row grid [min-width:0] [gap:9px]${hasFillGradient ? " color-row-gradient" : " color-row-solid"}`}
+      >
         {data.kind !== "text" && (
           <Field label="Fill">
             <ColorGradientPicker
@@ -1628,10 +1651,9 @@ export function ConnectorPanel({
         <>
           <div className="section-label">Appearance · Colors</div>
           {includeLabelColors && (
-            <div className="color-row grid [min-width:0] [grid-template-columns:repeat(3,_1fr)] [gap:9px]">
-              <Field label="Text color">
-                <ColorPicker value={data.labelColor ?? "#42606b"} onChange={(color) => update({ labelColor: color })} />
-              </Field>
+            <div
+              className={`color-row grid [min-width:0] [grid-template-columns:repeat(3,_1fr)] [gap:9px]${gradientValues(data.labelFill ?? "#FFFFFF") !== null ? " color-row-gradient" : " color-row-solid"}`}
+            >
               <Field label="Fill">
                 <ColorGradientPicker
                   value={data.labelFill ?? "#FFFFFF"}
@@ -1643,6 +1665,9 @@ export function ConnectorPanel({
                   value={data.labelBorder ?? "#C9D9DD"}
                   onChange={(color) => update({ labelBorder: color })}
                 />
+              </Field>
+              <Field label="Text color">
+                <ColorPicker value={data.labelColor ?? "#42606b"} onChange={(color) => update({ labelColor: color })} />
               </Field>
             </div>
           )}
