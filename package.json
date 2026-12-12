@@ -21,6 +21,7 @@
     "preview": "vp preview"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@earendil-works/chord": "1.1.0",
     "@earendil-works/pi-ai": "1.1.0",
     "@earendil-works/pi-durable": "1.1.0",
@@ -42,6 +43,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "sharp": "^0.35.5",
+    "use-stick-to-bottom": "^1.1.6",
     "zod": "^4.6.7",
     "zustand": "^5.0.3"
   },

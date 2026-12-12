@@ -248,7 +248,7 @@ export function ColorPicker({
     <div className="color-picker relative" ref={root}>
       <Button
         variant="bare"
-        className={`color-swatch${showValue ? " color-swatch-with-value" : ""} [height:32px] [width:100%] cursor-pointer [border-radius:3px] [padding:3px] [background:#fbfdfd] [border:1px_solid_#d5e1e3]`}
+        className={`color-swatch${showValue ? " color-swatch-with-value" : ""} [height:32px] [width:100%] cursor-pointer [border-radius:var(--ui-radius)] [padding:3px] [background:#fbfdfd] [border:1px_solid_#d5e1e3]`}
         type="button"
         aria-label="Open color picker"
         aria-labelledby={labelledBy}
@@ -260,11 +260,11 @@ export function ColorPicker({
       </Button>
       {open && (
         <div
-          className="color-popover fixed [z-index:1000] [width:264px] [border-radius:var(--control-radius)] p-3 [color:var(--control-popover-text)] [box-shadow:0_16px_34px_rgb(0_0_0_/_28%)] [background:var(--control-popover-background)] [border:1px_solid_var(--control-popover-border)]"
+          className="color-popover fixed [z-index:1000] [width:264px] [border-radius:var(--ui-radius)] p-3 [color:var(--control-popover-text)] [box-shadow:0_16px_34px_rgb(0_0_0_/_28%)] [background:var(--control-popover-background)] [border:1px_solid_var(--control-popover-border)]"
           style={{ left: popoverPosition.left, top: popoverPosition.top }}
         >
           <div
-            className="color-surface relative [height:188px] [cursor:crosshair] overflow-hidden [border-radius:5px]"
+            className="color-surface relative [height:188px] [cursor:crosshair] overflow-hidden [border-radius:var(--ui-radius)]"
             style={{
               background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, hsl(${hsv.h} 100% 50%))`,
             }}
@@ -286,7 +286,7 @@ export function ColorPicker({
           <div className="color-control-row [margin:12px_5px_10px] flex items-center gap-2.5">
             <Button
               variant="bare"
-              className="color-eyedropper grid [height:22px] [width:22px] [flex:0_0_auto] [place-items:center] rounded [padding:0] [color:#e7e7e7] hover:[color:#fff] hover:[background:#454545] focus-visible:[outline:2px_solid_#76c8d4] focus-visible:[outline-offset:2px]"
+              className="color-eyedropper grid [height:22px] [width:22px] [flex:0_0_auto] [place-items:center] [border-radius:var(--ui-radius)] [padding:0] [color:#e7e7e7] hover:[color:#fff] hover:[background:#454545] focus-visible:[outline:2px_solid_#76c8d4] focus-visible:[outline-offset:2px]"
               type="button"
               title="Pick a color from the screen"
               aria-label="Pick a color from the screen"
@@ -295,7 +295,7 @@ export function ColorPicker({
               <Pipette size={16} />
             </Button>
             <div
-              className="color-hue relative [height:18px] flex-1 [cursor:ew-resize] [border-radius:10px] [background:linear-gradient(_to_right,_#ff0000_0%,_#ffff00_17%,_#00ff00_33%,_#00ffff_50%,_#0000ff_67%,_#ff00ff_83%,_#ff0000_100%_)]"
+              className="color-hue relative [height:18px] flex-1 [cursor:ew-resize] [border-radius:var(--ui-radius)] [background:linear-gradient(_to_right,_#ff0000_0%,_#ffff00_17%,_#00ff00_33%,_#00ffff_50%,_#0000ff_67%,_#ff00ff_83%,_#ff0000_100%_)]"
               onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture(event.pointerId);
                 setFromPointer(event, "hue");
@@ -313,7 +313,7 @@ export function ColorPicker({
             </div>
           </div>
           <div
-            className="color-alpha relative [margin:0_5px_13px] [height:18px] [cursor:ew-resize] overflow-hidden [border-radius:10px] [background-color:#4a4a4a] [background-image:linear-gradient(45deg,_#555_25%,_transparent_25%),_linear-gradient(-45deg,_#555_25%,_transparent_25%),_linear-gradient(45deg,_transparent_75%,_#555_75%),_linear-gradient(-45deg,_transparent_75%,_#555_75%)] [background-size:10px_10px] [background-position:0_0,_0_5px,_5px_-5px,_-5px_0px]"
+            className="color-alpha relative [margin:0_5px_13px] [height:18px] [cursor:ew-resize] overflow-hidden [border-radius:var(--ui-radius)] [background-color:#4a4a4a] [background-image:linear-gradient(45deg,_#555_25%,_transparent_25%),_linear-gradient(-45deg,_#555_25%,_transparent_25%),_linear-gradient(45deg,_transparent_75%,_#555_75%),_linear-gradient(-45deg,_transparent_75%,_#555_75%)] [background-size:10px_10px] [background-position:0_0,_0_5px,_5px_-5px,_-5px_0px]"
             onPointerDown={(event) => {
               event.currentTarget.setPointerCapture(event.pointerId);
               setFromPointer(event, "alpha");
@@ -406,7 +406,7 @@ export function ColorGradientPicker({
     <div className="color-gradient-picker grid gap-2">
       <Segmented
         label="Color or gradient"
-        className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+        className="segmented flex overflow-hidden [border-radius:var(--ui-radius)] [border:1px_solid_#d5e1e3]"
       >
         <Button
           variant="bare"
@@ -537,7 +537,7 @@ function ExpandedContentModal({
       className="code-fullscreen-backdrop fixed [inset:0] [z-index:300] grid [place-items:center] p-6 [background:rgb(18_39_46_/_48%)]"
     >
       <section
-        className="code-fullscreen content-expand-modal flex [height:min(760px,_88vh)] [height:min(860px,_94vh)] [min-height:0] [width:min(1180px,_100%)] flex-col overflow-hidden rounded-lg [box-shadow:0_24px_80px_rgb(15_48_58_/_28%)] [background:#fff] [border:1px_solid_#d7e3e5]"
+        className="code-fullscreen content-expand-modal flex [height:min(760px,_88vh)] [height:min(860px,_94vh)] [min-height:0] [width:min(1180px,_100%)] flex-col overflow-hidden [border-radius:var(--ui-radius)] [box-shadow:0_24px_80px_rgb(15_48_58_/_28%)] [background:#fff] [border:1px_solid_#d7e3e5]"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -613,6 +613,38 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
   const [expandedDraft, setExpandedDraft] = useState("");
   const [uploadError, setUploadError] = useState("");
   const uploadInput = useRef<HTMLInputElement>(null);
+  const contentFormatControl = (
+    <>
+      <div className={data.kind === "image" ? "section-sublabel" : "section-label"}>Content Format</div>
+      <Segmented
+        label="Content format"
+        className="segmented flex overflow-hidden [border-radius:var(--ui-radius)] [border:1px_solid_#d5e1e3]"
+      >
+        <Button
+          variant="bare"
+          type="button"
+          className={!html ? "active" : ""}
+          onClick={() => {
+            setHtml(false);
+            update(data.kind === "line" ? { html: false, lineLabelHtml: false } : { html: false });
+          }}
+        >
+          Text
+        </Button>
+        <Button
+          variant="bare"
+          type="button"
+          className={html ? "active" : ""}
+          onClick={() => {
+            setHtml(true);
+            update(data.kind === "line" ? { html: true, lineLabelHtml: true } : { html: true });
+          }}
+        >
+          HTML source
+        </Button>
+      </Segmented>
+    </>
+  );
   const uploadImage = async (file: File) => {
     setUploadError("");
     const validType =
@@ -666,36 +698,10 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
   };
   return (
     <div className="inspector-content grid [min-width:0] [scrollbar-width:none] gap-3.5 [overflow-x:hidden] [overflow-y:auto] pb-2.5">
-      <div className="section-label">Content format</div>
-      <Segmented
-        label="Content format"
-        className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
-      >
-        <Button
-          variant="bare"
-          type="button"
-          className={!html ? "active" : ""}
-          onClick={() => {
-            setHtml(false);
-            update(data.kind === "line" ? { html: false, lineLabelHtml: false } : { html: false });
-          }}
-        >
-          Text
-        </Button>
-        <Button
-          variant="bare"
-          type="button"
-          className={html ? "active" : ""}
-          onClick={() => {
-            setHtml(true);
-            update(data.kind === "line" ? { html: true, lineLabelHtml: true } : { html: true });
-          }}
-        >
-          HTML source
-        </Button>
-      </Segmented>
+      {data.kind !== "image" && contentFormatControl}
       {data.kind === "image" && (
         <>
+          <div className="section-label">Content</div>
           <Field label="Image URL">
             <Text
               type="url"
@@ -704,8 +710,8 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
               onChange={(event) => update({ imageUrl: event.target.value, imageSource: "url" }, imageAssetKeys)}
             />
           </Field>
-          <div className="image-source-actions grid [min-width:0] [grid-template-columns:minmax(0,_1fr)_minmax(0,_1fr)] [gap:7px]">
-            <label className="image-source-button inline-flex [min-height:32px] [min-width:0] cursor-pointer items-center justify-center gap-1.5 overflow-hidden [border-radius:3px] [padding:7px_6px] text-center [font-size:10px] [line-height:1.2] font-bold [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3]">
+          <div className="image-source-actions">
+            <label className="image-source-button">
               <Upload size={14} /> Upload Image
               <input
                 ref={uploadInput}
@@ -721,17 +727,12 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
                 }}
               />
             </label>
-            <Button
-              variant="bare"
-              type="button"
-              className="image-source-button inline-flex [min-height:32px] [min-width:0] cursor-pointer items-center justify-center gap-1.5 overflow-hidden [border-radius:3px] [padding:7px_6px] text-center [font-size:10px] [line-height:1.2] font-bold [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3]"
-              onClick={() => setStoreOpen(true)}
-            >
+            <Button variant="bare" type="button" className="image-source-button" onClick={() => setStoreOpen(true)}>
               <Grid3X3 size={14} /> Browse from Store
             </Button>
           </div>
           {data.imageUrl && (
-            <div className="image-source-preview flex [min-width:0] items-center gap-2 [border-radius:3px] [padding:7px] [background:#f7fafb] [border:1px_solid_#dce7e8]">
+            <div className="image-source-preview flex [min-width:0] items-center gap-2 [border-radius:var(--ui-radius)] [padding:7px] [background:#f7fafb] [border:1px_solid_#dce7e8]">
               <img src={data.imageUrl} alt={data.imageAssetName ?? "Selected image"} />
               <span>{data.imageAssetName ?? (data.imageSource === "store" ? "Store icon" : "Remote image")}</span>
               <Button
@@ -765,7 +766,7 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
           <div className="two-col grid [min-width:0] [grid-template-columns:1fr_1fr] [gap:9px]">
             <Field label="Image position">
               <Select
-                value={data.imagePosition ?? "left"}
+                value={data.imagePosition ?? "center"}
                 onChange={(event) => {
                   const imagePosition = event.target.value;
                   if (isOption(imagePosition, "left", "right", "top", "bottom", "center")) {
@@ -800,11 +801,11 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
             <Field label="Image size">
               <Slider
                 min="15"
-                max="75"
-                value={data.imageSize ?? 42}
+                max="100"
+                value={data.imageSize ?? 100}
                 onChange={(event) => update({ imageSize: +event.target.value })}
               />
-              <b>{data.imageSize ?? 42}%</b>
+              <b>{data.imageSize ?? 100}%</b>
             </Field>
             <Field label="Image opacity">
               <Slider
@@ -827,14 +828,15 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
           </Field>
         </>
       )}
-      <div className="section-label">Content</div>
+      {data.kind !== "image" && <div className="section-label">Content</div>}
+      {data.kind === "image" && contentFormatControl}
       <Field label="Content">
         <Textarea value={data.label} onChange={(e) => update({ label: e.target.value })} rows={6} />
       </Field>
       <Button
         variant="bare"
         type="button"
-        className="content-expand-button inline-flex [min-height:32px] [width:100%] cursor-pointer items-center justify-center gap-1.5 [border-radius:var(--control-radius)] [padding:7px_10px] [font-size:11px] font-semibold [color:#176b7d] [background:#f1f9fa] [border:1px_solid_#c4dfe2] hover:[border-color:#7db8c2] hover:[background:#e4f2f3] active:[transform:translateY(0.5px)]"
+        className="content-expand-button inline-flex [min-height:32px] [width:100%] cursor-pointer items-center justify-center gap-1.5 [border-radius:var(--ui-radius)] [padding:7px_10px] [font-size:11px] font-semibold [color:#176b7d] [background:#f1f9fa] [border:1px_solid_#c4dfe2] hover:[border-color:#7db8c2] hover:[background:#e4f2f3] active:[transform:translateY(0.5px)]"
         onClick={() => {
           setExpandedDraft(data.label);
           setExpandedOpen(true);
@@ -873,7 +875,7 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
         onWeightChange={(fontWeight) => update({ fontWeight })}
       />
       <div className="section-label">Alignment</div>
-      <Segmented label="Horizontal alignment" className="segmented align-row flex overflow-hidden [width:100%]">
+      <Segmented label="Horizontal alignment" className="segmented align-row flex [width:100%]">
         <Button
           variant="bare"
           type="button"
@@ -902,7 +904,7 @@ export function TextPanel({ data, update }: { data: NodeData; update: NodeUpdate
           <AlignRight size={16} />
         </Button>
       </Segmented>
-      <Segmented label="Vertical alignment" className="segmented align-row flex overflow-hidden [width:100%]">
+      <Segmented label="Vertical alignment" className="segmented align-row flex [width:100%]">
         <Button
           variant="bare"
           type="button"
@@ -951,10 +953,10 @@ export function IconStoreCard({
     <Button
       variant="bare"
       type="button"
-      className={`icon-store-card flex [min-width:0] flex-col items-start [gap:5px] rounded p-2.5 text-left [border:1px_solid_#e0eaec] hover:[border-color:#72b7c2] hover:[box-shadow:0_0_0_1px_#b9dce1] hover:[background:#f1f9fa] ${selected ? "selected" : ""}`}
+      className={`icon-store-card flex [min-width:0] flex-col items-start [gap:5px] [border-radius:var(--ui-radius)] p-2.5 text-left [border:1px_solid_#e0eaec] hover:[border-color:#72b7c2] hover:[box-shadow:0_0_0_1px_#b9dce1] hover:[background:#f1f9fa] ${selected ? "selected" : ""}`}
       onClick={() => onSelect(icon)}
     >
-      <span className="icon-store-preview grid [height:58px] [width:100%] [place-items:center] [border-radius:3px] [background:#fbfdfd] [border:1px_solid_#edf2f3]">
+      <span className="icon-store-preview grid [height:58px] [width:100%] [place-items:center] [border-radius:var(--ui-radius)] [background:#fbfdfd] [border:1px_solid_#edf2f3]">
         {failed ? (
           <b>{icon.name.slice(0, 2).toUpperCase()}</b>
         ) : svg ? (
@@ -1141,7 +1143,7 @@ export function IconStoreModal({
   return (
     <div className="icon-store-backdrop fixed [inset:0] [z-index:210] grid [place-items:center] p-7 [background:rgb(18_39_46_/_38%)]">
       <section
-        className="icon-store flex [max-height:min(720px,_90vh)] [width:min(820px,_100%)] flex-col overflow-hidden rounded-md [box-shadow:0_22px_70px_rgb(15_48_58_/_24%)] [background:#fff] [border:1px_solid_#d7e3e5]"
+        className="icon-store flex [max-height:min(720px,_90vh)] [width:min(820px,_100%)] flex-col overflow-hidden [border-radius:var(--ui-radius)] [box-shadow:0_22px_70px_rgb(15_48_58_/_24%)] [background:#fff] [border:1px_solid_#d7e3e5]"
         role="dialog"
         aria-modal="true"
         aria-labelledby="icon-store-title"
@@ -1189,12 +1191,12 @@ export function IconStoreModal({
           <span>Showing {visible.length}</span>
         </div>
         {remoteLoading && (
-          <div className="icon-store-status [margin:0_24px_10px] [border-radius:3px] [padding:8px_10px] [font-size:10px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#c4e1e4]">
+          <div className="icon-store-status [margin:0_24px_10px] [border-radius:var(--ui-radius)] [padding:8px_10px] [font-size:10px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#c4e1e4]">
             Searching the full Iconify catalog...
           </div>
         )}
         {remoteError && (
-          <div className="icon-store-status error [margin:0_24px_10px] [border-radius:3px] [padding:8px_10px] [font-size:10px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#c4e1e4]">
+          <div className="icon-store-status error [margin:0_24px_10px] [border-radius:var(--ui-radius)] [padding:8px_10px] [font-size:10px] [color:#17677a] [background:#edf7f8] [border:1px_solid_#c4e1e4]">
             {remoteError}
           </div>
         )}
@@ -1227,7 +1229,7 @@ export function IconStoreModal({
           <Button
             variant="bare"
             type="button"
-            className="icon-store-more [margin:0_0_18px] [align-self:center] [border-radius:3px] [padding:8px_14px] [font-size:10px] font-bold [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1]"
+            className="icon-store-more [margin:0_0_18px] [align-self:center] [border-radius:var(--ui-radius)] [padding:8px_14px] [font-size:10px] font-bold [color:#17677a] [background:#edf7f8] [border:1px_solid_#b9dce1]"
             onClick={() => setVisibleCount((count) => count + 24)}
           >
             Load more icons
@@ -1408,7 +1410,7 @@ export function AppearancePanel({
           <div className="section-label">Connections</div>
           <Segmented
             label="Connection points"
-            className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+            className="segmented flex overflow-hidden [border-radius:var(--ui-radius)] [border:1px_solid_#d5e1e3]"
           >
             {connectionPointOptions.map((count) => (
               <Button
@@ -1433,7 +1435,7 @@ export function AppearancePanel({
           <div className="section-label">Flow</div>
           <Segmented
             label="Container flow"
-            className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+            className="segmented flex overflow-hidden [border-radius:var(--ui-radius)] [border:1px_solid_#d5e1e3]"
           >
             <Button
               variant="bare"
@@ -1477,7 +1479,7 @@ export function AppearancePanel({
             <Grid3X3 size={14} /> Arrange children
           </Button>
           <label className="frame-toggle flex items-center [gap:7px] [font-size:10px] [color:#71888f]">
-            <Checkbox checked={data.clipContent ?? false} onChange={(e) => update({ clipContent: e.target.checked })} />{" "}
+            <Checkbox checked={data.clipContent ?? false} onChange={(checked) => update({ clipContent: checked })} />{" "}
             Clip content to frame
           </label>
         </>
@@ -1578,7 +1580,7 @@ export function ConnectorPanel({
       <div className="section-label">Content format</div>
       <Segmented
         label="Connector label format"
-        className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+        className="segmented flex overflow-hidden [border-radius:var(--ui-radius)] [border:1px_solid_#d5e1e3]"
       >
         <Button
           variant="bare"
@@ -1631,7 +1633,7 @@ export function ConnectorPanel({
       <Field label="Horizontal alignment">
         <Segmented
           label="Connector label alignment"
-          className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+          className="segmented flex overflow-hidden [border-radius:var(--ui-radius)] [border:1px_solid_#d5e1e3]"
         >
           {(["left", "center", "right"] as const).map((labelAlign) => (
             <Button
@@ -1745,7 +1747,7 @@ export function ConnectorPanel({
       {includeRouting && (
         <Segmented
           label="Connector label direction"
-          className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+          className="segmented flex overflow-hidden [border-radius:var(--ui-radius)] [border:1px_solid_#d5e1e3]"
         >
           <Button
             variant="bare"
@@ -1777,7 +1779,7 @@ export function ConnectorPanel({
       {includeRouting && (
         <Segmented
           label="Connector arrowhead"
-          className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+          className="segmented flex overflow-hidden [border-radius:var(--ui-radius)] [border:1px_solid_#d5e1e3]"
         >
           <Button
             variant="bare"
@@ -1809,7 +1811,7 @@ export function ConnectorPanel({
       {includeRouting && (
         <Segmented
           label="Connector route"
-          className="segmented flex overflow-hidden [border-radius:var(--control-radius)] [border:1px_solid_#d5e1e3]"
+          className="segmented flex overflow-hidden [border-radius:var(--ui-radius)] [border:1px_solid_#d5e1e3]"
         >
           <Button
             variant="bare"
@@ -1893,13 +1895,15 @@ export function Layers({
       .reverse();
     const isExpanded = expanded[node.id] !== false;
     const Icon = layerShapeIcons[node.data.kind];
-    const label = cleanLabel(node.data.label) || (node.data.kind === "line" ? "Line" : "Untitled");
+    const label =
+      cleanLabel(node.data.label) ||
+      (node.data.kind === "line" ? "Line" : node.data.kind === "freehand" ? "Pencil drawing" : "Untitled");
     return (
       <div className="layer-node relative" key={node.id}>
         <div
           role="treeitem"
           tabIndex={0}
-          className={`layer-row relative flex [width:100%] items-center [gap:7px] rounded [padding:6px_8px_6px_4px] text-left [font-size:10px] [color:#5f747b] hover:[background:#edf7f8] hover:[color:#17677a]${selectedIds.has(node.id) ? " active" : ""}`}
+          className={`layer-row relative flex [width:100%] items-center [gap:7px] [border-radius:var(--ui-radius)] [padding:6px_8px_6px_4px] text-left [font-size:10px] [color:#5f747b] hover:[background:#edf7f8] hover:[color:#17677a]${selectedIds.has(node.id) ? " active" : ""}`}
           title={label}
           draggable
           aria-level={1}
@@ -1959,7 +1963,7 @@ export function Layers({
             />
           )}
           <span
-            className={`layer-kind-icon inline-flex [height:18px] [width:18px] [flex:0_0_18px] items-center justify-center rounded [color:#5d8b95] [background:#f1f7f8] ${node.data.kind}`}
+            className={`layer-kind-icon inline-flex [height:18px] [width:18px] [flex:0_0_18px] items-center justify-center [border-radius:var(--ui-radius)] [color:#5d8b95] [background:#f1f7f8] ${node.data.kind}`}
           >
             <Icon size={13} strokeWidth={2.1} />
           </span>
@@ -1984,7 +1988,7 @@ export function Layers({
     >
       <Button
         variant="bare"
-        className="layer-row layers-canvas-drop relative flex [width:100%] items-center [gap:7px] rounded [padding:6px_8px_6px_4px] text-left [font-size:10px] [color:#5f747b] hover:[border-color:#80b8c2] hover:[color:#17677a] hover:[background:#edf7f8]"
+        className="layer-row layers-canvas-drop relative flex [width:100%] items-center [gap:7px] [border-radius:var(--ui-radius)] [padding:6px_8px_6px_4px] text-left [font-size:10px] [color:#5f747b] hover:[border-color:#80b8c2] hover:[color:#17677a] hover:[background:#edf7f8]"
         type="button"
         aria-expanded={canvasExpanded}
         onClick={() => setCanvasExpanded((value) => !value)}
@@ -2002,7 +2006,7 @@ export function Layers({
         >
           {roots.length ? canvasExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} /> : null}
         </span>
-        <span className="layer-kind-icon canvas inline-flex [height:18px] [width:18px] [flex:0_0_18px] items-center justify-center rounded [color:#5d8b95] [background:#f1f7f8]">
+        <span className="layer-kind-icon canvas inline-flex [height:18px] [width:18px] [flex:0_0_18px] items-center justify-center [border-radius:var(--ui-radius)] [color:#5d8b95] [background:#f1f7f8]">
           <Group size={13} strokeWidth={2.1} />
         </span>
         <span className="layer-name [min-width:0] flex-1 overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
@@ -2015,9 +2019,9 @@ export function Layers({
           {roots.map(renderLayer)}
           {edges.length > 0 && (
             <div className="layer-node layer-connector-group relative [margin-top:5px] [padding-top:5px] [border-top:1px_solid_#e3eaeb]">
-              <div className="layer-row layer-section-row relative flex [width:100%] cursor-default items-center [gap:7px] rounded [padding:6px_8px_6px_4px] text-left [font-size:10px] [color:#5f747b] hover:[color:#5f747b] hover:[color:#17677a] hover:[background:#edf7f8] hover:[background:transparent]">
+              <div className="layer-row layer-section-row relative flex [width:100%] cursor-default items-center [gap:7px] [border-radius:var(--ui-radius)] [padding:6px_8px_6px_4px] text-left [font-size:10px] [color:#5f747b] hover:[color:#5f747b] hover:[color:#17677a] hover:[background:#edf7f8] hover:[background:transparent]">
                 <span className="layer-caret empty inline-flex [height:16px] [width:12px] [flex:0_0_12px] cursor-pointer items-center justify-center [color:#8ca1a6]" />
-                <span className="layer-kind-icon connector inline-flex [height:18px] [width:18px] [flex:0_0_18px] items-center justify-center rounded [color:#5d8b95] [background:#f1f7f8]">
+                <span className="layer-kind-icon connector inline-flex [height:18px] [width:18px] [flex:0_0_18px] items-center justify-center [border-radius:var(--ui-radius)] [color:#5d8b95] [background:#f1f7f8]">
                   <Waypoints size={13} strokeWidth={2.1} />
                 </span>
                 <span className="layer-name [min-width:0] flex-1 overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">
@@ -2035,13 +2039,13 @@ export function Layers({
                       <Button
                         variant="bare"
                         key={edge.id}
-                        className={`layer-row relative flex [width:100%] items-center [gap:7px] rounded [padding:6px_8px_6px_4px] text-left [font-size:10px] [color:#5f747b] hover:[color:#17677a] hover:[background:#edf7f8] layer-edge-row${selectedIds.has(edge.id) ? " active" : ""}`}
+                        className={`layer-row relative flex [width:100%] items-center [gap:7px] [border-radius:var(--ui-radius)] [padding:6px_8px_6px_4px] text-left [font-size:10px] [color:#5f747b] hover:[color:#17677a] hover:[background:#edf7f8] layer-edge-row${selectedIds.has(edge.id) ? " active" : ""}`}
                         type="button"
                         title={label}
                         onClick={(event) => selectRow(event, edge.id)}
                       >
                         <span className="layer-caret empty inline-flex [height:16px] [width:12px] [flex:0_0_12px] cursor-pointer items-center justify-center [color:#8ca1a6]" />
-                        <span className="layer-kind-icon connector inline-flex [height:18px] [width:18px] [flex:0_0_18px] items-center justify-center rounded [color:#5d8b95] [background:#f1f7f8]">
+                        <span className="layer-kind-icon connector inline-flex [height:18px] [width:18px] [flex:0_0_18px] items-center justify-center [border-radius:var(--ui-radius)] [color:#5d8b95] [background:#f1f7f8]">
                           <Waypoints size={13} strokeWidth={2.1} />
                         </span>
                         <span className="layer-name [min-width:0] flex-1 overflow-hidden [text-overflow:ellipsis] whitespace-nowrap">

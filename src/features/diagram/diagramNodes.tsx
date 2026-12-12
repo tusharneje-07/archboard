@@ -9,13 +9,20 @@ import {
   useUpdateNodeInternals,
 } from "@xyflow/react";
 import { Fragment, useEffect, useRef, useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
 
 import { RichLabel } from "../../components/richText";
 import { Button } from "../../components/ui/Button";
 import { Textarea } from "../../components/ui/Textarea";
 import { useDiagram } from "../projects/projectStorage";
-import { renderedColor, renderedPaint, useRenderedTheme } from "../themes/renderedColors";
-import { connectionPointCount, connectionPointStyle, connectionPointsFor, connectionSidePosition } from "./editorModel";
+import { renderedColor, useRenderedTheme } from "../themes/renderedColors";
+import {
+  absoluteNodePosition,
+  connectionPointCount,
+  connectionPointStyle,
+  connectionPointsFor,
+  connectionSidePosition,
+} from "./editorModel";
 import type { EdgeData, NodeData } from "./types";
 
 const outward = (position?: Position) =>
@@ -50,6 +57,53 @@ function required<T>(value: T | null | undefined, message: string): NonNullable<
     throw new Error(message);
   }
   return value;
+}
+
+type LinePoint = { x: number; y: number };
+type LineControl = "start" | "midpoint" | "end";
+type LineControlDrag = {
+  pointerId: number;
+  control: LineControl;
+  pointerStart: LinePoint;
+  start: LinePoint;
+  end: LinePoint;
+};
+
+function lineEndpoints(node: Node<NodeData>, nodes: Array<Node<NodeData>>) {
+  const width = Number(node.style?.width ?? node.data.width ?? 170);
+  const height = Number(node.style?.height ?? node.data.height ?? 32);
+  const absolutePosition = absoluteNodePosition(node, nodes);
+  const center = { x: absolutePosition.x + width / 2, y: absolutePosition.y + height / 2 };
+  const angle = ((node.data.lineAngle ?? 0) * Math.PI) / 180;
+  const halfWidth = width / 2;
+  const offset = { x: Math.cos(angle) * halfWidth, y: Math.sin(angle) * halfWidth };
+  return {
+    start: { x: center.x - offset.x, y: center.y - offset.y },
+    end: { x: center.x + offset.x, y: center.y + offset.y },
+  };
+}
+
+function updateLineEndpoints(node: Node<NodeData>, nodes: Array<Node<NodeData>>, start: LinePoint, end: LinePoint) {
+  const delta = { x: end.x - start.x, y: end.y - start.y };
+  const width = Math.max(1, Math.hypot(delta.x, delta.y));
+  const height = Number(node.style?.height ?? node.data.height ?? 32);
+  const center = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  const absolutePosition = absoluteNodePosition(node, nodes);
+  const parentOffset = { x: absolutePosition.x - node.position.x, y: absolutePosition.y - node.position.y };
+  const angle =
+    width === 1 && delta.x === 0 && delta.y === 0
+      ? (node.data.lineAngle ?? 0)
+      : (Math.atan2(delta.y, delta.x) * 180) / Math.PI;
+  const position = {
+    x: center.x - width / 2 - parentOffset.x,
+    y: center.y - height / 2 - parentOffset.y,
+  };
+  return {
+    ...node,
+    position,
+    style: { ...node.style, width, height },
+    data: { ...node.data, width, height, lineAngle: angle },
+  };
 }
 
 export function NodeLabelEditor({
@@ -103,7 +157,7 @@ export function NodeLabelEditor({
   return (
     <Textarea
       ref={input}
-      className={`${className} label-editor-input block [box-sizing:border-box] [width:100%] [min-height:1.4em] [padding:0] [border:0] [outline:0] [background:transparent] [color:inherit] [font:inherit] [text-align:inherit] whitespace-pre-wrap [overflow-wrap:anywhere] [resize:none] [cursor:text] focus:[outline:2px_solid_rgb(28_141_165_/_70%)] focus:[outline-offset:2px] nodrag nopan nowheel`}
+      className={`${className} label-editor-input nodrag nopan nowheel [box-sizing:border-box] block [min-height:1.4em] [width:100%] [cursor:text] [resize:none] [padding:0] [text-align:inherit] [overflow-wrap:anywhere] whitespace-pre-wrap [color:inherit] [outline:0] [background:transparent] [border:0] [font:inherit] focus:[outline:2px_solid_rgb(28_141_165_/_70%)] focus:[outline-offset:2px]`}
       style={style}
       aria-label={label}
       value={draft}
@@ -135,13 +189,23 @@ export function NodeLabelEditor({
 export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
   const theme = useRenderedTheme();
   const canvasColor = theme === "dark" ? "#171d20" : "#f7fafb";
-  const fill = theme === "export" ? data.fill : renderedPaint(data.fill, canvasColor, 1.35);
+  const fill = data.fill;
   const border = theme === "export" ? data.border : renderedColor(data.border, canvasColor, 1.7);
-  const textBackground = data.kind === "text" || data.kind === "line" || data.kind === "diamond" ? canvasColor : fill;
+  const textBackground =
+    data.kind === "text" || data.kind === "line" || data.kind === "diamond" || data.kind === "freehand"
+      ? canvasColor
+      : fill;
   const textColor =
     theme === "export" ? data.textColor : renderedColor(data.textColor, textBackground, theme === "dark" ? 7 : 4.5);
   const lineStroke =
     theme === "export" ? (data.lineStroke ?? "#27576B") : renderedColor(data.lineStroke ?? "#27576B", canvasColor, 2.5);
+  const freehandPoints = data.freehandPoints ?? [];
+  const freehandStrokeDash =
+    data.freehandStyle === "dotted"
+      ? `${Math.max(1, data.borderWidth)} ${Math.max(2, data.borderWidth * 2.2)}`
+      : data.freehandStyle === "dashed"
+        ? `${Math.max(5, data.borderWidth * 4)} ${Math.max(4, data.borderWidth * 3)}`
+        : undefined;
   const update = useDiagram((s) => s.setDiagram);
   const snapshot = useDiagram((s) => s.snapshot);
   const editing = useDiagram((s) => s.editingNodeId === id);
@@ -150,6 +214,7 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
   const edges = useDiagram((s) => s.edges);
   const reactFlow = useReactFlow<Node<NodeData>, Edge<EdgeData>>();
   const updateNodeInternals = useUpdateNodeInternals();
+  const lineControlDrag = useRef<LineControlDrag | null>(null);
   const connectionLayout = `${data.kind}:${connectionPointCount(data.connectionPoints)}`;
   const previousConnectionLayout = useRef(connectionLayout);
   useEffect(() => {
@@ -164,7 +229,63 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
     reactFlow.setNodes(nextNodes);
     update(nextNodes, edges);
   };
-  const imagePosition = data.imagePosition ?? "left";
+  const onLineControlPointerDown = (event: ReactPointerEvent<HTMLButtonElement>, control: LineControl) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const currentNodes = reactFlow.getNodes();
+    const node = currentNodes.find((item) => item.id === id);
+    if (!node || node.data.kind !== "line") {
+      return;
+    }
+    const endpoints = lineEndpoints(node, currentNodes);
+    const pointerStart = reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    lineControlDrag.current = { pointerId: event.pointerId, control, pointerStart, ...endpoints };
+    snapshot();
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const onLineControlPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = lineControlDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const point = reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const delta = { x: point.x - drag.pointerStart.x, y: point.y - drag.pointerStart.y };
+    const start =
+      drag.control === "start"
+        ? point
+        : drag.control === "midpoint"
+          ? { x: drag.start.x + delta.x, y: drag.start.y + delta.y }
+          : drag.start;
+    const end =
+      drag.control === "end"
+        ? point
+        : drag.control === "midpoint"
+          ? { x: drag.end.x + delta.x, y: drag.end.y + delta.y }
+          : drag.end;
+    const currentNodes = reactFlow.getNodes();
+    const currentNode = currentNodes.find((item) => item.id === id);
+    if (!currentNode) {
+      return;
+    }
+    const nextNode = updateLineEndpoints(currentNode, currentNodes, start, end);
+    const nextNodes = currentNodes.map((item) => (item.id === id ? nextNode : item));
+    reactFlow.setNodes(nextNodes);
+    update(nextNodes, reactFlow.getEdges());
+  };
+  const onLineControlPointerEnd = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (lineControlDrag.current?.pointerId !== event.pointerId) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    lineControlDrag.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+  const imagePosition = data.imagePosition ?? "center";
   const imageCentered = imagePosition === "center";
   const imageHorizontal = imagePosition === "left" || imagePosition === "right";
   const imageDirection =
@@ -177,8 +298,8 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
           : "row";
   const lineWidth = Number(data.width ?? 170);
   const lineArrowSize = 12;
-  const lineStart = data.lineArrow === "double" ? lineArrowSize : 4;
-  const lineEnd = data.lineArrow === "none" ? lineWidth - 4 : lineWidth - lineArrowSize;
+  const lineStart = data.lineArrow === "double" ? lineArrowSize : 0;
+  const lineEnd = data.lineArrow === "none" ? lineWidth : lineWidth - lineArrowSize;
   const textAlignItems = data.vertical === "top" ? "flex-start" : data.vertical === "bottom" ? "flex-end" : "center";
   const textJustifyContent = data.align === "left" ? "flex-start" : data.align === "right" ? "flex-end" : "center";
   const labelStyle: React.CSSProperties = {
@@ -199,15 +320,19 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
   }
   return (
     <div
-      className={`diagram-node [width:100%] [height:100%] flex items-center justify-center relative overflow-visible [line-height:1.35] [transition:box-shadow_0.12s] ${data.kind} ${data.kind === "image" ? "image-node gap-2.5" : ""} ${selected ? "is-selected" : ""}`}
+      className={`diagram-node relative flex [height:100%] [width:100%] items-center justify-center overflow-visible [line-height:1.35] [transition:box-shadow_0.12s] ${data.kind} ${data.kind === "image" ? "image-node gap-2.5" : ""} ${selected ? "is-selected" : ""}`}
       style={{
         background:
-          data.kind === "text" || data.kind === "line" || data.kind === "diamond"
+          data.kind === "text" || data.kind === "line" || data.kind === "diamond" || data.kind === "freehand"
             ? "transparent"
             : rgba(fill, data.fillOpacity),
         borderColor: rgba(border, data.borderOpacity),
         borderWidth:
-          data.kind === "text" || data.kind === "container" || data.kind === "line" || data.kind === "diamond"
+          data.kind === "text" ||
+          data.kind === "container" ||
+          data.kind === "line" ||
+          data.kind === "diamond" ||
+          data.kind === "freehand"
             ? 0
             : data.borderWidth,
         borderStyle: data.borderStyle,
@@ -240,16 +365,35 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
                 : "center",
         lineHeight: data.lineHeight ?? 1.35,
         padding:
-          data.kind === "line"
+          data.kind === "line" || data.kind === "freehand"
             ? 0
             : `${data.labelPadding ?? data.paddingY ?? data.padding}px ${data.labelPadding ?? data.paddingX ?? data.padding}px`,
         overflow: data.kind === "container" && data.clipContent ? "hidden" : "visible",
       }}
     >
+      {data.kind === "freehand" && freehandPoints.length > 1 && (
+        <svg
+          className="freehand-face [pointer-events:none] absolute [inset:0] [z-index:1] [height:100%] [width:100%] overflow-visible"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <polyline
+            points={freehandPoints.map((point) => `${point.x * 100},${point.y * 100}`).join(" ")}
+            fill="none"
+            stroke={border}
+            strokeWidth={data.borderWidth}
+            strokeDasharray={freehandStrokeDash}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      )}
       {data.kind === "line" && (
         <div
-          className="line-face absolute [inset:0] [z-index:0] [width:100%] [height:100%] overflow-visible [pointer-events:none]"
-          aria-hidden="true"
+          className="line-face [pointer-events:none] absolute [inset:0] [z-index:0] [height:100%] [width:100%] overflow-visible"
+          style={{ transform: `rotate(${data.lineAngle ?? 0}deg)` }}
         >
           <span
             className="line-stroke absolute block [height:0] [transform:translateY(-50%)]"
@@ -264,16 +408,32 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
           />
           {data.lineArrow !== "none" && (
             <span
-              className="line-arrow absolute [top:50%] [width:0] [height:0] [transform:translateY(-50%)] [border-top:6px_solid_transparent] [border-bottom:6px_solid_transparent] [border-left:12px_solid] line-arrow-end [right:0]"
+              className="line-arrow line-arrow-end absolute [top:50%] [right:0] [height:0] [width:0] [transform:translateY(-50%)] [border-bottom:6px_solid_transparent] [border-left:12px_solid] [border-top:6px_solid_transparent]"
               style={{ borderLeftColor: lineStroke }}
             />
           )}
           {data.lineArrow === "double" && (
             <span
-              className="line-arrow absolute [top:50%] [width:0] [height:0] [transform:translateY(-50%)] [border-top:6px_solid_transparent] [border-bottom:6px_solid_transparent] [border-left:12px_solid] line-arrow-start [left:0] [transform:translateY(-50%)_rotate(180deg)]"
+              className="line-arrow line-arrow-start absolute [top:50%] [left:0] [height:0] [width:0] [transform:translateY(-50%)] [transform:translateY(-50%)_rotate(180deg)] [border-bottom:6px_solid_transparent] [border-left:12px_solid] [border-top:6px_solid_transparent]"
               style={{ borderLeftColor: lineStroke }}
             />
           )}
+          <Handle type="target" position={Position.Left} id="start" />
+          <Handle type="source" position={Position.Right} id="end" />
+          {selected &&
+            (["start", "midpoint", "end"] as const).map((control) => (
+              <button
+                key={control}
+                type="button"
+                className={`line-point-control line-point-control-${control} nodrag nopan`}
+                aria-label={`Move line ${control} point`}
+                onPointerDown={(event) => onLineControlPointerDown(event, control)}
+                onPointerMove={onLineControlPointerMove}
+                onPointerUp={onLineControlPointerEnd}
+                onPointerCancel={onLineControlPointerEnd}
+                onClick={(event) => event.stopPropagation()}
+              />
+            ))}
         </div>
       )}
       {data.kind === "line" && data.label && (
@@ -282,7 +442,7 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
           html={data.lineLabelHtml ?? false}
           editing={editing}
           label={`Label for ${data.kind}`}
-          className="line-label-box [width:max-content] [max-width:90%] [overflow-wrap:anywhere] [box-shadow:0_1px_3px_rgb(34_76_87_/_8%)] node-copy"
+          className="line-label-box node-copy [width:max-content] [max-width:90%] [overflow-wrap:anywhere] [box-shadow:0_1px_3px_rgb(34_76_87_/_8%)]"
           style={{
             background: rgba(fill, data.fillOpacity),
             borderColor: rgba(border, data.borderOpacity),
@@ -309,7 +469,7 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
       )}
       {data.kind === "diamond" && (
         <svg
-          className="diamond-face absolute [inset:0] [z-index:0] [width:100%] [height:100%] overflow-visible [pointer-events:none]"
+          className="diamond-face [pointer-events:none] absolute [inset:0] [z-index:0] [height:100%] [width:100%] overflow-visible"
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           aria-hidden="true"
@@ -327,7 +487,7 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
       )}
       {data.kind === "container" && data.borderWidth > 0 && (
         <svg
-          className="container-border absolute [inset:0] overflow-visible [pointer-events:none]"
+          className="container-border [pointer-events:none] absolute [inset:0] overflow-visible"
           aria-hidden="true"
           width="100%"
           height="100%"
@@ -348,10 +508,10 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
       )}
       {data.kind === "image" && (
         <div
-          className="image-media relative overflow-hidden [min-width:0] [min-height:0]"
+          className="image-media relative [min-height:0] [min-width:0] overflow-hidden"
           style={{
-            flex: `0 0 ${data.imageSize ?? 42}%`,
-            width: imageCentered ? `${data.imageSize ?? 42}%` : undefined,
+            flex: `0 0 ${data.imageSize ?? 100}%`,
+            width: imageCentered ? `${data.imageSize ?? 100}%` : undefined,
             minWidth: imageHorizontal ? 0 : undefined,
             minHeight: imageHorizontal ? undefined : 0,
             borderRadius: data.imageRadius ?? 4,
@@ -369,7 +529,7 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
           />
         </div>
       )}
-      {selected && (
+      {selected && data.kind !== "line" && (
         <NodeResizer
           minWidth={60}
           minHeight={32}
@@ -403,12 +563,8 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
           }}
         />
       )}
-      {data.kind === "line" ? (
-        <>
-          <Handle type="target" position={Position.Left} id="start" />
-          <Handle type="source" position={Position.Right} id="end" />
-        </>
-      ) : (
+      {data.kind !== "line" &&
+        data.kind !== "freehand" &&
         data.kind !== "text" &&
         connectionPointsFor(data.kind, data.connectionPoints).map((point) => (
           <Fragment key={point.id}>
@@ -425,9 +581,8 @@ export function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
               style={connectionPointStyle(point)}
             />
           </Fragment>
-        ))
-      )}
-      {data.kind !== "line" && !(data.kind === "image" && !data.label.trim()) && (
+        ))}
+      {data.kind !== "line" && data.kind !== "freehand" && !(data.kind === "image" && !data.label.trim()) && (
         <NodeLabelEditor
           value={data.label}
           html={data.html}
@@ -461,10 +616,7 @@ export function SmartEdge({
   const canvasColor = theme === "dark" ? "#171d20" : "#f7fafb";
   const stroke =
     theme === "export" ? (data?.stroke ?? "#27576b") : renderedColor(data?.stroke ?? "#27576b", canvasColor, 2.5);
-  const labelFill =
-    theme === "export"
-      ? (data?.labelFill ?? "#ffffff")
-      : renderedColor(data?.labelFill ?? "#ffffff", canvasColor, 1.35);
+  const labelFill = data?.labelFill ?? "#ffffff";
   const labelBorder =
     theme === "export"
       ? (data?.labelBorder ?? "#c9d9dd")
@@ -639,7 +791,7 @@ export function SmartEdge({
             }}
           >
             <span
-              className="edge-label-text inline-block [width:max-content] [max-width:none] [line-height:1.25] whitespace-pre-wrap [overflow-wrap:normal]"
+              className="edge-label-text inline-block [width:max-content] [max-width:none] [line-height:1.25] [overflow-wrap:normal] whitespace-pre-wrap"
               style={{
                 display: "inline-block",
                 width: "max-content",

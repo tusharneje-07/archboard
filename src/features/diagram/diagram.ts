@@ -53,7 +53,17 @@ const patchSchema = z.array(
   ]),
 );
 
-const shapeKinds = ["rectangle", "rounded", "ellipse", "diamond", "text", "image", "container", "line"] as const;
+const shapeKinds = [
+  "rectangle",
+  "rounded",
+  "ellipse",
+  "diamond",
+  "text",
+  "image",
+  "container",
+  "line",
+  "freehand",
+] as const;
 const transientFields = ["measured", "selected", "dragging"];
 
 const isRecord = (value: unknown): value is Metadata =>
@@ -87,7 +97,7 @@ function stripTransient(diagram: Diagram): Diagram {
 }
 
 function connectionPointIds(kind: unknown, value: unknown): Array<string> {
-  if (kind === "line" || kind === "text") {
+  if (kind === "line" || kind === "text" || kind === "freehand") {
     return [];
   }
   const count = value === 4 || value === 8 || value === 12 || value === 16 ? value : 4;
@@ -134,8 +144,8 @@ function handleError(
       ? null
       : `edge ${edge.id}: ${field} ${JSON.stringify(handle)} is invalid for line node ${node.id}; use "${expected}".`;
   }
-  if (node.data?.kind === "text") {
-    return `edge ${edge.id}: ${field} ${JSON.stringify(handle)} is invalid because text node ${node.id} has no handles.`;
+  if (node.data?.kind === "text" || node.data?.kind === "freehand") {
+    return `edge ${edge.id}: ${field} ${JSON.stringify(handle)} is invalid because ${node.data.kind} node ${node.id} has no handles.`;
   }
   const ids = connectionPointIds(node.data?.kind, node.data?.connectionPoints);
   const base = target ? handle.replace(/-target$/, "") : handle;

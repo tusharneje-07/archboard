@@ -1,19 +1,30 @@
-import { ArrowDown, Check, ChevronDown, FileText, Image as ImageIcon, Paperclip, Send, Square, X } from "lucide-react";
+import {
+  ArrowDown,
+  Check,
+  ChevronDown,
+  FileText,
+  Image as ImageIcon,
+  Paperclip,
+  Pipette,
+  Send,
+  Sparkles,
+  Square,
+  X,
+} from "lucide-react";
 import { marked } from "marked";
-import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent, ReactNode } from "react";
+import type { ChangeEvent, DragEvent, FormEvent, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { StickToBottomContext } from "use-stick-to-bottom";
 
 import { RichMarkdown } from "../../components/richText";
 import { Button } from "../../components/ui/Button";
-import { Textarea } from "../../components/ui/Textarea";
 import { useLatestValue } from "../../components/useLatestValue";
-
-const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-    event.preventDefault();
-    event.currentTarget.form?.requestSubmit();
-  }
-};
+import { ChatContainerContent } from "./ChatContainerContent";
+import { ChatContainerRoot } from "./ChatContainerRoot";
+import { ChatContainerScrollAnchor } from "./ChatContainerScrollAnchor";
+import { PromptInput } from "./PromptInput";
+import { PromptInputAction, PromptInputActions } from "./PromptInputActions";
+import { PromptInputTextarea } from "./PromptInputTextarea";
 
 export type ChatAttachment = {
   id: string;
@@ -22,6 +33,12 @@ export type ChatAttachment = {
   size: number;
   dataUrl: string;
   textContent?: string;
+};
+
+export type AssistantShapeMention = {
+  id: string;
+  name: string;
+  kind?: string;
 };
 
 export type ChatPart =
@@ -50,9 +67,14 @@ type AssistantChatProps = {
   busy: boolean;
   input: string;
   attachments: Array<ChatAttachment>;
+  shapeMentions: Array<AssistantShapeMention>;
+  shapeOptions: Array<AssistantShapeMention>;
+  shapePicking: boolean;
   error: string;
   onInputChange: (value: string) => void;
   onAttachmentsChange: (attachments: Array<ChatAttachment>) => void;
+  onToggleShapePicking: () => void;
+  onSelectShapeMention: (shape: AssistantShapeMention) => void;
   onSend: (text: string, attachments: Array<ChatAttachment>) => void;
   onStop: () => void;
 };
@@ -62,6 +84,7 @@ function TooltipIconButton({
   children,
   onClick,
   disabled,
+  pressed,
   className = "",
   type = "button",
 }: {
@@ -69,6 +92,7 @@ function TooltipIconButton({
   children: ReactNode;
   onClick: () => void;
   disabled?: boolean;
+  pressed?: boolean;
   className?: string;
   type?: "button" | "submit";
 }) {
@@ -76,14 +100,15 @@ function TooltipIconButton({
     <Button
       variant="bare"
       type={type === "submit" ? "submit" : "button"}
-      className={`assistant-tooltip-button motion-reduce:[transition:none] relative [display:inline-grid] [width:32px] [height:32px] [flex:0_0_32px] [place-items:center] [padding:0] [color:#607780] [background:transparent] [border:1px_solid_transparent] [border-radius:7px] cursor-pointer disabled:[opacity:0.45] disabled:cursor-not-allowed focus-visible:[outline:2px_solid_#78bcc6] focus-visible:[outline-offset:2px] ${className}`}
+      className={`assistant-tooltip-button relative [display:inline-grid] [height:32px] [width:32px] [flex:0_0_32px] cursor-pointer [place-items:center] [border-radius:var(--ui-radius)] [padding:0] [color:#607780] [background:transparent] [border:1px_solid_transparent] focus-visible:[outline:2px_solid_#78bcc6] focus-visible:[outline-offset:2px] disabled:cursor-not-allowed disabled:[opacity:0.45] motion-reduce:[transition:none] ${className}`}
       aria-label={label}
+      {...(pressed === undefined ? {} : { "aria-pressed": pressed })}
       onClick={onClick}
       disabled={disabled}
     >
       {children}
       <span
-        className="assistant-tooltip absolute [z-index:8] [right:0] [bottom:calc(100%_+_7px)] [width:max-content] [max-width:220px] [padding:6px_8px] [color:#fff] [background:#203b45] [border-radius:5px] [box-shadow:0_3px_10px_rgb(23_49_61_/_18%)] [font-size:10px] font-medium [line-height:1.3] [opacity:0] [pointer-events:none] [transform:translateY(3px)] [transition:opacity_0.12s,_transform_0.12s]"
+        className="assistant-tooltip [pointer-events:none] absolute [right:0] [bottom:calc(100%_+_7px)] [z-index:8] [width:max-content] [max-width:220px] [transform:translateY(3px)] [border-radius:var(--ui-radius)] [padding:6px_8px] [font-size:10px] [line-height:1.3] font-medium [color:#fff] [opacity:0] [box-shadow:0_3px_10px_rgb(23_49_61_/_18%)] [background:#203b45] [transition:opacity_0.12s,_transform_0.12s]"
         role="tooltip"
       >
         {label}
@@ -105,17 +130,17 @@ function AttachmentPreview({ attachment, onRemove }: { attachment: ChatAttachmen
   const isImage = attachment.mimeType.startsWith("image/");
   return (
     <div
-      className={`assistant-attachment relative flex [width:150px] [min-width:150px] [height:48px] items-center gap-2 [padding:5px_7px] [background:#f7fafb] [border:1px_solid_#e1e9eb] [border-radius:7px] ${isImage ? "image" : "file"}`}
+      className={`assistant-attachment relative flex [height:48px] [width:150px] [min-width:150px] items-center gap-2 [border-radius:var(--ui-radius)] [padding:5px_7px] [background:#f7fafb] [border:1px_solid_#e1e9eb] ${isImage ? "image" : "file"}`}
     >
       {isImage ? (
         <img src={attachment.dataUrl} alt={attachment.name} />
       ) : (
-        <span className="assistant-file-icon grid [width:32px] [height:32px] [flex:0_0_32px] [place-items:center] [color:#347987] [background:#e8f3f4] [border-radius:5px]">
+        <span className="assistant-file-icon grid [height:32px] [width:32px] [flex:0_0_32px] [place-items:center] [border-radius:var(--ui-radius)] [color:#347987] [background:#e8f3f4]">
           <FileText size={17} />
         </span>
       )}
       <span
-        className="assistant-attachment-name grid [min-width:0] flex-1 gap-0.5 overflow-hidden [color:#36545e] [font-size:9px] font-semibold [text-overflow:ellipsis] whitespace-nowrap"
+        className="assistant-attachment-name grid [min-width:0] flex-1 gap-0.5 overflow-hidden [font-size:9px] font-semibold [text-overflow:ellipsis] whitespace-nowrap [color:#36545e]"
         title={attachment.name}
       >
         {attachment.name}
@@ -144,7 +169,7 @@ function PartImage({ data, mimeType, alt = "Diagram attachment" }: { data: strin
   const src = data.startsWith("data:") ? data : `data:${mimeType};base64,${data}`;
   return (
     <a
-      className="assistant-image-preview relative block [width:min(100%,_300px)] [margin:4px_0_10px] overflow-hidden [background:#f4f8f9] [border:1px_solid_#dce7e9] [border-radius:7px]"
+      className="assistant-image-preview relative [margin:4px_0_10px] block [width:min(100%,_300px)] overflow-hidden [border-radius:var(--ui-radius)] [background:#f4f8f9] [border:1px_solid_#dce7e9]"
       href={src}
       target="_blank"
       rel="noreferrer"
@@ -163,11 +188,11 @@ function ToolCallCard({ part }: { part: Extract<ChatPart, { type: "tool-call" }>
   const status = part.status ?? "done";
   return (
     <details
-      className={`assistant-tool-card overflow-hidden [color:#4d666e] [background:#fff] [border:1px_solid_#e3ebed] [border-radius:7px] ${status}`}
+      className={`assistant-tool-card overflow-hidden [border-radius:var(--ui-radius)] [color:#4d666e] [background:#fff] [border:1px_solid_#e3ebed] ${status}`}
       open={status === "running" || status === "error"}
     >
       <summary>
-        <span className="assistant-tool-status-dot [width:7px] [height:7px] [border-radius:50%] [background:#4b9b71]" />
+        <span className="assistant-tool-status-dot [height:7px] [width:7px] [border-radius:50%] [background:#4b9b71]" />
         <span>{status === "running" ? `${title}…` : status === "error" ? `${title} failed` : title}</span>
         <ChevronDown size={14} />
       </summary>
@@ -176,7 +201,7 @@ function ToolCallCard({ part }: { part: Extract<ChatPart, { type: "tool-call" }>
         {part.result?.map((result) =>
           result.type === "text" ? (
             <div
-              className={`assistant-tool-result [max-height:160px] overflow-auto [color:#5b737a] [font-size:10px] [line-height:1.5] whitespace-pre-wrap ${status === "error" ? "error" : ""}`}
+              className={`assistant-tool-result [max-height:160px] overflow-auto [font-size:10px] [line-height:1.5] whitespace-pre-wrap [color:#5b737a] ${status === "error" ? "error" : ""}`}
               key={partKey(result)}
             >
               {result.text}
@@ -186,7 +211,7 @@ function ToolCallCard({ part }: { part: Extract<ChatPart, { type: "tool-call" }>
           ) : null,
         )}
         {!part.result?.length && status === "running" && (
-          <span className="assistant-tool-wait [color:#809297] [font-size:10px]">Working…</span>
+          <span className="assistant-tool-wait [font-size:10px] [color:#809297]">Working…</span>
         )}
       </div>
     </details>
@@ -235,16 +260,16 @@ function MessageParts({ parts }: { parts: Array<ChatPart> }) {
     }
   }
   return (
-    <div className="assistant-message-parts [color:#294650] [font-size:12px] [line-height:1.65] [overflow-wrap:anywhere]">
+    <div className="assistant-message-parts [font-size:12px] [line-height:1.65] [overflow-wrap:anywhere] [color:#294650]">
       {groups.map((group) => {
         if (group.type === "tools") {
           return (
             <details
-              className="assistant-tool-group overflow-hidden [color:#4d666e] [background:#f8fafb] [border:1px_solid_#e3ebed] [border-radius:7px] [margin:0_0_12px]"
+              className="assistant-tool-group [margin:0_0_12px] overflow-hidden [border-radius:var(--ui-radius)] [color:#4d666e] [background:#f8fafb] [border:1px_solid_#e3ebed]"
               key={`tools-${group.parts[0].id}`}
             >
               <summary>
-                <span className="assistant-tool-group-mark grid [width:19px] [height:19px] [place-items:center] [color:#397b60] [background:#e7f3ed] [border-radius:50%]">
+                <span className="assistant-tool-group-mark grid [height:19px] [width:19px] [place-items:center] [border-radius:50%] [color:#397b60] [background:#e7f3ed]">
                   <Check size={12} />
                 </span>
                 {group.parts.length === 1 ? "Used 1 tool" : `Used ${group.parts.length} tools`}
@@ -265,11 +290,11 @@ function MessageParts({ parts }: { parts: Array<ChatPart> }) {
         if (part.type === "reasoning") {
           return (
             <details
-              className="assistant-reasoning overflow-hidden [color:#4d666e] [background:#f8fafb] [border:1px_solid_#e3ebed] [border-radius:7px] [margin:0_0_10px]"
+              className="assistant-reasoning [margin:0_0_10px] overflow-hidden [border-radius:var(--ui-radius)] [color:#4d666e] [background:#f8fafb] [border:1px_solid_#e3ebed]"
               key={partKey(part)}
             >
               <summary>
-                <span className="assistant-reasoning-mark [color:#758e94] [font-size:14px]">✳</span>Reasoning
+                <span className="assistant-reasoning-mark [font-size:14px] [color:#758e94]">✳</span>Reasoning
                 <ChevronDown size={14} />
               </summary>
               <div>
@@ -291,7 +316,7 @@ function MessageParts({ parts }: { parts: Array<ChatPart> }) {
         if (part.type === "file") {
           return part.dataUrl ? (
             <a
-              className="assistant-message-file flex [min-width:0] items-center [gap:9px] [padding:8px_10px] [color:#47616a] [background:#fff] [border:1px_solid_#dce7e9] rounded-md [font-size:10px] [text-decoration:none] hover:[border-color:#a8d0d6]"
+              className="assistant-message-file flex [min-width:0] items-center [gap:9px] [border-radius:var(--ui-radius)] [padding:8px_10px] [font-size:10px] [color:#47616a] [background:#fff] [border:1px_solid_#dce7e9] [text-decoration:none] hover:[border-color:#a8d0d6]"
               href={part.dataUrl}
               download={part.name}
               key={partKey(part)}
@@ -307,7 +332,7 @@ function MessageParts({ parts }: { parts: Array<ChatPart> }) {
             </a>
           ) : (
             <div
-              className="assistant-message-file flex [min-width:0] items-center [gap:9px] [padding:8px_10px] [color:#47616a] [background:#fff] [border:1px_solid_#dce7e9] rounded-md [font-size:10px] [text-decoration:none] hover:[border-color:#a8d0d6]"
+              className="assistant-message-file flex [min-width:0] items-center [gap:9px] [border-radius:var(--ui-radius)] [padding:8px_10px] [font-size:10px] [color:#47616a] [background:#fff] [border:1px_solid_#dce7e9] [text-decoration:none] hover:[border-color:#a8d0d6]"
               key={partKey(part)}
             >
               <FileText size={15} />
@@ -339,30 +364,24 @@ export function AssistantChat({
   busy,
   input,
   attachments,
+  shapeMentions,
+  shapeOptions,
+  shapePicking,
   error,
   onInputChange,
   onAttachmentsChange,
+  onToggleShapePicking,
+  onSelectShapeMention,
   onSend,
   onStop,
 }: AssistantChatProps) {
-  const viewportRef = useRef<HTMLDivElement>(null);
+  const chatContainerRef = useRef<StickToBottomContext | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragActive, setDragActive] = useState(false);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [attachmentError, setAttachmentError] = useState("");
-  const wasAtBottom = useRef(true);
   const latestAssistantIndex = messages.map((message) => message.role).lastIndexOf("assistant");
   const hasLatestAssistant = latestAssistantIndex === messages.length - 1 && !busy;
-
-  useEffect(() => {
-    const viewport = viewportRef.current;
-    if (!viewport) {
-      return;
-    }
-    if (wasAtBottom.current) {
-      viewport.scrollTo({ top: viewport.scrollHeight, behavior: "smooth" });
-    }
-  }, []);
 
   const handleFiles = async (files: FileList | Array<File>) => {
     const next: Array<ChatAttachment> = [];
@@ -452,12 +471,15 @@ export function AssistantChat({
       document.removeEventListener("drop", onDropDocument);
     };
   }, []);
-  const onSubmit = (event: FormEvent) => {
-    event.preventDefault();
+  const submitPrompt = () => {
     if (busy || (!input.trim() && attachments.length === 0)) {
       return;
     }
     onSend(input, attachments);
+  };
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    submitPrompt();
   };
 
   const suggestions = messages.length === 0 ? starterPrompts : followUpPrompts;
@@ -465,96 +487,101 @@ export function AssistantChat({
     <div
       className={`assistant-thread relative flex [min-height:0] flex-1 flex-col [background:#fff] ${dragActive ? "drag-active" : ""}`}
     >
-      <div
-        className="assistant-thread-viewport motion-reduce:[scroll-behavior:auto] relative [min-height:0] flex-1 overflow-auto [overscroll-behavior:contain] [padding:22px_18px_18px] [scroll-behavior:smooth]"
-        ref={viewportRef}
+      <ChatContainerRoot
+        className="assistant-thread-viewport relative [min-height:0] flex-1 overflow-auto [overscroll-behavior:contain] [scroll-behavior:smooth] [padding:22px_18px_18px] motion-reduce:[scroll-behavior:auto]"
+        contextRef={chatContainerRef}
         onScroll={(event) => {
           const viewport = event.currentTarget;
           const distanceToBottom = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
-          wasAtBottom.current = distanceToBottom < 100;
           setShowScrollButton(distanceToBottom > 160);
         }}
         aria-live="polite"
       >
-        {messages.length === 0 && (
-          <div className="assistant-welcome flex [min-height:100%] flex-col items-center justify-center [padding:16px_4px_34px] text-center">
-            <span className="assistant-welcome-mark grid [width:42px] [height:42px] [place-items:center] [color:#176b7d] [background:#eaf5f6] [border:1px_solid_#d6ebed] [border-radius:13px]">
-              <ImageIcon size={18} />
-            </span>
-            <h2>What are you designing?</h2>
-            <p>Explore your architecture, refine the layout, or ask for a diagram edit.</p>
-            <div className="assistant-suggestions flex [width:100%] flex-wrap justify-center gap-2 mt-5">
-              {suggestions.map((prompt) => (
+        <ChatContainerContent>
+          {messages.length === 0 && (
+            <div className="assistant-welcome flex [min-height:100%] flex-col items-center justify-center [padding:16px_4px_34px] text-center">
+              <span className="assistant-welcome-mark grid [height:42px] [width:42px] [place-items:center] [border-radius:var(--ui-radius)] [color:#176b7d] [background:#eaf5f6] [border:1px_solid_#d6ebed]">
+                <ImageIcon size={18} />
+              </span>
+              <h2>What are you designing?</h2>
+              <p>Explore your architecture, refine the layout, or ask for a diagram edit.</p>
+              <div className="assistant-suggestions mt-5 flex [width:100%] flex-wrap justify-center gap-2">
+                {suggestions.map((prompt) => (
+                  <Button variant="bare" type="button" key={prompt} onClick={() => onSend(prompt, [])}>
+                    {prompt}
+                    <span>↗</span>
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+          {messages.map((message) => (
+            <article
+              key={message.id}
+              className={`assistant-message [margin:0_0_20px] [max-width:100%] ${message.role}`}
+            >
+              <div className="assistant-message-meta [margin:0_0_6px] flex items-center [gap:7px] [font-size:10px] font-bold [letter-spacing:0.035em] [color:#74888e]">
+                <span>{message.role === "user" ? "You" : "Archboard assistant"}</span>
+              </div>
+              <MessageParts parts={message.parts} />
+              {message.status && (
+                <small className="assistant-interrupted mt-1.5 block [font-size:10px] [line-height:1.5] [color:#8a6767]">
+                  {message.status}
+                </small>
+              )}
+            </article>
+          ))}
+          {busy && (
+            <div
+              className="assistant-working [margin:4px_0_14px] flex items-center gap-2 [font-size:11px] [color:#60777e]"
+              role="status"
+            >
+              <span className="assistant-working-indicator [height:7px] [width:7px] [animation:assistant-pulse_1.2s_ease-in-out_infinite] [border-radius:50%] [background:#3e91a0] motion-reduce:[animation:none]" />
+              Thinking through your diagram…{" "}
+              <Button variant="bare" type="button" onClick={onStop}>
+                Stop
+              </Button>
+            </div>
+          )}
+          {hasLatestAssistant && (
+            <section
+              className="assistant-followups [margin:-2px_0_15px] mt-5 flex [width:100%] flex-wrap justify-start gap-2"
+              aria-label="Suggested follow-up prompts"
+            >
+              {followUpPrompts.map((prompt) => (
                 <Button variant="bare" type="button" key={prompt} onClick={() => onSend(prompt, [])}>
                   {prompt}
-                  <span>↗</span>
                 </Button>
               ))}
-            </div>
-          </div>
-        )}
-        {messages.map((message) => (
-          <article key={message.id} className={`assistant-message [max-width:100%] [margin:0_0_20px] ${message.role}`}>
-            <div className="assistant-message-meta flex items-center [gap:7px] [margin:0_0_6px] [color:#74888e] [font-size:10px] font-bold [letter-spacing:0.035em]">
-              <span>{message.role === "user" ? "You" : "Archboard assistant"}</span>
-            </div>
-            <MessageParts parts={message.parts} />
-            {message.status && (
-              <small className="assistant-interrupted block mt-1.5 [color:#8a6767] [font-size:10px] [line-height:1.5]">
-                {message.status}
-              </small>
-            )}
-          </article>
-        ))}
-        {busy && (
-          <div
-            className="assistant-working flex items-center gap-2 [margin:4px_0_14px] [color:#60777e] [font-size:11px]"
-            role="status"
-          >
-            <span className="assistant-working-indicator motion-reduce:[animation:none] [width:7px] [height:7px] [border-radius:50%] [background:#3e91a0] [animation:assistant-pulse_1.2s_ease-in-out_infinite]" />
-            Thinking through your diagram…{" "}
-            <Button variant="bare" type="button" onClick={onStop}>
-              Stop
-            </Button>
-          </div>
-        )}
-        {hasLatestAssistant && (
-          <section
-            className="assistant-followups flex [width:100%] flex-wrap justify-start gap-2 mt-5 [margin:-2px_0_15px]"
-            aria-label="Suggested follow-up prompts"
-          >
-            {followUpPrompts.map((prompt) => (
-              <Button variant="bare" type="button" key={prompt} onClick={() => onSend(prompt, [])}>
-                {prompt}
-              </Button>
-            ))}
-          </section>
-        )}
-        {error && (
-          <p
-            className="assistant-error [margin:0] [padding:8px_16px] [color:#a32828] [background:#fff3f1] [font-size:12px]"
-            role="alert"
-          >
-            {error}
-          </p>
-        )}
-      </div>
+            </section>
+          )}
+          {error && (
+            <p
+              className="assistant-error [margin:0] [padding:8px_16px] [font-size:12px] [color:#a32828] [background:#fff3f1]"
+              role="alert"
+            >
+              {error}
+            </p>
+          )}
+          <ChatContainerScrollAnchor />
+        </ChatContainerContent>
+      </ChatContainerRoot>
       {showScrollButton && (
         <TooltipIconButton
           className="assistant-scroll-bottom absolute [right:16px] [bottom:116px] [z-index:2] [box-shadow:0_2px_9px_rgb(23_49_61_/_14%)]"
           label="Scroll to latest message"
-          onClick={() => viewportRef.current?.scrollTo({ top: viewportRef.current.scrollHeight, behavior: "smooth" })}
+          onClick={() => void chatContainerRef.current?.scrollToBottom({ animation: "smooth" })}
         >
           <ArrowDown size={16} />
         </TooltipIconButton>
       )}
       {dragActive && (
-        <div className="assistant-drop-overlay absolute [z-index:4] [inset:8px] grid [place-items:center] [color:#176b7d] [background:rgb(234_245_246_/_94%)] [border:2px_dashed_#79b8c2] [border-radius:10px] [font-size:13px] [font-weight:650] [pointer-events:none]">
+        <div className="assistant-drop-overlay [pointer-events:none] absolute [inset:8px] [z-index:4] grid [place-items:center] [border-radius:var(--ui-radius)] [font-size:13px] [font-weight:650] [color:#176b7d] [background:rgb(234_245_246_/_94%)] [border:2px_dashed_#79b8c2]">
           Drop images or text files to attach
         </div>
       )}
       <form
-        className="assistant-compose grid [flex:0_0_auto] gap-2 [padding:10px_13px_8px] [border-top:1px_solid_#e8eef0] [background:#fff]"
+        className="assistant-compose grid [flex:0_0_auto] gap-2 [padding:10px_13px_8px] [background:#fff] [border-top:1px_solid_#e8eef0]"
         onSubmit={onSubmit}
       >
         {attachments.length > 0 && (
@@ -573,58 +600,83 @@ export function AssistantChat({
         )}
         {attachmentError && (
           <p
-            className="assistant-attachment-error [margin:0_2px] [color:#a33a3a] [font-size:10px] [line-height:1.4]"
+            className="assistant-attachment-error [margin:0_2px] [font-size:10px] [line-height:1.4] [color:#a33a3a]"
             role="alert"
           >
             {attachmentError}
           </p>
         )}
-        <div className="assistant-compose-box grid [grid-template-columns:minmax(0,_1fr)_auto] [align-items:end] [gap:5px] [padding:7px] [background:#fff] [border:1px_solid_#d4e0e3] [border-radius:10px] [transition:border-color_0.15s,_box-shadow_0.15s] focus-within:[border-color:#70b4bf] focus-within:[box-shadow:0_0_0_3px_rgb(23_107_125_/_9%)]">
-          <Textarea
-            aria-label="Message"
-            placeholder="Message the assistant…"
-            value={input}
-            onChange={(event) => onInputChange(event.target.value)}
-            onKeyDown={onKeyDown}
-            rows={1}
-          />
-          <div className="assistant-compose-actions flex items-center [gap:5px] [padding-bottom:1px]">
-            <TooltipIconButton
-              label="Attach image or text file"
-              onClick={() => fileRef.current?.click()}
-              disabled={busy}
-            >
-              <Paperclip size={17} />
-            </TooltipIconButton>
-            <input
-              ref={fileRef}
-              className="assistant-file-input hidden"
-              type="file"
-              accept="image/*,.txt,.md,.markdown,.json,.csv,.xml,.yaml,.yml,.log,.ts,.tsx,.js,.jsx,.css,.html,.sql"
-              multiple
-              onChange={onFileInput}
+        {shapePicking && (
+          <p className="assistant-shape-pick-hint" role="status">
+            Click a shape on the canvas to add it to your prompt.
+          </p>
+        )}
+        <PromptInput
+          className="assistant-prompt-kit"
+          value={input}
+          onValueChange={onInputChange}
+          onSubmit={submitPrompt}
+          maxHeight={140}
+          isLoading={busy}
+        >
+          <div className="assistant-compose-box grid [grid-template-columns:minmax(0,_1fr)_auto] [align-items:end] [gap:5px] [border-radius:var(--ui-radius)] [padding:7px] [background:#fff] [border:1px_solid_#d4e0e3] [transition:border-color_0.15s,_box-shadow_0.15s] focus-within:[border-color:#70b4bf] focus-within:[box-shadow:0_0_0_3px_rgb(23_107_125_/_9%)]">
+            <PromptInputTextarea
+              aria-label="Message"
+              placeholder="Message the assistant…"
+              highlightedTerms={shapeMentions.map((mention) => mention.name)}
+              shapeOptions={shapeOptions}
+              onSelectShape={onSelectShapeMention}
             />
-            {busy ? (
-              <TooltipIconButton
-                className="assistant-send-button [color:#fff] [background:#176b7d] [border-color:#176b7d] disabled:[color:#f4f7f7] disabled:[background:#a8b9bd] disabled:[border-color:#a8b9bd] stop"
-                label="Stop response"
-                onClick={onStop}
+            <PromptInputActions className="assistant-compose-actions flex items-center [gap:5px] [padding-bottom:1px]">
+              <PromptInputAction
+                label="Attach image or text file"
+                onClick={() => fileRef.current?.click()}
+                disabled={busy}
               >
-                <Square size={13} fill="currentColor" />
-              </TooltipIconButton>
-            ) : (
-              <TooltipIconButton
-                type="submit"
-                className="assistant-send-button [color:#fff] [background:#176b7d] [border-color:#176b7d] disabled:[color:#f4f7f7] disabled:[background:#a8b9bd] disabled:[border-color:#a8b9bd]"
-                label="Send message"
-                onClick={() => {}}
-                disabled={!input.trim() && attachments.length === 0}
+                <Paperclip size={17} />
+              </PromptInputAction>
+              <input
+                ref={fileRef}
+                className="assistant-file-input hidden"
+                type="file"
+                accept="image/*,.txt,.md,.markdown,.json,.csv,.xml,.yaml,.yml,.log,.ts,.tsx,.js,.jsx,.css,.html,.sql"
+                multiple
+                onChange={onFileInput}
+              />
+              <PromptInputAction
+                className={`assistant-shape-picker${shapePicking ? " active" : ""}`}
+                label={shapePicking ? "Click a shape on the canvas" : "Mention a shape from the canvas"}
+                onClick={onToggleShapePicking}
+                disabled={busy}
+                pressed={shapePicking}
               >
-                <Send size={16} />
-              </TooltipIconButton>
-            )}
+                <span className="assistant-shape-picker-icon">
+                  <Pipette size={16} />
+                  <Sparkles size={9} />
+                </span>
+              </PromptInputAction>
+              {busy ? (
+                <PromptInputAction
+                  className="assistant-send-button stop [border-color:#176b7d] [color:#fff] [background:#176b7d] disabled:[border-color:#a8b9bd] disabled:[color:#f4f7f7] disabled:[background:#a8b9bd]"
+                  label="Stop response"
+                  onClick={onStop}
+                >
+                  <Square size={13} fill="currentColor" />
+                </PromptInputAction>
+              ) : (
+                <PromptInputAction
+                  type="submit"
+                  className="assistant-send-button [border-color:#176b7d] [color:#fff] [background:#176b7d] disabled:[border-color:#a8b9bd] disabled:[color:#f4f7f7] disabled:[background:#a8b9bd]"
+                  label="Send message"
+                  onClick={() => {}}
+                  disabled={!input.trim() && attachments.length === 0}
+                >
+                  <Send size={16} />
+                </PromptInputAction>
+              )}
+            </PromptInputActions>
           </div>
-        </div>
+        </PromptInput>
       </form>
     </div>
   );

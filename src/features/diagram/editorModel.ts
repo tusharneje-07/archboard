@@ -353,12 +353,12 @@ export const baseData = (kind: ShapeKind, label?: string): NodeData => ({
       : kind === "text"
         ? "Annotation"
         : kind === "image"
-          ? "Image annotation"
-          : kind === "line"
+          ? ""
+          : kind === "line" || kind === "freehand"
             ? ""
             : "Component"),
   html: false,
-  fill: kind === "container" ? "#F8FAFC" : "#DDF4FF",
+  fill: kind === "freehand" ? "transparent" : kind === "container" ? "#F8FAFC" : "#DDF4FF",
   border: kind === "container" ? "#597080" : "#5B9DBB",
   textColor: "#173746",
   borderWidth: 1,
@@ -379,10 +379,10 @@ export const baseData = (kind: ShapeKind, label?: string): NodeData => ({
   lineHeight: 1.35,
   layout: kind === "container" ? "grid" : "free",
   connectionPoints: 4,
-  imageUrl: "https://placehold.co/640x360/e8f7f8/176b7d?text=Image",
-  imagePosition: "left",
+  imageUrl: "https://placehold.co/640x360/e8f7f8/176b7d?text=Upload%20Image",
+  imagePosition: "center",
   imageFit: "contain",
-  imageSize: 42,
+  imageSize: 100,
   imageOpacity: 100,
   imageRadius: 4,
   lineArrow: "single",
@@ -477,7 +477,7 @@ function diamondConnectionPoints(count: ConnectionPointCount): Array<ConnectionP
   });
 }
 export function connectionPointsFor(kind: ShapeKind, value?: number): Array<ConnectionPoint> {
-  if (kind === "line" || kind === "text") {
+  if (kind === "line" || kind === "text" || kind === "freehand") {
     return [];
   }
   const count = connectionPointCount(value);

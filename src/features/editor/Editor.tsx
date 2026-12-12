@@ -3,8 +3,6 @@ import type { Connection, Edge, Node, Viewport } from "@xyflow/react";
 import {
   addEdge,
   Background,
-  Controls,
-  MiniMap,
   ReactFlow,
   reconnectEdge,
   SelectionMode,
@@ -20,39 +18,37 @@ import {
   AlignVerticalJustifyCenter,
   AlignVerticalJustifyEnd,
   AlignVerticalJustifyStart,
-  Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Code2,
   Copy,
   Download,
   FileJson,
   Hand,
-  Home,
   Link2,
   Maximize2,
-  MessageCircle,
   Minus,
   MousePointer2,
   PanelRight,
-  Pencil,
   Plus,
   Presentation as PresentationIcon,
-  Redo2,
   RefreshCw,
+  Share2,
   Settings2,
-  Square,
   Trash2,
-  Undo2,
   Upload,
   X,
 } from "lucide-react";
 import md5 from "md5";
-import type { MouseEvent as ReactMouseEvent } from "react";
+import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { z } from "zod";
+
+import { NounProjectAiIcon } from "@/components/ui/NounProjectAiIcon";
 
 import { logger } from "../../../scripts/logger.mjs";
 import { Button } from "../../components/ui/Button";
@@ -65,18 +61,17 @@ import { useLatestValue } from "../../components/useLatestValue";
 import { isDomNode, isElement } from "../../lib/dom";
 import type { Metadata } from "../../lib/validation";
 import { isError, isRecord } from "../../lib/validation";
+import type { AssistantShapeMention } from "../assistant/AssistantChat";
 import { AssistantPanel } from "../assistant/AssistantPanel";
 import { useAssistantChat } from "../assistant/useAssistantChat";
 import type { DiagramReference } from "../diagram/diagram";
 import { applyDiagramPatch, diagramSchema, readDiagram } from "../diagram/diagram";
 import { edgeTypes, nodeTypes } from "../diagram/diagramNodeTypes";
-import { shapeOptions } from "../diagram/diagramShapes";
 import {
   absoluteNodePosition,
   baseData,
   collectDescendantNodeIds,
   connectionPointCount,
-  findContainingFrame,
   normalizeDiagramEdges,
   normalizeDiagramNodes,
   normalizeDiamondNode,
@@ -119,9 +114,13 @@ import {
   writeInspectorScrollPositions,
   writeInspectorTab,
 } from "../projects/projectStorage";
-import { renderedPaint, useRenderedTheme } from "../themes/renderedColors";
+import { useRenderedTheme } from "../themes/renderedColors";
+import { readCanvasGridPreference, writeCanvasGridPreference } from "./canvasPreferences";
+import { CanvasToolbar, canvasToolShortcuts } from "./CanvasToolbar";
+import type { CanvasTool, PencilSettings } from "./CanvasToolbar";
 import type { NodeUpdate } from "./InspectorPanels";
 import { AppearancePanel, ConnectorPanel, Field, Layers, TextPanel, ThemePanel } from "./InspectorPanels";
+import { WorkspaceMenu } from "./WorkspaceMenu";
 
 const safeMermaidId = (id: string, index: number) => {
   const clean = id.replaceAll(/[^A-Za-z0-9_]/g, "_");
@@ -151,6 +150,8 @@ const parseDiagramJson = (source: string) => {
     edges: normalizeDiagramEdges(value.edges),
   };
 };
+
+const LIVE_JSON_APPLY_DELAY_MS = 350;
 
 const mermaidDiagram = (nodes: Array<Node<NodeData>>, edges: Array<Edge<EdgeData>>) => {
   const ids = new Map(nodes.map((node, index) => [node.id, safeMermaidId(node.id, index)]));
@@ -221,7 +222,7 @@ function ReferenceImageLayer({
   return (
     <ViewportPortal>
       <img
-        className="diagram-reference-layer block [max-width:none] [max-height:none] [border:0] [pointer-events:none] select-none"
+        className="diagram-reference-layer [pointer-events:none] block [max-height:none] [max-width:none] select-none [border:0]"
         src={reference.src}
         alt=""
         draggable={false}
@@ -279,6 +280,87 @@ function required<T>(value: T | null | undefined, message: string): NonNullable<
   return value;
 }
 
+type CanvasPoint = { x: number; y: number };
+type DrawingGesture = {
+  pointerId: number;
+  tool: CanvasTool;
+  flowStart: CanvasPoint;
+  flowEnd: CanvasPoint;
+  screenStart: CanvasPoint;
+  screenEnd: CanvasPoint;
+  constrain: boolean;
+  flowPoints?: Array<CanvasPoint>;
+  screenPoints?: Array<CanvasPoint>;
+  pencil?: PencilSettings;
+};
+type ShapePlacement = {
+  width?: number;
+  height?: number;
+  lineArrow?: "none" | "single";
+  lineAngle?: number;
+  freehand?: {
+    points: Array<CanvasPoint>;
+    color: string;
+    thickness: number;
+    style: PencilSettings["style"];
+  };
+};
+
+function snapDrawingPoint(point: CanvasPoint, shouldSnap: boolean): CanvasPoint {
+  return shouldSnap ? { x: Math.round(point.x / 16) * 16, y: Math.round(point.y / 16) * 16 } : point;
+}
+
+function drawingPreviewStyle(gesture: DrawingGesture): CSSProperties {
+  if (gesture.tool === "pencil") {
+    return {};
+  }
+  const deltaX = gesture.screenEnd.x - gesture.screenStart.x;
+  const deltaY = gesture.screenEnd.y - gesture.screenStart.y;
+  if (gesture.tool === "arrow" || gesture.tool === "line") {
+    const length = Math.max(16, Math.hypot(deltaX, deltaY));
+    const rawAngle = Math.atan2(deltaY, deltaX);
+    const angle = gesture.constrain ? Math.round(rawAngle / (Math.PI / 4)) * (Math.PI / 4) : rawAngle;
+    return {
+      left: (gesture.screenStart.x + gesture.screenEnd.x - length) / 2,
+      top: (gesture.screenStart.y + gesture.screenEnd.y) / 2,
+      width: length,
+      transform: `rotate(${(angle * 180) / Math.PI}deg)`,
+    };
+  }
+  const width = Math.abs(deltaX);
+  const height = Math.abs(deltaY);
+  const size = gesture.tool === "diamond" || gesture.constrain ? Math.max(width, height, 8) : undefined;
+  const center = {
+    x: (gesture.screenStart.x + gesture.screenEnd.x) / 2,
+    y: (gesture.screenStart.y + gesture.screenEnd.y) / 2,
+  };
+  return {
+    left: size === undefined ? Math.min(gesture.screenStart.x, gesture.screenEnd.x) : center.x - size / 2,
+    top: size === undefined ? Math.min(gesture.screenStart.y, gesture.screenEnd.y) : center.y - size / 2,
+    width: Math.max(size ?? width, 8),
+    height: Math.max(size ?? height, 8),
+  };
+}
+
+function drawingPreviewPoints(gesture: DrawingGesture): Array<CanvasPoint> {
+  const points = [...(gesture.screenPoints ?? [gesture.screenStart])];
+  const lastPoint = points.at(-1);
+  if (!lastPoint || Math.hypot(gesture.screenEnd.x - lastPoint.x, gesture.screenEnd.y - lastPoint.y) > 0.01) {
+    points.push(gesture.screenEnd);
+  }
+  return points;
+}
+
+function pencilStrokeDash(style: PencilSettings["style"], thickness: number): string | undefined {
+  if (style === "dotted") {
+    return `${Math.max(1, thickness)} ${Math.max(2, thickness * 2.2)}`;
+  }
+  if (style === "dashed") {
+    return `${Math.max(5, thickness * 4)} ${Math.max(4, thickness * 3)}`;
+  }
+  return undefined;
+}
+
 export function Editor({
   project,
   profileHash,
@@ -293,11 +375,19 @@ export function Editor({
   const renderedTheme = useRenderedTheme();
   const documentTitleInputRef = useInitialFocus<HTMLInputElement>();
   const setEditingNodeId = useDiagram((s) => s.setEditingNodeId);
-  const [rightTab, setRightTab] = useState<"inspector" | "assistant">("inspector");
   const state = useDiagram();
   const { snapshot, undo, redo, setDiagram } = state;
   const [nodes, setNodes, onNodesChange] = useNodesState(project.nodes.map(normalizeDiamondNode));
   const [edges, setEdges, onEdgesChange] = useEdgesState(project.edges);
+  const assistantShapeOptions = useMemo(
+    () =>
+      nodes.map((node) => ({
+        id: node.id,
+        name: node.data.label.trim() || node.data.kind,
+        kind: node.data.kind,
+      })),
+    [nodes],
+  );
   const diagramStoreInitialized = useRef(false);
   const referenceImage = useDiagram((s) => s.referenceImage);
   const setReferenceImage = useDiagram((s) => s.setReferenceImage);
@@ -376,7 +466,7 @@ export function Editor({
               right: "0",
               zIndex: "10000",
               padding: "2px 5px",
-              borderRadius: "4px",
+              borderRadius: "var(--ui-radius)",
               background: "#17313d",
               color: "white",
               font: "11px monospace",
@@ -415,16 +505,28 @@ export function Editor({
     projectName: project.name,
     dispatch: dispatchAssistantTool,
   });
-  const [selectedId, setSelectedId] = useState(project.nodes[0]?.id ?? "");
+  const [selectedId, setSelectedId] = useState(
+    () => project.nodes.find((node) => node.selected)?.id ?? project.edges.find((edge) => edge.selected)?.id ?? "",
+  );
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(project.name);
   const [tab, setTab] = useState<InspectorTab>(readInspectorTab);
-  const [grid] = useState(true);
+  const [grid, setGrid] = useState(readCanvasGridPreference);
   const [snap] = useState(true);
-  const [leftTab, setLeftTab] = useState<"shapes" | "layers" | "code">("shapes");
+  const [leftTab, setLeftTab] = useState<"layers" | "code">("layers");
+  const [leftPanelOpen, setLeftPanelOpen] = useState(true);
+  const [activeTool, setActiveTool] = useState<CanvasTool>("select");
+  const [pencilSettings, setPencilSettings] = useState<PencilSettings>({
+    color: "#176b7d",
+    thickness: 2,
+    style: "solid",
+  });
+  const [drawingPreview, setDrawingPreview] = useState<DrawingGesture | null>(null);
   const [leftWidth, setLeftWidth] = useState(250);
   const [rightWidth, setRightWidth] = useState(250);
-  const [rightPanelOpen, setRightPanelOpen] = useState(true);
+  const [assistantPopupOpen, setAssistantPopupOpen] = useState(false);
+  const [assistantShapePicking, setAssistantShapePicking] = useState(false);
+  const [assistantShapeMentions, setAssistantShapeMentions] = useState<Array<AssistantShapeMention>>([]);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportTab, setExportTab] = useState<"export" | "link" | "share">("export");
   const [exportBusy, setExportBusy] = useState(false);
@@ -465,6 +567,8 @@ export function Editor({
   const [codeDraft, setCodeDraft] = useState(() =>
     JSON.stringify({ nodes: project.nodes, edges: project.edges }, null, 2),
   );
+  const codeApplyTimer = useRef<number | null>(null);
+  const pendingCodeApplyDraft = useRef<string | null>(null);
   const [codeError, setCodeError] = useState("");
   const [codeFormat, setCodeFormat] = useState<"json" | "mermaid">("json");
   const [codeCopied, setCodeCopied] = useState(false);
@@ -479,7 +583,8 @@ export function Editor({
   const [_codeEditorReady, setCodeEditorReady] = useState(0);
   const reactFlow = useReactFlow();
   const canvas = useRef<HTMLDivElement>(null);
-  const dropRef = useRef(false);
+  const drawingGesture = useRef<DrawingGesture | null>(null);
+  const suppressPaneClick = useRef(false);
   const exportBusyRef = useRef(false);
   const previewOriginalRef = useRef<{
     width: string;
@@ -715,7 +820,16 @@ export function Editor({
     [nodes, edges],
   );
 
+  // Keep the timer canceler stable for the draft synchronization effect.
+  const cancelPendingCodeApply = useCallback(() => {
+    if (codeApplyTimer.current !== null) {
+      window.clearTimeout(codeApplyTimer.current);
+      codeApplyTimer.current = null;
+    }
+    pendingCodeApplyDraft.current = null;
+  }, []);
   const applyDiagramJson = (source: string, closeImport = false) => {
+    cancelPendingCodeApply();
     try {
       const value = parseDiagramJson(source);
       setNodes(value.nodes);
@@ -735,7 +849,30 @@ export function Editor({
       }
     }
   };
+  const updateCodeDraft = (source: string) => {
+    setCodeDraft(source);
+    cancelPendingCodeApply();
+    pendingCodeApplyDraft.current = source;
+    codeApplyTimer.current = window.setTimeout(() => {
+      codeApplyTimer.current = null;
+      pendingCodeApplyDraft.current = null;
+      applyDiagramJson(source);
+    }, LIVE_JSON_APPLY_DELAY_MS);
+  };
+  useEffect(() => {
+    if (pendingCodeApplyDraft.current !== null && pendingCodeApplyDraft.current !== codeDraft) {
+      cancelPendingCodeApply();
+    }
+  }, [cancelPendingCodeApply, codeDraft]);
+  useEffect(() => {
+    return () => {
+      if (codeApplyTimer.current !== null) {
+        window.clearTimeout(codeApplyTimer.current);
+      }
+    };
+  }, []);
   const refreshCodeSource = () => {
+    cancelPendingCodeApply();
     setCodeError("");
     setCodeCopied(false);
     setCodeDraft(codeFormat === "mermaid" ? mermaidDiagram(nodes, edges) : diagramJson());
@@ -917,84 +1054,6 @@ export function Editor({
     window.addEventListener("pointercancel", up);
   };
   useEffect(() => {
-    const onDragStart = (event: DragEvent) => {
-      const item = isDomNode(event.target) && isElement(event.target) ? event.target.closest(".shape-item") : null;
-      if (!item) {
-        return;
-      }
-      const kind = shapeOptions.find(([, label]) => item.textContent?.includes(label))?.[0];
-      if (kind) {
-        event.dataTransfer?.setData("application/archboard-shape", kind);
-      }
-    };
-    document.addEventListener("dragstart", onDragStart);
-    return () => document.removeEventListener("dragstart", onDragStart);
-  }, []);
-  useEffect(() => {
-    const surface = canvas.current;
-    if (!surface) {
-      return;
-    }
-    const onDrop = (event: DragEvent) => {
-      event.preventDefault();
-      const rawKind = event.dataTransfer?.getData("application/archboard-shape");
-      const kind = shapeOptions.find(([value]) => value === rawKind)?.[0];
-      if (!kind) {
-        return;
-      }
-      dropRef.current = true;
-      const position = reactFlow.screenToFlowPosition({
-        x: event.clientX,
-        y: event.clientY,
-      });
-      const width =
-        kind === "text"
-          ? 180
-          : kind === "image"
-            ? 300
-            : kind === "container"
-              ? 330
-              : kind === "diamond"
-                ? 120
-                : kind === "line"
-                  ? 170
-                  : 170;
-      const height =
-        kind === "text"
-          ? 48
-          : kind === "image"
-            ? 180
-            : kind === "container"
-              ? 220
-              : kind === "diamond"
-                ? 120
-                : kind === "line"
-                  ? 32
-                  : 76;
-      const frame = kind === "container" ? undefined : findContainingFrame(nodes, position, width, height);
-      snapshot();
-      const id = `${kind}-${Date.now()}`;
-      const node: Node<NodeData> = {
-        id,
-        type: "shape",
-        position: frame ? { x: position.x - frame.position.x, y: position.y - frame.position.y } : position,
-        zIndex: kind === "container" ? 0 : 2,
-        selected: true,
-        style: { width, height },
-        data: { ...baseData(kind), width, height },
-      };
-      if (frame) {
-        node.parentId = frame.id;
-        node.extent = "parent";
-      }
-      setNodes((ns) => [...ns.map((item) => ({ ...item, selected: false })), node]);
-      setSelectedId(id);
-    };
-    surface.addEventListener("dragover", (event) => event.preventDefault());
-    surface.addEventListener("drop", onDrop);
-    return () => surface.removeEventListener("drop", onDrop);
-  }, [reactFlow, setNodes, snapshot, nodes]);
-  useEffect(() => {
     setDiagram(nodes, edges);
     saveActiveDiagram(project.id, nodes, edges);
     const active = readActiveProject();
@@ -1171,6 +1230,18 @@ export function Editor({
       const editingText =
         ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
         ("isContentEditable" in target && target.isContentEditable === true && !!selection && !selection.isCollapsed);
+      if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+        const key = e.key.toLowerCase();
+        if (key === "escape") {
+          setActiveTool("select");
+        } else {
+          const tool = canvasToolShortcuts.get(key);
+          if (tool) {
+            setActiveTool(tool);
+            e.preventDefault();
+          }
+        }
+      }
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !editingText) {
         const key = e.key.toLowerCase();
         if (key === "c") {
@@ -1203,6 +1274,7 @@ export function Editor({
   }, [redoDiagram, undoDiagram, copySelectedShapes, deleteSelected, deleteShapes, pasteShapes]);
   const selected = nodes.find((n) => n.id === selectedId);
   const selectedEdge = edges.find((e) => e.id === selectedId);
+  const inspectorPopupVisible = Boolean(selected || selectedEdge);
   const availableTabs: [InspectorTab, ...Array<InspectorTab>] = selectedEdge
     ? ["connector"]
     : selected?.data.kind === "line"
@@ -1440,14 +1512,10 @@ export function Editor({
     setNodes((items) => arrangeFrame(selected.id, items));
   };
   const addShape = useCallback(
-    (kind: ShapeKind, pos = { x: 240, y: 160 }) => {
-      if (dropRef.current) {
-        dropRef.current = false;
-        return;
-      }
+    (kind: ShapeKind, pos = { x: 240, y: 160 }, placement: ShapePlacement = {}) => {
       snapshot();
       const id = `${kind}-${Date.now()}`;
-      const width =
+      const defaultWidth =
         kind === "text"
           ? 180
           : kind === "image"
@@ -1459,7 +1527,7 @@ export function Editor({
                 : kind === "line"
                   ? 170
                   : 170;
-      const height =
+      const defaultHeight =
         kind === "text"
           ? 48
           : kind === "image"
@@ -1471,26 +1539,135 @@ export function Editor({
                 : kind === "line"
                   ? 32
                   : 76;
-      const selectedFrame = selected?.data.kind === "container" ? selected : undefined;
-      const selectedFramePosition = selectedFrame ? absolutePosition(selectedFrame) : undefined;
-      const absolute = selectedFramePosition
-        ? { x: selectedFramePosition.x + 24, y: selectedFramePosition.y + 56 }
-        : pos;
+      const width = placement.width ?? defaultWidth;
+      const height = placement.height ?? defaultHeight;
+      const frame = kind === "container" ? undefined : frameAt(pos, width, height);
+      const framePosition = frame ? absolutePosition(frame) : undefined;
+      const data: NodeData = { ...baseData(kind), width, height };
+      if (kind === "line") {
+        if (placement.lineArrow !== undefined) {
+          data.lineArrow = placement.lineArrow;
+        }
+        if (placement.lineAngle !== undefined) {
+          data.lineAngle = placement.lineAngle;
+        }
+      }
+      if (kind === "freehand" && placement.freehand) {
+        data.freehandPoints = placement.freehand.points;
+        data.freehandStyle = placement.freehand.style;
+        data.border = placement.freehand.color;
+        data.borderWidth = placement.freehand.thickness;
+      }
       const node: Node<NodeData> = {
         id,
         type: "shape",
-        position: selectedFrame && kind !== "container" ? { x: 24, y: 56 } : absolute,
+        position: framePosition ? { x: pos.x - framePosition.x, y: pos.y - framePosition.y } : pos,
         zIndex: kind === "container" ? 0 : 2,
         style: { width, height },
-        data: { ...baseData(kind), width, height },
+        data,
       };
+      if (frame) {
+        node.parentId = frame.id;
+        node.extent = "parent";
+      }
       setNodes((ns) => {
         const next = [...ns.map((item) => ({ ...item, selected: false })), { ...node, selected: true }];
-        return selectedFrame ? arrangeFrame(selectedFrame.id, next) : next;
+        return frame ? arrangeFrame(frame.id, next) : next;
       });
       setSelectedId(id);
     },
-    [selected, setNodes, snapshot, arrangeFrame, absolutePosition],
+    [setNodes, snapshot, frameAt, absolutePosition, arrangeFrame],
+  );
+  const createShapeFromDrag = useCallback(
+    (gesture: DrawingGesture, end: CanvasPoint, screenEnd: CanvasPoint, constrain: boolean) => {
+      if (Math.hypot(screenEnd.x - gesture.screenStart.x, screenEnd.y - gesture.screenStart.y) < 4) {
+        return false;
+      }
+      const zoom = reactFlow.getZoom();
+      if (gesture.tool === "pencil") {
+        const settings = gesture.pencil ?? { color: "#176b7d", thickness: 2, style: "solid" };
+        const points = [...(gesture.flowPoints ?? [gesture.flowStart])];
+        const lastPoint = points.at(-1);
+        if (!lastPoint || Math.hypot(end.x - lastPoint.x, end.y - lastPoint.y) > 0.01) {
+          points.push(end);
+        }
+        const bounds = points.reduce(
+          (result, point) => ({
+            left: Math.min(result.left, point.x),
+            right: Math.max(result.right, point.x),
+            top: Math.min(result.top, point.y),
+            bottom: Math.max(result.bottom, point.y),
+          }),
+          { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity },
+        );
+        const padding = Math.max(5, settings.thickness / 2 + 2) / zoom;
+        const left = bounds.left - padding;
+        const top = bounds.top - padding;
+        const width = Math.max(padding * 2, bounds.right - bounds.left + padding * 2);
+        const height = Math.max(padding * 2, bounds.bottom - bounds.top + padding * 2);
+        const normalizedPoints = points.map((point) => ({
+          x: (point.x - left) / width,
+          y: (point.y - top) / height,
+        }));
+        addShape(
+          "freehand",
+          { x: left, y: top },
+          {
+            width,
+            height,
+            freehand: {
+              points: normalizedPoints,
+              color: settings.color,
+              thickness: settings.thickness,
+              style: settings.style,
+            },
+          },
+        );
+        return true;
+      }
+      const start = snapDrawingPoint(gesture.flowStart, snap);
+      const finish = snapDrawingPoint(end, snap);
+      if (gesture.tool === "arrow" || gesture.tool === "line") {
+        const deltaX = finish.x - start.x;
+        const deltaY = finish.y - start.y;
+        const length = Math.max(16 / zoom, Math.hypot(deltaX, deltaY));
+        const rawAngle = Math.atan2(deltaY, deltaX);
+        const angle = ((constrain ? Math.round(rawAngle / (Math.PI / 4)) * (Math.PI / 4) : rawAngle) * 180) / Math.PI;
+        const width = length;
+        const height = 32;
+        const center = { x: (start.x + finish.x) / 2, y: (start.y + finish.y) / 2 };
+        addShape(
+          "line",
+          { x: center.x - width / 2, y: center.y - height / 2 },
+          {
+            width,
+            height,
+            lineArrow: gesture.tool === "arrow" ? "single" : "none",
+            lineAngle: angle,
+          },
+        );
+        return true;
+      }
+      if (gesture.tool === "select" || gesture.tool === "hand") {
+        return false;
+      }
+      let width = Math.max(8 / zoom, Math.abs(finish.x - start.x));
+      let height = Math.max(8 / zoom, Math.abs(finish.y - start.y));
+      const squareBounds = gesture.tool === "diamond" || constrain;
+      if (squareBounds) {
+        width = Math.max(width, height);
+        height = width;
+      }
+      const position = squareBounds
+        ? {
+            x: (start.x + finish.x) / 2 - width / 2,
+            y: (start.y + finish.y) / 2 - height / 2,
+          }
+        : { x: Math.min(start.x, finish.x), y: Math.min(start.y, finish.y) };
+      addShape(gesture.tool, position, { width, height });
+      return true;
+    },
+    [addShape, reactFlow, snap],
   );
   const onConnect = useCallback(
     (connection: Connection) => {
@@ -2211,6 +2388,7 @@ export function Editor({
     setCodeDraft(diagramJson());
     setCodeHighlightId(id);
     setLeftTab("code");
+    setLeftPanelOpen(true);
     setContextMenu(null);
   };
   const exportSelectedPng = (ids: Array<string>) => {
@@ -2273,361 +2451,443 @@ export function Editor({
     setSelectedId(nodeId);
     setContextMenu({ x: event.clientX, y: event.clientY, nodeId, nodeIds });
   };
+  const onDrawingPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (activeTool === "select" || activeTool === "hand" || event.button !== 0 || !event.isPrimary) {
+      return;
+    }
+    if (!isDomNode(event.target) || !isElement(event.target)) {
+      return;
+    }
+    const target = event.target;
+    if (
+      !target.closest(".react-flow") ||
+      target.closest(
+        ".react-flow__controls, .react-flow__minimap, .react-flow__attribution, input, textarea, select, [contenteditable='true']",
+      )
+    ) {
+      return;
+    }
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const rawFlowPoint = reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const flowPoint = activeTool === "pencil" ? rawFlowPoint : snapDrawingPoint(rawFlowPoint, snap);
+    const snappedScreenPoint = reactFlow.flowToScreenPosition(flowPoint);
+    const screenPoint =
+      activeTool === "pencil"
+        ? { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
+        : { x: snappedScreenPoint.x - bounds.left, y: snappedScreenPoint.y - bounds.top };
+    const gesture: DrawingGesture = {
+      pointerId: event.pointerId,
+      tool: activeTool,
+      flowStart: flowPoint,
+      flowEnd: flowPoint,
+      screenStart: screenPoint,
+      screenEnd: screenPoint,
+      constrain: event.shiftKey,
+    };
+    if (activeTool === "pencil") {
+      gesture.flowPoints = [flowPoint];
+      gesture.screenPoints = [screenPoint];
+      gesture.pencil = { ...pencilSettings };
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    drawingGesture.current = gesture;
+    setDrawingPreview(gesture);
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const onDrawingPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const gesture = drawingGesture.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const rawFlowPoint = reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const flowPoint = gesture.tool === "pencil" ? rawFlowPoint : snapDrawingPoint(rawFlowPoint, snap);
+    const snappedScreenPoint = reactFlow.flowToScreenPosition(flowPoint);
+    const screenPoint =
+      gesture.tool === "pencil"
+        ? { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
+        : { x: snappedScreenPoint.x - bounds.left, y: snappedScreenPoint.y - bounds.top };
+    const nextGesture: DrawingGesture = {
+      ...gesture,
+      flowEnd: flowPoint,
+      screenEnd: screenPoint,
+      constrain: event.shiftKey,
+    };
+    if (gesture.tool === "pencil") {
+      const lastScreenPoint = gesture.screenPoints?.at(-1);
+      if (!lastScreenPoint || Math.hypot(screenPoint.x - lastScreenPoint.x, screenPoint.y - lastScreenPoint.y) >= 1.5) {
+        nextGesture.flowPoints = [...(gesture.flowPoints ?? [gesture.flowStart]), flowPoint];
+        nextGesture.screenPoints = [...(gesture.screenPoints ?? [gesture.screenStart]), screenPoint];
+      }
+    }
+    drawingGesture.current = nextGesture;
+    setDrawingPreview(nextGesture);
+  };
+  const onDrawingPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const gesture = drawingGesture.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const screenEnd = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+    const created = createShapeFromDrag(
+      gesture,
+      reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY }),
+      screenEnd,
+      event.shiftKey,
+    );
+    drawingGesture.current = null;
+    setDrawingPreview(null);
+    suppressPaneClick.current = true;
+    window.setTimeout(() => {
+      suppressPaneClick.current = false;
+    }, 0);
+    if (created) {
+      setActiveTool("select");
+    }
+  };
+  const onDrawingPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (drawingGesture.current?.pointerId !== event.pointerId) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    drawingGesture.current = null;
+    setDrawingPreview(null);
+  };
+  const suppressDrawingClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!suppressPaneClick.current || !isDomNode(event.target) || !isElement(event.target)) {
+      return;
+    }
+    if (event.target.closest(".react-flow")) {
+      event.preventDefault();
+      event.stopPropagation();
+      suppressPaneClick.current = false;
+    }
+  };
+  const openExportShare = (tab: "export" | "share" = "export") => {
+    setExportPreviewOpen(false);
+    setExportPreviewZoom(100);
+    setExportPreview("");
+    setExportPreviewLoading(true);
+    setExportPreviewFailed(false);
+    setExportTab(tab);
+    setExportOpen(true);
+  };
   return (
-    <main className="app-shell [height:100vh] flex flex-col [background:#f5f7f7]">
-      <header className="topbar max-[1200px]:gap-3 max-[1200px]:[padding:0_12px] max-[900px]:[min-width:max-content] max-[900px]:[overflow-x:auto] [height:66px] [flex:0_0_66px] flex items-center [padding:0_22px] [background:#fff] [border-bottom:1px_solid_#dce5e7] gap-3">
-        <div className="document-title max-[1200px]:[flex:1_1_auto] max-[1200px]:[min-width:180px] max-[1200px]:overflow-hidden flex-1 [min-width:0] flex items-center gap-2 pl-0.5 [color:#415762] [font-size:13px]">
-          <div className="document-name-group max-[1200px]:[max-width:100%] inline-flex items-center [gap:0] [border:1px_solid_#d2e0e2] rounded-md overflow-hidden [background:#fff] [box-shadow:0_1px_3px_rgb(24_58_67_/_6%)] hover:[border-color:#7db8c2] hover:[background:#fbfefe] focus-within:[border-color:#4a9db3] focus-within:[box-shadow:0_0_0_2px_rgb(74_157_179_/_20%)]">
-            {editingName ? (
-              <Text
-                ref={documentTitleInputRef}
-                className="document-title-input [width:min(300px,_30vw)] [padding:5px_10px] [color:#314e58] [background:#fff] [border:none] [outline:none] [font-size:14px] font-semibold text-left"
-                value={nameDraft}
-                onChange={(event) => setNameDraft(event.target.value)}
-                onBlur={saveProjectName}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    saveProjectName();
-                  }
-                  if (event.key === "Escape") {
-                    setNameDraft(project.name);
-                    setEditingName(false);
-                  }
-                }}
-              />
-            ) : (
-              <>
-                <Button
-                  variant="bare"
-                  type="button"
-                  className="document-name max-[1200px]:[min-width:0] max-[1200px]:[max-width:180px] inline-flex items-center [padding:5px_12px] [color:#314e58] [border:none] [border-right:1px_solid_#e4eeef] [background:transparent] [font-size:14px] font-semibold [letter-spacing:-0.2px] text-left [cursor:text] [line-height:1] whitespace-nowrap overflow-hidden [text-overflow:ellipsis] hover:[background:transparent] hover:[border-color:transparent]"
-                  onClick={() => setEditingName(true)}
-                  title="Rename project"
-                >
-                  {nameDraft}
-                </Button>
-                <Button
-                  variant="bare"
-                  className="document-edit [width:32px] [height:100%] [padding:0] [color:#7db8c2] [background:transparent] [border:none] cursor-pointer inline-flex items-center justify-center hover:[color:#7db8c2] hover:[background:transparent] active:[color:#7db8c2] active:[background:transparent]"
-                  type="button"
-                  onClick={() => setEditingName(true)}
-                  title="Rename project"
-                  aria-label="Rename project"
-                >
-                  <Pencil size={13} strokeWidth={2} />
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-        <div className="top-actions max-[1200px]:shrink-0 max-[1200px]:gap-1 flex items-center gap-1.5 [flex:0_0_auto] [margin-left:auto]">
-          <Button
-            className="icon-button inline-flex items-center justify-center gap-1.5 [padding:0_12px] [height:34px] [min-width:0] [color:#415762] [font-size:12px] font-semibold [letter-spacing:-0.2px] [border:1px_solid_#d2e0e2] rounded-md [background:#fff] [transition:all_0.15s_ease] cursor-pointer disabled:[opacity:0.45] disabled:cursor-not-allowed disabled:[background:#f7fafb] disabled:[border-color:#e4eeef] focus-visible:[outline:none] focus-visible:[border-color:#4a9db3] focus-visible:[box-shadow:0_0_0_2px_rgb(74_157_179_/_20%)]"
-            onClick={goHome}
-            title="Home"
-            aria-label="Home"
-          >
-            <Home size={17} />
-          </Button>
-          <Button
-            className="icon-button inline-flex items-center justify-center gap-1.5 [padding:0_12px] [height:34px] [min-width:0] [color:#415762] [font-size:12px] font-semibold [letter-spacing:-0.2px] [border:1px_solid_#d2e0e2] rounded-md [background:#fff] [transition:all_0.15s_ease] cursor-pointer disabled:[opacity:0.45] disabled:cursor-not-allowed disabled:[background:#f7fafb] disabled:[border-color:#e4eeef] focus-visible:[outline:none] focus-visible:[border-color:#4a9db3] focus-visible:[box-shadow:0_0_0_2px_rgb(74_157_179_/_20%)]"
-            onClick={openImportDialog}
-            title="Import JSON"
-            aria-label="Import JSON"
-          >
-            <Upload size={17} />
-          </Button>
-          <Button
-            className="icon-button inline-flex items-center justify-center gap-1.5 [padding:0_12px] [height:34px] [min-width:0] [color:#415762] [font-size:12px] font-semibold [letter-spacing:-0.2px] [border:1px_solid_#d2e0e2] rounded-md [background:#fff] [transition:all_0.15s_ease] cursor-pointer disabled:[opacity:0.45] disabled:cursor-not-allowed disabled:[background:#f7fafb] disabled:[border-color:#e4eeef] focus-visible:[outline:none] focus-visible:[border-color:#4a9db3] focus-visible:[box-shadow:0_0_0_2px_rgb(74_157_179_/_20%)]"
-            disabled={copyPngBusy || exportBusy}
-            onClick={() => void copyPngToClipboard()}
-            title={copyPngDone ? "Copied PNG to clipboard" : "Copy diagram as PNG to clipboard"}
-            aria-label="Copy diagram as PNG to clipboard"
-          >
-            {copyPngDone ? <Check size={17} /> : <Copy size={17} />}
-          </Button>
-          <div className="top-actions-separator [width:1px] [height:24px] [background:#dce7e9] [margin:0_8px]" />
-          <Button
-            className="presentation-button"
-            onClick={() => window.open(`/present/${project.id}`, "_blank", "noopener,noreferrer")}
-            title="Open presentation in a new tab"
-          >
-            <PresentationIcon size={15} />
-            Present
-          </Button>
-          <Button
-            className="quick-png-button"
-            disabled={exportBusy}
-            onClick={() => void exportImage("png", { dpi: 300, transparent: true })}
-            title="Download a 300 DPI PNG with a transparent background"
-          >
-            <Download size={16} />
-            Quick PNG
-          </Button>
-          <Button
-            variant="primary"
-            className="primary"
-            onClick={() => {
-              setExportPreviewOpen(false);
-              setExportPreviewZoom(100);
-              setExportPreview("");
-              setExportPreviewLoading(true);
-              setExportPreviewFailed(false);
-              setExportOpen(true);
+    <main className="app-shell flex [height:100dvh] [min-height:0] flex-col overflow-hidden [background:#f5f7f7]">
+      <div className="workspace relative flex [min-height:0] flex-1">
+        <div className="workspace-menu-dock">
+          <WorkspaceMenu
+            projectName={nameDraft}
+            rename={{
+              editing: editingName,
+              value: nameDraft,
+              inputRef: documentTitleInputRef,
+              onChange: setNameDraft,
+              start: () => setEditingName(true),
+              save: saveProjectName,
+              cancel: () => {
+                setNameDraft(project.name);
+                setEditingName(false);
+              },
             }}
-          >
-            <Download size={16} />
-            Export &amp; Share
-          </Button>
+            grid={{
+              enabled: grid,
+              toggle: () => {
+                const nextGrid = !grid;
+                setGrid(nextGrid);
+                writeCanvasGridPreference(nextGrid);
+              },
+            }}
+            actions={{
+              home: { run: goHome },
+              importDiagram: { run: openImportDialog },
+              copyImage: { run: () => void copyPngToClipboard() },
+              presentation: {
+                run: () => window.open(`/present/${project.id}`, "_blank", "noopener,noreferrer"),
+              },
+              quickPng: { run: () => void exportImage("png", { dpi: 300, transparent: true }) },
+              exportShare: { run: () => openExportShare() },
+            }}
+            copyImageState={{ busy: copyPngBusy, copied: copyPngDone }}
+            exportBusy={exportBusy}
+          />
         </div>
-      </header>
-      <div className="workspace flex flex-1 [min-height:0]">
-        <aside
-          className="left-panel max-[1200px]:[width:220px] max-[1200px]:[flex-basis:220px] [width:250px] [flex:0_0_250px] [background:#fff] flex flex-col [border-right:1px_solid_#dce5e7] [padding:23px_17px_15px] relative"
-          style={{ width: leftWidth, flexBasis: leftWidth }}
+        <div
+          className={`left-panel-dock${leftPanelOpen ? " is-open" : ""}`}
+          style={{ width: leftPanelOpen ? leftWidth : 36 }}
         >
-          <div className="panel-tabs flex gap-4.5 [margin:0_-17px_18px] [padding:0_17px]">
-            <Button
-              variant="bare"
-              type="button"
-              className={leftTab === "shapes" ? "active" : ""}
-              onClick={() => setLeftTab("shapes")}
-            >
-              Shapes
-            </Button>
-            <Button
-              variant="bare"
-              type="button"
-              className={leftTab === "layers" ? "active" : ""}
-              onClick={() => setLeftTab("layers")}
-            >
-              Layers
-            </Button>
-            <Button
-              variant="bare"
-              type="button"
-              className={leftTab === "code" ? "active" : ""}
-              onClick={() => setLeftTab("code")}
-            >
-              <FileJson size={13} /> Code
-            </Button>
-          </div>
-          {leftTab === "shapes" && (
-            <>
-              <div className="panel-heading flex justify-between items-start">
-                <div>
-                  <span className="eyebrow">Library</span>
-                  <h2>Shapes</h2>
-                </div>
+          <aside
+            id="layers-code-panel"
+            className={`left-panel${leftPanelOpen ? "" : " is-collapsed"}`}
+            aria-hidden={!leftPanelOpen}
+            inert={!leftPanelOpen}
+            style={{ width: leftWidth, flexBasis: leftWidth }}
+          >
+            <div className="workspace-control-row">
+              <div className="workspace-panel-tabs">
+                <Button
+                  variant="bare"
+                  type="button"
+                  className={`workspace-panel-tab${leftTab === "layers" ? " active" : ""}`}
+                  onClick={() => setLeftTab("layers")}
+                >
+                  Layers
+                </Button>
+                <Button
+                  variant="bare"
+                  type="button"
+                  className={`workspace-panel-tab${leftTab === "code" ? " active" : ""}`}
+                  onClick={() => setLeftTab("code")}
+                >
+                  <FileJson size={13} /> Code
+                </Button>
               </div>
-              <div className="shape-panel-scroll [flex:1_1_auto] [min-height:0] [overflow-y:auto] pr-0.5">
-                <p className="panel-note [font-size:11px] [line-height:1.5] [color:#91a0a4] [margin:18px_0_12px]">
-                  Drag onto the canvas or click to place.
-                </p>
-                <div className="shape-list grid gap-1.5">
-                  {shapeOptions.map(([kind, label, Icon]) => (
-                    <Button
-                      variant="bare"
-                      type="button"
-                      key={kind}
-                      className="shape-item flex items-center gap-2.5 [border:1px_solid_transparent] [padding:8px_9px] text-left [color:#50656d] [font-size:12px] [transition:0.15s_ease] hover:[border-color:#c6dfe3] hover:[background:#f3fafb] hover:[color:#0b596d]"
-                      draggable
-                      onDragEnd={(e) => {
-                        const rect = canvas.current?.getBoundingClientRect();
-                        addShape(kind, {
-                          x: e.clientX - (rect?.left ?? 0),
-                          y: e.clientY - (rect?.top ?? 0),
-                        });
-                      }}
-                      onClick={() => addShape(kind)}
-                    >
-                      <span
-                        className={`shape-icon [width:29px] [height:27px] grid [place-items:center] [border:1px_solid_#79a9b6] [color:#22687a] [background:#e8f8fb] ${kind}`}
-                      >
-                        <Icon size={18} />
-                      </span>
-                      <span>{label}</span>
-                      <Plus size={13} className="shape-plus [margin-left:auto] [opacity:0] [color:#7ba0a8]" />
-                    </Button>
-                  ))}
-                </div>
-                {sharedImageStale && (
+            </div>
+            {leftTab === "layers" && sharedImageStale && (
+              <div
+                className="share-stale-banner mt-4 grid [gap:7px] [border-radius:var(--ui-radius)] [padding:10px_11px] [font-size:10px] [line-height:1.45] [color:#714b22] [background:#fff8e9] [border:1px_solid_#ecd39e]"
+                role="status"
+              >
+                <strong>Shared image is stale.</strong>
+                <span>Your public image no longer matches this canvas.</span>
+                <Button
+                  variant="bare"
+                  type="button"
+                  onClick={() => {
+                    setExportOpen(true);
+                    setExportTab("link");
+                  }}
+                >
+                  Publish updated image
+                </Button>
+              </div>
+            )}
+            {leftTab === "code" && (
+              <div className="code-panel flex [height:auto] [min-height:0] flex-1 flex-col gap-2.5">
+                <div className="code-panel-head flex flex-wrap items-end gap-2">
+                  <div>
+                    <span className="eyebrow">Current file</span>
+                    <strong>{codeFormat === "mermaid" ? "Mermaid Markdown" : "Diagram JSON"}</strong>
+                  </div>
                   <div
-                    className="share-stale-banner grid [gap:7px] mt-4 [padding:10px_11px] [color:#714b22] [background:#fff8e9] [border:1px_solid_#ecd39e] [border-radius:5px] [font-size:10px] [line-height:1.45]"
-                    role="status"
+                    className="code-format-tabs inline-flex [width:100%] [flex:1_1_100%] gap-4 [border-radius:0] [padding:0] [background:transparent] [border:0]"
+                    role="tablist"
+                    aria-label="Code format"
                   >
-                    <strong>Shared image is stale.</strong>
-                    <span>Your public image no longer matches this canvas.</span>
                     <Button
                       variant="bare"
                       type="button"
+                      className={codeFormat === "json" ? "active" : ""}
                       onClick={() => {
-                        setExportOpen(true);
-                        setExportTab("link");
+                        cancelPendingCodeApply();
+                        setCodeFormat("json");
+                        setCodeDraft(diagramJson());
+                        setCodeError("");
+                        setCodeCopied(false);
                       }}
+                      role="tab"
+                      aria-selected={codeFormat === "json"}
                     >
-                      Publish updated image
+                      <FileJson size={13} /> JSON
+                    </Button>
+                    <Button
+                      variant="bare"
+                      type="button"
+                      className={codeFormat === "mermaid" ? "active" : ""}
+                      onClick={() => {
+                        cancelPendingCodeApply();
+                        setCodeFormat("mermaid");
+                        setCodeDraft(mermaidDiagram(nodes, edges));
+                        setCodeError("");
+                        setCodeCopied(false);
+                      }}
+                      role="tab"
+                      aria-selected={codeFormat === "mermaid"}
+                    >
+                      <Code2 size={13} /> Mermaid
                     </Button>
                   </div>
-                )}
-              </div>
-            </>
-          )}
-          {leftTab === "code" && (
-            <div className="code-panel flex flex-1 flex-col gap-2.5 [min-height:0] [height:auto]">
-              <div className="code-panel-head flex flex-wrap items-end gap-2">
-                <div>
-                  <span className="eyebrow">Current file</span>
-                  <strong>{codeFormat === "mermaid" ? "Mermaid Markdown" : "Diagram JSON"}</strong>
-                </div>
-                <div
-                  className="code-format-tabs inline-flex [flex:1_1_100%] [width:100%] gap-4 [padding:0] [border:0] [border-radius:0] [background:transparent]"
-                  role="tablist"
-                  aria-label="Code format"
-                >
-                  <Button
-                    variant="bare"
-                    type="button"
-                    className={codeFormat === "json" ? "active" : ""}
-                    onClick={() => {
-                      setCodeFormat("json");
-                      setCodeDraft(diagramJson());
-                      setCodeError("");
-                      setCodeCopied(false);
-                    }}
-                    role="tab"
-                    aria-selected={codeFormat === "json"}
-                  >
-                    <FileJson size={13} /> JSON
-                  </Button>
-                  <Button
-                    variant="bare"
-                    type="button"
-                    className={codeFormat === "mermaid" ? "active" : ""}
-                    onClick={() => {
-                      setCodeFormat("mermaid");
-                      setCodeDraft(mermaidDiagram(nodes, edges));
-                      setCodeError("");
-                      setCodeCopied(false);
-                    }}
-                    role="tab"
-                    aria-selected={codeFormat === "mermaid"}
-                  >
-                    <Code2 size={13} /> Mermaid
-                  </Button>
-                </div>
-                <div className="code-panel-actions flex flex-wrap [flex:1_1_100%] [width:100%] items-center gap-1.5">
-                  <Button
-                    variant="bare"
-                    type="button"
-                    className="quiet [color:#9aa8ac] p-0.5 code-action-button"
-                    onClick={refreshCodeSource}
-                    title={`Refresh ${codeFormat === "mermaid" ? "Mermaid" : "JSON"}`}
-                  >
-                    <RefreshCw size={13} /> Refresh
-                  </Button>
-                  <Button
-                    variant="bare"
-                    type="button"
-                    className="quiet [color:#9aa8ac] p-0.5 code-action-button"
-                    onClick={() => void copyCodeSource()}
-                    title="Copy current code"
-                  >
-                    <Copy size={13} /> {codeCopied ? "Copied" : "Copy"}
-                  </Button>
-                  {codeFormat === "mermaid" && (
+                  <div className="code-panel-actions flex [width:100%] [flex:1_1_100%] flex-wrap items-center gap-1.5">
                     <Button
                       variant="bare"
                       type="button"
-                      className="quiet [color:#9aa8ac] p-0.5 code-action-button"
-                      onClick={downloadMermaidMarkdown}
-                      title="Download Markdown"
+                      className="quiet code-action-button p-0.5 [color:#9aa8ac]"
+                      onClick={refreshCodeSource}
+                      title={`Refresh ${codeFormat === "mermaid" ? "Mermaid" : "JSON"}`}
                     >
-                      <Download size={13} /> .md
+                      <RefreshCw size={13} /> Refresh
                     </Button>
-                  )}
-                  <Button
-                    variant="bare"
-                    type="button"
-                    className="quiet [color:#9aa8ac] p-0.5 code-action-button"
-                    onClick={() => setCodeFullscreen(true)}
-                    title="Open code in full screen"
-                  >
-                    <Maximize2 size={14} /> <span>Full screen</span>
-                  </Button>
+                    <Button
+                      variant="bare"
+                      type="button"
+                      className="quiet code-action-button p-0.5 [color:#9aa8ac]"
+                      onClick={() => void copyCodeSource()}
+                      title="Copy current code"
+                    >
+                      <Copy size={13} /> {codeCopied ? "Copied" : "Copy"}
+                    </Button>
+                    {codeFormat === "mermaid" && (
+                      <Button
+                        variant="bare"
+                        type="button"
+                        className="quiet code-action-button p-0.5 [color:#9aa8ac]"
+                        onClick={downloadMermaidMarkdown}
+                        title="Download Markdown"
+                      >
+                        <Download size={13} /> .md
+                      </Button>
+                    )}
+                    <Button
+                      variant="bare"
+                      type="button"
+                      className="quiet code-action-button p-0.5 [color:#9aa8ac]"
+                      onClick={() => setCodeFullscreen(true)}
+                      title="Open code in full screen"
+                    >
+                      <Maximize2 size={14} /> <span>Full screen</span>
+                    </Button>
+                  </div>
                 </div>
+                {!codeFullscreen && (
+                  <Suspense
+                    fallback={
+                      <div className="diagram-monaco-editor [min-height:0] [width:100%] flex-1 overflow-hidden" />
+                    }
+                  >
+                    <MonacoEditor
+                      className="diagram-monaco-editor [min-height:0] [width:100%] flex-1 overflow-hidden"
+                      height="100%"
+                      language={codeFormat === "mermaid" ? "markdown" : "json"}
+                      theme={renderedTheme === "dark" ? "vs-dark" : "light"}
+                      value={codeFormat === "mermaid" ? mermaidDiagram(nodes, edges) : codeDraft}
+                      onMount={(editor) => {
+                        codeEditorRef.current = editor;
+                        setCodeEditorReady((value) => value + 1);
+                      }}
+                      onChange={(value) => {
+                        if (codeFormat === "json") {
+                          updateCodeDraft(value ?? "");
+                        }
+                      }}
+                      options={{
+                        automaticLayout: true,
+                        readOnly: codeFormat === "mermaid",
+                        minimap: { enabled: false },
+                        fontSize: 13,
+                        lineNumbers: "on",
+                        glyphMargin: false,
+                        folding: true,
+                        wordWrap: "off",
+                        scrollBeyondLastLine: false,
+                        padding: { top: 10, bottom: 10 },
+                      }}
+                    />
+                  </Suspense>
+                )}
+                {codeError && <p className="code-error">{codeError}</p>}
               </div>
-              {!codeFullscreen && (
-                <Suspense
-                  fallback={
-                    <div className="diagram-monaco-editor flex-1 [min-height:0] [width:100%] overflow-hidden" />
-                  }
-                >
-                  <MonacoEditor
-                    className="diagram-monaco-editor flex-1 [min-height:0] [width:100%] overflow-hidden"
-                    height="100%"
-                    language={codeFormat === "mermaid" ? "markdown" : "json"}
-                    theme={renderedTheme === "dark" ? "vs-dark" : "light"}
-                    value={codeFormat === "mermaid" ? mermaidDiagram(nodes, edges) : codeDraft}
-                    onMount={(editor) => {
-                      codeEditorRef.current = editor;
-                      setCodeEditorReady((value) => value + 1);
-                    }}
-                    onChange={(value) => {
-                      if (codeFormat === "json") {
-                        setCodeDraft(value ?? "");
-                      }
-                    }}
-                    options={{
-                      automaticLayout: true,
-                      readOnly: codeFormat === "mermaid",
-                      minimap: { enabled: false },
-                      fontSize: 13,
-                      lineNumbers: "on",
-                      glyphMargin: false,
-                      folding: true,
-                      wordWrap: "off",
-                      scrollBeyondLastLine: false,
-                      padding: { top: 10, bottom: 10 },
-                    }}
-                  />
-                </Suspense>
-              )}
-              {codeError && <p className="code-error">{codeError}</p>}
-              {codeFormat === "json" && (
-                <Button
-                  variant="bare"
-                  type="button"
-                  className="code-apply inline-flex items-center justify-center gap-1.5 [padding:9px_12px] [color:#fff] [background:#00546d] [border:1px_solid_#00546d] rounded-md [font-size:12px] font-bold [box-shadow:0_3px_8px_rgb(0_84_109_/_18%)] [transition:all_0.15s_ease] cursor-pointer whitespace-nowrap hover:[background:#006c88] hover:[border-color:#006c88] active:[background:#00455d] active:[border-color:#00455d] active:[box-shadow:0_2px_5px_rgb(0_84_109_/_18%)] active:[transform:translateY(0.5px)]"
-                  onClick={() => applyDiagramJson(codeDraft)}
-                >
-                  <FileJson size={14} /> Apply JSON
-                </Button>
-              )}
+            )}
+            <div className="left-footer hidden">
+              <div className="hint hidden">
+                <Hand size={14} /> Space + drag to pan
+              </div>
+              <div className="hint hidden">
+                <MousePointer2 size={14} /> Shift + click to multi-select
+              </div>
             </div>
-          )}
-          <div className="left-footer hidden">
-            <div className="hint hidden">
-              <Hand size={14} /> Space + drag to pan
-            </div>
-            <div className="hint hidden">
-              <MousePointer2 size={14} /> Shift + click to multi-select
-            </div>
-          </div>
+            <div
+              className="panel-resizer right-edge absolute [top:0] [bottom:0] [z-index:30] [width:6px] [cursor:col-resize] [touch-action:none] hover:[opacity:0.45] hover:[background:#7ab5c0]"
+              onPointerDown={(event) => startPanelResize("left", event)}
+            />
+          </aside>
+          <Button
+            variant="bare"
+            type="button"
+            className={`left-panel-side-toggle${leftPanelOpen ? " is-open" : ""}`}
+            style={{ left: leftPanelOpen ? leftWidth - 1 : 0 }}
+            title={leftPanelOpen ? "Hide Layers and Code" : "Show Layers and Code"}
+            aria-label={leftPanelOpen ? "Hide Layers and Code" : "Show Layers and Code"}
+            aria-expanded={leftPanelOpen}
+            aria-controls="layers-code-panel"
+            onClick={() => setLeftPanelOpen((open) => !open)}
+          >
+            <svg
+              className="left-panel-toggle-silhouette"
+              viewBox="0 0 30 56"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                className="left-panel-toggle-fill"
+                d="M0 0 C0 1.1 0.9 2 2 2 H17 C24.2 2 30 7.8 30 15 V41 C30 48.2 24.2 54 17 54 H2 C0.9 54 0 54.9 0 56 Z"
+              />
+              <path
+                className="left-panel-toggle-outline"
+                d="M0 0 C0 1.1 0.9 2 2 2 H17 C24.2 2 30 7.8 30 15 V41 C30 48.2 24.2 54 17 54 H2 C0.9 54 0 54.9 0 56"
+              />
+            </svg>
+            <span className="left-panel-side-toggle-icon">
+              {leftPanelOpen ? <ChevronLeft size={17} /> : <ChevronRight size={17} />}
+            </span>
+          </Button>
+        </div>
+        <section className="canvas-shell relative flex [min-width:0] flex-1 flex-col [background:#f7fafb]">
           <div
-            className="panel-resizer absolute [top:0] [bottom:0] [z-index:30] [width:6px] [cursor:col-resize] [touch-action:none] hover:[background:#7ab5c0] hover:[opacity:0.45] right-edge"
-            onPointerDown={(event) => startPanelResize("left", event)}
-          />
-        </aside>
-        <section className="canvas-shell relative [min-width:0] flex-1 flex flex-col [background:#f7fafb]">
-          <div
-            className="canvas-stage relative flex-1 [min-height:0]"
+            className={`canvas-stage relative flex-1 [min-height:0]${activeTool === "hand" ? " tool-hand" : activeTool === "select" ? "" : " tool-draw"}${assistantShapePicking ? " assistant-shape-picking" : ""}`}
             ref={canvas}
+            onPointerDownCapture={onDrawingPointerDown}
+            onPointerMoveCapture={onDrawingPointerMove}
+            onPointerUpCapture={onDrawingPointerUp}
+            onPointerCancelCapture={onDrawingPointerCancel}
+            onClickCapture={suppressDrawingClick}
             onContextMenuCapture={handleCanvasContextMenu}
           >
+            <CanvasToolbar
+              activeTool={activeTool}
+              onSelectTool={(tool) => {
+                setActiveTool(tool);
+                if (tool !== "select") {
+                  setAssistantShapePicking(false);
+                }
+              }}
+              pencilSettings={pencilSettings}
+              onPencilSettingsChange={setPencilSettings}
+            />
+            {drawingPreview?.tool === "pencil" ? (
+              <svg className="canvas-pencil-preview" aria-hidden="true">
+                <polyline
+                  points={drawingPreviewPoints(drawingPreview)
+                    .map((point) => `${point.x},${point.y}`)
+                    .join(" ")}
+                  fill="none"
+                  stroke={drawingPreview.pencil?.color ?? "#176b7d"}
+                  strokeWidth={drawingPreview.pencil?.thickness ?? 2}
+                  strokeDasharray={pencilStrokeDash(
+                    drawingPreview.pencil?.style ?? "solid",
+                    drawingPreview.pencil?.thickness ?? 2,
+                  )}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            ) : drawingPreview ? (
+              <div
+                className={`canvas-drawing-preview drawing-${drawingPreview.tool}`}
+                style={drawingPreviewStyle(drawingPreview)}
+                aria-hidden="true"
+              />
+            ) : null}
             {selectedLayoutNodes().length >= 2 && (
               <div
-                className="selection-toolbar absolute [top:14px] [left:50%] [z-index:20] flex items-center gap-1 [padding:6px_8px] [transform:translateX(-50%)] [color:#36545d] [background:rgb(255_255_255_/_96%)] [border:1px_solid_#d7e4e6] rounded-lg [box-shadow:0_8px_24px_rgb(37_73_82_/_14%)] whitespace-nowrap select-none [-webkit-user-select:none]"
+                className="selection-toolbar absolute [top:72px] [left:50%] [z-index:20] flex [transform:translateX(-50%)] items-center gap-1 [border-radius:var(--ui-radius)] [padding:6px_8px] whitespace-nowrap [color:#36545d] [box-shadow:0_8px_24px_rgb(37_73_82_/_14%)] select-none [-webkit-user-select:none] [background:rgb(255_255_255_/_96%)] [border:1px_solid_#d7e4e6]"
                 role="toolbar"
                 aria-label="Align selected shapes"
               >
@@ -2646,7 +2906,7 @@ export function Editor({
                 <Button variant="bare" type="button" onClick={() => alignSelected("right")} title="Align right">
                   <AlignRight size={14} />
                 </Button>
-                <span className="selection-divider [width:1px] [height:18px] [margin:0_3px] [background:#dbe7e9]" />
+                <span className="selection-divider [margin:0_3px] [height:18px] [width:1px] [background:#dbe7e9]" />
                 <Button variant="bare" type="button" onClick={() => alignSelected("top")} title="Align top">
                   <AlignVerticalJustifyStart size={14} />
                 </Button>
@@ -2656,7 +2916,7 @@ export function Editor({
                 <Button variant="bare" type="button" onClick={() => alignSelected("bottom")} title="Align bottom">
                   <AlignVerticalJustifyEnd size={14} />
                 </Button>
-                <span className="selection-divider [width:1px] [height:18px] [margin:0_3px] [background:#dbe7e9]" />
+                <span className="selection-divider [margin:0_3px] [height:18px] [width:1px] [background:#dbe7e9]" />
                 <Button
                   variant="bare"
                   type="button"
@@ -2698,9 +2958,31 @@ export function Editor({
               onReconnect={onReconnect}
               edgesReconnectable
               reconnectRadius={24}
+              nodesConnectable={activeTool === "select"}
+              nodesDraggable={activeTool === "select"}
+              elementsSelectable={activeTool === "select"}
               onNodeDragStop={handleNodeDragStop}
-              onNodeDoubleClick={(_, node) => setEditingNodeId(node.id)}
+              onNodeDoubleClick={(_, node) => {
+                if (!assistantShapePicking) {
+                  setEditingNodeId(node.id);
+                }
+              }}
               onNodeClick={(event, n) => {
+                if (assistantShapePicking) {
+                  const name = n.data.label.trim() || n.data.kind;
+                  const separator = assistant.chatInput && !/\s$/u.test(assistant.chatInput) ? " " : "";
+                  assistant.setChatInput(`${assistant.chatInput}${separator}#${name} `);
+                  setAssistantShapeMentions((mentions) =>
+                    mentions.some((mention) => mention.id === n.id)
+                      ? mentions
+                      : [...mentions, { id: n.id, name, kind: n.data.kind }],
+                  );
+                  setAssistantShapePicking(false);
+                  setEditingNodeId(null);
+                  setContextMenu(null);
+                  event.preventDefault();
+                  return;
+                }
                 setEditingNodeId(null);
                 setContextMenu(null);
                 if (event.ctrlKey || event.metaKey) {
@@ -2720,6 +3002,9 @@ export function Editor({
                 setEdges((items) => items.map((item) => ({ ...item, selected: false })));
               }}
               onEdgeClick={(_, e) => {
+                if (assistantShapePicking) {
+                  return;
+                }
                 setEditingNodeId(null);
                 setSelectedId(e.id);
                 setEdges((items) => items.map((item) => ({ ...item, selected: item.id === e.id })));
@@ -2780,15 +3065,19 @@ export function Editor({
                 }
               }}
               onPaneClick={() => {
+                if (suppressPaneClick.current || activeTool !== "select" || assistantShapePicking) {
+                  suppressPaneClick.current = false;
+                  return;
+                }
                 setSelectedId("");
                 setContextMenu(null);
                 setNodes((items) => items.map((item) => ({ ...item, selected: false })));
                 setEdges((items) => items.map((item) => ({ ...item, selected: false })));
               }}
-              panOnDrag={[1]}
+              panOnDrag={activeTool === "hand" ? true : [1]}
               panActivationKeyCode="Space"
               zoomOnScroll={false}
-              selectionOnDrag
+              selectionOnDrag={activeTool === "select"}
               selectionMode={SelectionMode.Partial}
               multiSelectionKeyCode={["Control", "Meta"]}
               snapToGrid={snap}
@@ -2796,7 +3085,7 @@ export function Editor({
               fitView
               defaultEdgeOptions={{ type: "smart" }}
             >
-              <Background gap={20} size={2} color={grid ? "#b8cbd0" : "transparent"} />
+              {grid && <Background gap={20} size={2} color="#b8cbd0" />}
               <ReferenceImageLayer
                 reference={referenceImage}
                 visible={referenceVisible}
@@ -2806,30 +3095,10 @@ export function Editor({
                   }
                 }}
               />
-              <MiniMap<Node<NodeData>>
-                bgColor={renderedTheme === "dark" ? "#20282c" : "#ffffff"}
-                nodeColor={(node) =>
-                  renderedTheme === "dark" ? renderedPaint(node.data.fill, "#20282c", 1.25) : node.data.fill
-                }
-                maskColor={renderedTheme === "dark" ? "rgba(23,29,32,.72)" : "rgba(248,250,252,.75)"}
-              />
-              <Controls showInteractive={false} />
             </ReactFlow>
-            {!rightPanelOpen && (
-              <Button
-                variant="bare"
-                className="panel-reopen grid [place-items:center] [width:28px] [height:28px] [padding:0] [color:#64777f] [border:1px_solid_transparent] rounded absolute [top:14px] [right:14px] [z-index:20] [background:#fff] [border-color:#d7e4e6] [box-shadow:0_5px_16px_rgb(37_73_82_/_14%)] hover:[color:#176b7d] hover:[background:#edf7f8] hover:[border-color:#b9dce1]"
-                type="button"
-                title="Show inspector"
-                aria-label="Show inspector"
-                onClick={() => setRightPanelOpen(true)}
-              >
-                <PanelRight size={17} />
-              </Button>
-            )}
             {contextMenu && (
               <div
-                className="shape-context-menu fixed [z-index:100] grid [min-width:190px] [padding:5px] [background:#fff] [border:1px_solid_#d7e4e6] [border-radius:7px] [box-shadow:0_10px_28px_rgb(37_73_82_/_18%)]"
+                className="shape-context-menu fixed [z-index:100] grid [min-width:190px] [border-radius:var(--ui-radius)] [padding:5px] [box-shadow:0_10px_28px_rgb(37_73_82_/_18%)] [background:#fff] [border:1px_solid_#d7e4e6]"
                 style={{ left: contextMenu.x, top: contextMenu.y }}
               >
                 <Button variant="bare" type="button" onClick={() => showNodeInCode(contextMenu.nodeId)}>
@@ -2864,96 +3133,12 @@ export function Editor({
                 </Button>
               </div>
             )}
-            <div className="canvas-history">
-              <Button variant="bare" type="button" onClick={undoDiagram} disabled={!state.past.length} title="Undo">
-                <Undo2 size={15} />
-              </Button>
-              <Button variant="bare" type="button" onClick={redoDiagram} disabled={!state.future.length} title="Redo">
-                <Redo2 size={15} />
-              </Button>
-            </div>
           </div>
         </section>
-        <aside
-          className={`right-panel max-[1200px]:[width:220px] max-[1200px]:[flex-basis:220px] [width:250px] [flex:0_0_250px] [background:#fff] flex flex-col [border-left:1px_solid_#dce5e7] [padding:0] [min-width:0] overflow-hidden relative${rightPanelOpen ? "" : " is-collapsed"}${rightTab === "assistant" ? " assistant-mode" : ""}`}
-          style={{ width: rightPanelOpen ? rightWidth : 0, flexBasis: rightPanelOpen ? rightWidth : 0 }}
-        >
-          <div className="right-panel-head flex [flex:0_0_auto] items-center gap-1.5 [padding:14px_12px_0_17px]">
-            <div className="panel-mode-tabs flex flex-1 [min-width:0] gap-4.5" role="tablist" aria-label="Right panel">
-              <Button
-                variant="bare"
-                type="button"
-                className={rightTab === "inspector" ? "active" : ""}
-                role="tab"
-                aria-selected={rightTab === "inspector"}
-                onClick={() => setRightTab("inspector")}
-              >
-                Inspector
-              </Button>
-              <Button
-                variant="bare"
-                type="button"
-                className={rightTab === "assistant" ? "active" : ""}
-                role="tab"
-                aria-selected={rightTab === "assistant"}
-                onClick={() => {
-                  setRightTab("assistant");
-                  setRightPanelOpen(true);
-                  setRightWidth((width) => Math.max(width, 360));
-                  void assistant.initializeAssistant().catch(() => {});
-                }}
-              >
-                <MessageCircle size={13} /> Assistant
-              </Button>
-            </div>
-            {rightTab === "assistant" && (
-              <Button
-                variant="bare"
-                type="button"
-                className="assistant-gear grid [width:34px] [height:34px] [place-items:center] [color:#607780] [border:1px_solid_transparent] [border-radius:5px] hover:[background:#f1f6f7]"
-                title="Assistant settings"
-                aria-label="Open assistant settings in your profile"
-                onClick={() => navigate("/profile#assistant-settings")}
-              >
-                <Settings2 size={16} />
-              </Button>
-            )}
-            <Button
-              variant="bare"
-              className="panel-toggle grid [place-items:center] [width:28px] [height:28px] [padding:0] [color:#64777f] [border:1px_solid_transparent] rounded hover:[color:#176b7d] hover:[background:#edf7f8] hover:[border-color:#b9dce1]"
-              type="button"
-              title="Hide inspector"
-              aria-label="Hide inspector"
-              onClick={() => setRightPanelOpen(false)}
-            >
-              <PanelRight size={17} />
-            </Button>
-          </div>
-          {rightTab === "assistant" ? (
-            <section
-              className="assistant-panel flex flex-1 [min-height:0] flex-col overflow-hidden [background:#fff]"
-              aria-label="Diagram assistant"
-            >
-              <AssistantPanel
-                messages={assistant.chatMessages}
-                busy={assistant.chatBusy}
-                input={assistant.chatInput}
-                attachments={assistant.chatAttachments}
-                error={assistant.chatError}
-                onInputChange={assistant.setChatInput}
-                onAttachmentsChange={assistant.setChatAttachments}
-                onSend={(text, attachments) => void assistant.sendChatMessage(text, attachments)}
-                onStop={() =>
-                  assistant.stopAssistantRequest("Stopped. Your prompt remains in the durable conversation.")
-                }
-              />
-              <p className="assistant-footer-note [flex:0_0_auto] [margin:0] [padding:0_12px_9px] [color:#87979b] [background:#fff] [font-size:9px] [line-height:1.35] text-center">
-                Enter to send · Shift+Enter for a new line · Images up to 8 MB, text files up to 1 MB
-              </p>
-            </section>
-          ) : (
-            <div className="inspector-pane flex flex-1 [min-height:0] flex-col [padding:18px_17px_15px]">
-              <div className="panel-heading flex justify-between items-start">
+        {inspectorPopupVisible && (
+          <aside className="right-panel inspector-popup" style={{ width: rightWidth }}>
+            <div className="inspector-pane flex [min-height:0] flex-1 flex-col [padding:18px_17px_15px]">
+              <div className="panel-heading flex items-start justify-between">
                 <div>
                   <span className="eyebrow">Selection</span>
                   <h2>
@@ -2965,92 +3150,227 @@ export function Editor({
                   </h2>
                 </div>
               </div>
-              {selected || selectedEdge ? (
-                <>
-                  <div className="inspector-tabs flex [gap:15px] [margin:23px_0_16px]">
-                    {availableTabs.map((t) => (
-                      <Button
-                        variant="bare"
-                        type="button"
-                        className={activeTab === t ? "active" : ""}
-                        key={t}
-                        onClick={() => setTab(t)}
-                      >
-                        {selected?.data.kind === "line" && t === "connector" ? "Text" : t}
-                      </Button>
-                    ))}
-                  </div>
-                  <div
-                    className="inspector-scroll flex-1 [min-height:0] [overflow-y:auto] [overflow-x:hidden] [scrollbar-width:none] pb-2.5"
-                    ref={inspectorScrollRef}
-                    onScroll={(event) => saveInspectorScroll(activeTab, event.currentTarget.scrollTop)}
-                  >
-                    {selected && !selectedEdge && activeTab === "text" && (
-                      <TextPanel data={selected.data} update={updateSelected} />
-                    )}
-                    {selected && !selectedEdge && activeTab === "appearance" && (
-                      <AppearancePanel data={selected.data} update={updateSelected} arrange={arrangeSelectedFrame} />
-                    )}
-                    {selected && !selectedEdge && activeTab === "themes" && (
-                      <ThemePanel
-                        apply={(t) =>
-                          updateSelected({
-                            fill: t.fill,
-                            border: t.border,
-                            textColor: t.text,
-                          })
-                        }
-                      />
-                    )}
-                    {selected?.data.kind === "line" && !selectedEdge && activeTab === "connector" && (
-                      <ConnectorPanel
-                        data={lineConnectorData(selected.data)}
-                        update={(patch) => updateSelected(lineNodePatch(patch))}
-                        includeLabelColors={false}
-                        includeAppearance={false}
-                        includeRouting={false}
-                      />
-                    )}
-                    {selectedEdge && activeTab === "connector" && (
-                      <ConnectorPanel data={required(selectedEdge.data, "Missing edge data")} update={updateEdge} />
-                    )}
-                  </div>
+              <div className="inspector-tabs [margin:23px_0_16px] flex [gap:15px]">
+                {availableTabs.map((t) => (
                   <Button
                     variant="bare"
                     type="button"
-                    className="delete-object flex items-center justify-center [gap:7px] [margin-top:auto] [padding:9px] [color:#b05f5f] [border-top:1px_solid_#e9eeee] [font-size:11px] hover:[background:#fff4f4]"
-                    onClick={() => {
-                      snapshot();
-                      setNodes((ns) => ns.filter((n) => n.id !== selectedId));
-                      setEdges((es) =>
-                        es.filter((e) => e.id !== selectedId && e.source !== selectedId && e.target !== selectedId),
-                      );
-                      setSelectedId("");
-                    }}
+                    className={activeTab === t ? "active" : ""}
+                    key={t}
+                    onClick={() => setTab(t)}
                   >
-                    <Trash2 size={14} /> Delete selected
+                    {selected?.data.kind === "line" && t === "connector" ? "Text" : t}
                   </Button>
-                </>
-              ) : (
-                <div className="empty-inspector grid [place-items:center] gap-2.5 [margin-top:95px] p-5 [color:#96a6aa] text-center">
-                  <Square size={24} />
-                  <strong>Select an object</strong>
-                  <span>Properties and styling controls will appear here.</span>
-                </div>
-              )}
+                ))}
+              </div>
+              <div
+                className="inspector-scroll [min-height:0] flex-1 [scrollbar-width:none] [overflow-x:hidden] [overflow-y:auto] pb-2.5"
+                ref={inspectorScrollRef}
+                onScroll={(event) => saveInspectorScroll(activeTab, event.currentTarget.scrollTop)}
+              >
+                {selected && !selectedEdge && activeTab === "text" && (
+                  <TextPanel data={selected.data} update={updateSelected} />
+                )}
+                {selected && !selectedEdge && activeTab === "appearance" && (
+                  <AppearancePanel data={selected.data} update={updateSelected} arrange={arrangeSelectedFrame} />
+                )}
+                {selected && !selectedEdge && activeTab === "themes" && (
+                  <ThemePanel
+                    apply={(t) =>
+                      updateSelected({
+                        fill: t.fill,
+                        border: t.border,
+                        textColor: t.text,
+                      })
+                    }
+                  />
+                )}
+                {selected?.data.kind === "line" && !selectedEdge && activeTab === "connector" && (
+                  <ConnectorPanel
+                    data={lineConnectorData(selected.data)}
+                    update={(patch) => updateSelected(lineNodePatch(patch))}
+                    includeLabelColors={false}
+                    includeAppearance={false}
+                    includeRouting={false}
+                  />
+                )}
+                {selectedEdge && activeTab === "connector" && (
+                  <ConnectorPanel data={required(selectedEdge.data, "Missing edge data")} update={updateEdge} />
+                )}
+              </div>
+              <Button
+                variant="bare"
+                type="button"
+                className="delete-object [margin-top:auto] flex items-center justify-center [gap:7px] [padding:9px] [font-size:11px] [color:#b05f5f] [border-top:1px_solid_#e9eeee] hover:[background:#fff4f4]"
+                onClick={() => {
+                  snapshot();
+                  setNodes((ns) => ns.filter((n) => n.id !== selectedId));
+                  setEdges((es) =>
+                    es.filter((e) => e.id !== selectedId && e.source !== selectedId && e.target !== selectedId),
+                  );
+                  setSelectedId("");
+                }}
+              >
+                <Trash2 size={14} /> Delete selected
+              </Button>
             </div>
-          )}
-          <div
-            className="panel-resizer absolute [top:0] [bottom:0] [z-index:30] [width:6px] [cursor:col-resize] [touch-action:none] hover:[background:#7ab5c0] hover:[opacity:0.45] left-edge"
-            onPointerDown={(event) => startPanelResize("right", event)}
-          />
-        </aside>
+            <div
+              className="panel-resizer left-edge absolute [top:0] [bottom:0] [z-index:30] [width:6px] [cursor:col-resize] [touch-action:none] hover:[opacity:0.45] hover:[background:#7ab5c0]"
+              onPointerDown={(event) => startPanelResize("right", event)}
+            />
+          </aside>
+        )}
+        <div className="editor-quick-actions" role="group" aria-label="Canvas actions">
+          <Button
+            variant="secondary"
+            iconOnly
+            type="button"
+            className="editor-quick-action"
+            title={copyPngBusy ? "Copying image…" : "Copy image"}
+            aria-label="Copy image"
+            aria-busy={copyPngBusy}
+            disabled={copyPngBusy || exportBusy}
+            onClick={() => void copyPngToClipboard()}
+          >
+            <Copy size={16} />
+          </Button>
+          <Button
+            variant="secondary"
+            iconOnly
+            type="button"
+            className="editor-quick-action"
+            title="Present"
+            aria-label="Present diagram"
+            onClick={() => window.open(`/present/${project.id}`, "_blank", "noopener,noreferrer")}
+          >
+            <PresentationIcon size={16} />
+          </Button>
+          <Button
+            variant="secondary"
+            iconOnly
+            type="button"
+            className="editor-quick-action"
+            title="Export"
+            aria-label="Export diagram"
+            disabled={exportBusy}
+            onClick={() => openExportShare("export")}
+          >
+            <Download size={16} />
+          </Button>
+          <Button
+            variant="secondary"
+            iconOnly
+            type="button"
+            className="editor-quick-action"
+            title="Share"
+            aria-label="Share diagram"
+            disabled={exportBusy}
+            onClick={() => openExportShare("share")}
+          >
+            <Share2 size={16} />
+          </Button>
+        </div>
       </div>
+      {assistantPopupOpen && (
+        <aside className="assistant-popup" id="assistant-popup" aria-label="Diagram assistant">
+          <div className="assistant-popup-head">
+            <div className="assistant-popup-title">
+              <NounProjectAiIcon size={18} />
+              <strong>Assistant</strong>
+            </div>
+            <div className="assistant-popup-actions">
+              <Button
+                variant="bare"
+                type="button"
+                className="assistant-gear"
+                title="Assistant settings"
+                aria-label="Open assistant settings in your profile"
+                onClick={() => navigate("/profile#assistant-settings")}
+              >
+                <Settings2 size={16} />
+              </Button>
+              <Button
+                variant="bare"
+                type="button"
+                className="assistant-gear"
+                title="Close Assistant"
+                aria-label="Close Assistant"
+                onClick={() => {
+                  setAssistantPopupOpen(false);
+                  setAssistantShapePicking(false);
+                }}
+              >
+                <X size={16} />
+              </Button>
+            </div>
+          </div>
+          <section className="assistant-panel" aria-label="Diagram assistant">
+            <AssistantPanel
+              messages={assistant.chatMessages}
+              busy={assistant.chatBusy}
+              input={assistant.chatInput}
+              attachments={assistant.chatAttachments}
+              shapeMentions={assistantShapeMentions}
+              shapeOptions={assistantShapeOptions}
+              shapePicking={assistantShapePicking}
+              error={assistant.chatError}
+              onInputChange={(value) => {
+                assistant.setChatInput(value);
+                setAssistantShapeMentions((mentions) =>
+                  mentions.filter((mention) => value.includes(`#${mention.name}`)),
+                );
+              }}
+              onAttachmentsChange={assistant.setChatAttachments}
+              onToggleShapePicking={() => {
+                setActiveTool("select");
+                setAssistantShapePicking((picking) => !picking);
+              }}
+              onSelectShapeMention={(shape) => {
+                setAssistantShapeMentions((mentions) =>
+                  mentions.some((mention) => mention.id === shape.id) ? mentions : [...mentions, shape],
+                );
+              }}
+              onSend={(text, attachments) => {
+                setAssistantShapeMentions([]);
+                void assistant.sendChatMessage(text, attachments);
+              }}
+              onStop={() => assistant.stopAssistantRequest("Stopped. Your prompt remains in the durable conversation.")}
+            />
+            <p className="assistant-footer-note">
+              Enter to send · Shift+Enter for a new line · Images up to 8 MB, text files up to 1 MB
+            </p>
+          </section>
+        </aside>
+      )}
+      <Button
+        variant="secondary"
+        iconOnly
+        type="button"
+        className="assistant-launch-button"
+        title={`${assistantPopupOpen ? "Close" : "Open"} Assistant · Icon by Bakunetsu Kaito, The Noun Project`}
+        aria-label={assistantPopupOpen ? "Close Assistant" : "Open Assistant"}
+        aria-expanded={assistantPopupOpen}
+        aria-controls="assistant-popup"
+        onClick={() => {
+          const nextOpen = !assistantPopupOpen;
+          setAssistantPopupOpen(nextOpen);
+          if (!nextOpen) {
+            setAssistantShapePicking(false);
+          }
+          if (nextOpen) {
+            void assistant.initializeAssistant().catch((error: unknown) => {
+              logger.warn("Assistant initialization failed:", error);
+            });
+          }
+        }}
+      >
+        <NounProjectAiIcon size={21} />
+      </Button>
       {exportOpen && (
         <>
           <div className="export-backdrop fixed [inset:0] [z-index:100] grid [place-items:center] [background:rgba(20,_48,_57,_0.28)]">
             <section
-              className="export-dialog max-[520px]:p-4 [width:min(420px,_calc(100vw_-_28px))] p-5 [background:#fff] [border:1px_solid_#cbdcde] [box-shadow:0_18px_50px_rgba(19,_57,_67,_0.2)] [max-height:calc(100vh_-_28px)] [overflow-y:auto]"
+              className="export-dialog [max-height:calc(100vh_-_28px)] [width:min(420px,_calc(100vw_-_28px))] [overflow-y:auto] p-5 [box-shadow:0_18px_50px_rgba(19,_57,_67,_0.2)] [background:#fff] [border:1px_solid_#cbdcde] max-[520px]:p-4"
               role="dialog"
               aria-modal="true"
               aria-labelledby="export-title"
@@ -3063,7 +3383,7 @@ export function Editor({
                 <Button
                   variant="bare"
                   type="button"
-                  className="quiet [color:#9aa8ac] p-0.5"
+                  className="quiet p-0.5 [color:#9aa8ac]"
                   onClick={() => setExportOpen(false)}
                 >
                   <X size={17} />
@@ -3098,21 +3418,21 @@ export function Editor({
               {exportTab === "export" ? (
                 <>
                   {exportFormat !== "json" && (
-                    <div className="export-preview relative [height:150px] grid [place-items:center] [margin:14px_0_4px] overflow-hidden [background:#f4f8f9] [border:1px_solid_#d5e2e4]">
+                    <div className="export-preview relative [margin:14px_0_4px] grid [height:150px] [place-items:center] overflow-hidden [background:#f4f8f9] [border:1px_solid_#d5e2e4]">
                       {exportPreviewLoading || (!exportPreview && !exportPreviewFailed) ? (
                         <div
-                          className="export-preview-loading flex items-center gap-2 [color:#71878e] [font-size:10px] [letter-spacing:0.02em]"
+                          className="export-preview-loading flex items-center gap-2 [font-size:10px] [letter-spacing:0.02em] [color:#71878e]"
                           role="status"
                           aria-live="polite"
                         >
                           <span
-                            className="export-preview-spinner [width:16px] [height:16px] [border:2px_solid_#cfe5e8] [border-top-color:#176b7d] [border-radius:50%] [animation:export-spin_0.75s_linear_infinite]"
+                            className="export-preview-spinner [height:16px] [width:16px] [animation:export-spin_0.75s_linear_infinite] [border-radius:50%] [border-top-color:#176b7d] [border:2px_solid_#cfe5e8]"
                             aria-hidden="true"
                           />
                           <span>Rendering preview…</span>
                         </div>
                       ) : exportPreviewFailed ? (
-                        <div className="export-preview-loading flex items-center gap-2 [color:#71878e] [font-size:10px] [letter-spacing:0.02em] export-preview-failed [color:#9a641f]">
+                        <div className="export-preview-loading export-preview-failed flex items-center gap-2 [font-size:10px] [letter-spacing:0.02em] [color:#9a641f] [color:#71878e]">
                           Preview unavailable
                         </div>
                       ) : (
@@ -3120,7 +3440,7 @@ export function Editor({
                           <img src={exportPreview} alt="Diagram export preview" />
                           <Button
                             variant="bare"
-                            className="export-preview-expand absolute [right:7px] [bottom:7px] inline-flex items-center [gap:5px] [padding:5px_8px] [color:#17677a] [background:rgb(255_255_255_/_94%)] [border:1px_solid_#c8dbde] rounded [font-size:10px] font-bold cursor-pointer [box-shadow:0_2px_7px_rgb(24_58_67_/_12%)] hover:[color:#0c5d70] hover:[background:#fff] hover:[border-color:#9fc6cd]"
+                            className="export-preview-expand absolute [right:7px] [bottom:7px] inline-flex cursor-pointer items-center [gap:5px] [border-radius:var(--ui-radius)] [padding:5px_8px] [font-size:10px] font-bold [color:#17677a] [box-shadow:0_2px_7px_rgb(24_58_67_/_12%)] [background:rgb(255_255_255_/_94%)] [border:1px_solid_#c8dbde] hover:[border-color:#9fc6cd] hover:[color:#0c5d70] hover:[background:#fff]"
                             type="button"
                             title="View the full export image"
                             onClick={() => {
@@ -3170,16 +3490,13 @@ export function Editor({
                     {exportFormat !== "json" && (
                       <div className="export-check-row flex flex-wrap items-center justify-between gap-2.5">
                         {exportFormat !== "jpg" && (
-                          <label className="export-check flex items-center gap-2 [color:#5f747b] [font-size:11px]">
-                            <Checkbox
-                              checked={exportTransparent}
-                              onChange={(e) => setExportTransparent(e.target.checked)}
-                            />{" "}
-                            Transparent background
+                          <label className="export-check flex items-center gap-2 [font-size:11px] [color:#5f747b]">
+                            <Checkbox checked={exportTransparent} onChange={setExportTransparent} /> Transparent
+                            background
                           </label>
                         )}
                         <label
-                          className="export-margin inline-flex items-center [gap:5px] [color:#5f747b] [font-size:11px]"
+                          className="export-margin inline-flex items-center [gap:5px] [font-size:11px] [color:#5f747b]"
                           title="Space around the diagram in the exported image"
                         >
                           <span>Margin</span>
@@ -3229,12 +3546,12 @@ export function Editor({
                       <option value="svg">SVG</option>
                     </Select>
                   </Field>
-                  <p className="helper [color:#91a0a4] [font-size:10px] [line-height:1.55] [margin:-5px_0_0]">
+                  <p className="helper [margin:-5px_0_0] [font-size:10px] [line-height:1.55] [color:#91a0a4]">
                     Create a public, read-only image URL for this project.
                   </p>
                   {sharedImageStale && (
                     <div
-                      className="share-stale-banner grid [gap:7px] mt-4 [padding:10px_11px] [color:#714b22] [background:#fff8e9] [border:1px_solid_#ecd39e] [border-radius:5px] [font-size:10px] [line-height:1.45] share-dialog-stale [margin:14px_0_0]"
+                      className="share-stale-banner share-dialog-stale [margin:14px_0_0] mt-4 grid [gap:7px] [border-radius:var(--ui-radius)] [padding:10px_11px] [font-size:10px] [line-height:1.45] [color:#714b22] [background:#fff8e9] [border:1px_solid_#ecd39e]"
                       role="status"
                     >
                       <strong>Shared image is stale.</strong>
@@ -3250,12 +3567,12 @@ export function Editor({
                     </div>
                   )}
                   {shareUrl && (
-                    <div className="share-url grid gap-2.5 [margin:14px_0] [padding:11px] [background:#f3f8f8] [border:1px_solid_#d5e2e4]">
+                    <div className="share-url [margin:14px_0] grid gap-2.5 [padding:11px] [background:#f3f8f8] [border:1px_solid_#d5e2e4]">
                       <code>
                         {window.location.origin}
                         {shareUrl}
                       </code>
-                      <div className="share-url-actions max-[520px]:grid max-[520px]:[grid-template-columns:1fr] flex flex-wrap [gap:7px]">
+                      <div className="share-url-actions flex flex-wrap [gap:7px] max-[520px]:grid max-[520px]:[grid-template-columns:1fr]">
                         <Button
                           variant="bare"
                           type="button"
@@ -3315,7 +3632,7 @@ export function Editor({
                 </div>
               ) : (
                 <div className="live-share-panel pt-4.5">
-                  <p className="helper [color:#91a0a4] [font-size:10px] [line-height:1.55] [margin:-5px_0_0]">
+                  <p className="helper [margin:-5px_0_0] [font-size:10px] [line-height:1.55] [color:#91a0a4]">
                     Embed this diagram in presentation mode anywhere with an iframe. The link always shows the latest
                     saved version and needs no account.
                   </p>
@@ -3326,16 +3643,16 @@ export function Editor({
                     aria-checked={liveShareEnabled}
                     aria-busy={liveShareBusy}
                     disabled={liveShareLoading || liveShareBusy}
-                    className={`live-toggle flex items-start [gap:11px] [width:100%] [padding:10px_11px] mb-2 [color:#36545d] [background:#f8fbfb] [border:1px_solid_#d9e5e7] rounded-md text-left cursor-pointer hover:[border-color:#b9dce1] hover:[background:#f3fafb] disabled:[cursor:progress] disabled:[opacity:0.65]${liveShareEnabled ? " is-on" : ""}`}
+                    className={`live-toggle mb-2 flex [width:100%] cursor-pointer items-start [gap:11px] [border-radius:var(--ui-radius)] [padding:10px_11px] text-left [color:#36545d] [background:#f8fbfb] [border:1px_solid_#d9e5e7] hover:[border-color:#b9dce1] hover:[background:#f3fafb] disabled:[cursor:progress] disabled:[opacity:0.65]${liveShareEnabled ? " is-on" : ""}`}
                     onClick={() => void updateLiveShare(!liveShareEnabled, liveShareTools)}
                   >
                     <span
-                      className="live-toggle-track relative [flex:0_0_auto] [width:34px] [height:19px] [margin-top:1px] [background:#cbdadd] [border-radius:999px] [transition:background_0.15s]"
+                      className="live-toggle-track relative [margin-top:1px] [height:19px] [width:34px] [flex:0_0_auto] [border-radius:999px] [background:#cbdadd] [transition:background_0.15s]"
                       aria-hidden="true"
                     >
-                      <span className="live-toggle-thumb absolute [top:2px] [left:2px] [width:15px] [height:15px] [background:#fff] [border-radius:50%] [box-shadow:0_1px_3px_rgb(24_58_67_/_25%)] [transition:transform_0.15s]" />
+                      <span className="live-toggle-thumb absolute [top:2px] [left:2px] [height:15px] [width:15px] [border-radius:50%] [box-shadow:0_1px_3px_rgb(24_58_67_/_25%)] [background:#fff] [transition:transform_0.15s]" />
                     </span>
-                    <span className="live-toggle-copy grid gap-0.5 [min-width:0]">
+                    <span className="live-toggle-copy grid [min-width:0] gap-0.5">
                       <strong>Public sharing</strong>
                       <small>Anyone with the link can open this diagram.</small>
                     </span>
@@ -3347,16 +3664,16 @@ export function Editor({
                     aria-checked={liveShareTools}
                     aria-busy={liveShareBusy}
                     disabled={liveShareLoading || liveShareBusy}
-                    className={`live-toggle flex items-start [gap:11px] [width:100%] [padding:10px_11px] mb-2 [color:#36545d] [background:#f8fbfb] [border:1px_solid_#d9e5e7] rounded-md text-left cursor-pointer hover:[border-color:#b9dce1] hover:[background:#f3fafb] disabled:[cursor:progress] disabled:[opacity:0.65]${liveShareTools ? " is-on" : ""}`}
+                    className={`live-toggle mb-2 flex [width:100%] cursor-pointer items-start [gap:11px] [border-radius:var(--ui-radius)] [padding:10px_11px] text-left [color:#36545d] [background:#f8fbfb] [border:1px_solid_#d9e5e7] hover:[border-color:#b9dce1] hover:[background:#f3fafb] disabled:[cursor:progress] disabled:[opacity:0.65]${liveShareTools ? " is-on" : ""}`}
                     onClick={() => void updateLiveShare(liveShareEnabled, !liveShareTools)}
                   >
                     <span
-                      className="live-toggle-track relative [flex:0_0_auto] [width:34px] [height:19px] [margin-top:1px] [background:#cbdadd] [border-radius:999px] [transition:background_0.15s]"
+                      className="live-toggle-track relative [margin-top:1px] [height:19px] [width:34px] [flex:0_0_auto] [border-radius:999px] [background:#cbdadd] [transition:background_0.15s]"
                       aria-hidden="true"
                     >
-                      <span className="live-toggle-thumb absolute [top:2px] [left:2px] [width:15px] [height:15px] [background:#fff] [border-radius:50%] [box-shadow:0_1px_3px_rgb(24_58_67_/_25%)] [transition:transform_0.15s]" />
+                      <span className="live-toggle-thumb absolute [top:2px] [left:2px] [height:15px] [width:15px] [border-radius:50%] [box-shadow:0_1px_3px_rgb(24_58_67_/_25%)] [background:#fff] [transition:transform_0.15s]" />
                     </span>
-                    <span className="live-toggle-copy grid gap-0.5 [min-width:0]">
+                    <span className="live-toggle-copy grid [min-width:0] gap-0.5">
                       <strong>Presentation tools</strong>
                       <small>Show the toolbar, laser pointer, and annotation tools.</small>
                     </span>
@@ -3364,8 +3681,8 @@ export function Editor({
                   {liveShareError && <p className="code-error">{liveShareError}</p>}
                   {liveShareEnabled && liveShareUrl ? (
                     <>
-                      <div className="live-share-url grid [gap:9px] mt-3.5 [padding:11px] [background:#f3f8f8] [border:1px_solid_#d5e2e4] [border-radius:5px]">
-                        <span className="live-share-label [color:#71878e] [font-size:9px] font-bold [letter-spacing:0.08em] uppercase">
+                      <div className="live-share-url mt-3.5 grid [gap:9px] [border-radius:var(--ui-radius)] [padding:11px] [background:#f3f8f8] [border:1px_solid_#d5e2e4]">
+                        <span className="live-share-label [font-size:9px] font-bold [letter-spacing:0.08em] [color:#71878e] uppercase">
                           Public link
                         </span>
                         <code>{liveShareUrl}</code>
@@ -3382,8 +3699,8 @@ export function Editor({
                           </Button>
                         </div>
                       </div>
-                      <div className="live-share-code mt-3 [background:#f3f8f8] [border:1px_solid_#d5e2e4] [border-radius:5px]">
-                        <div className="live-share-code-head flex items-center justify-between gap-2 [padding:7px_10px] [border-bottom:1px_solid_#dde8ea] [color:#526d76] [font-size:9px] font-bold [letter-spacing:0.08em] uppercase">
+                      <div className="live-share-code mt-3 [border-radius:var(--ui-radius)] [background:#f3f8f8] [border:1px_solid_#d5e2e4]">
+                        <div className="live-share-code-head flex items-center justify-between gap-2 [padding:7px_10px] [font-size:9px] font-bold [letter-spacing:0.08em] [color:#526d76] uppercase [border-bottom:1px_solid_#dde8ea]">
                           <span>Iframe embed</span>
                           <Button
                             variant="bare"
@@ -3397,13 +3714,13 @@ export function Editor({
                           <code>{liveShareIframe}</code>
                         </pre>
                       </div>
-                      <p className="helper [color:#91a0a4] [font-size:10px] [line-height:1.55] [margin:-5px_0_0]">
+                      <p className="helper [margin:-5px_0_0] [font-size:10px] [line-height:1.55] [color:#91a0a4]">
                         Paste the snippet into any page.{" "}
                         {liveShareTools ? "Presentation tools are on." : "Presentation tools are hidden."}
                       </p>
                     </>
                   ) : (
-                    <div className="live-share-off flex items-center [gap:9px] mt-3.5 p-3.5 [color:#71878e] [background:#f6f9fa] [border:1px_dashed_#cfdee0] rounded-md [font-size:10px] [line-height:1.45]">
+                    <div className="live-share-off mt-3.5 flex items-center [gap:9px] [border-radius:var(--ui-radius)] p-3.5 [font-size:10px] [line-height:1.45] [color:#71878e] [background:#f6f9fa] [border:1px_dashed_#cfdee0]">
                       <Link2 size={16} />
                       <span>
                         {liveShareLoading
@@ -3422,9 +3739,9 @@ export function Editor({
             </section>
           </div>
           {exportPreviewOpen && exportPreview && (
-            <div className="export-preview-backdrop max-[520px]:p-2.5 fixed [inset:0] [z-index:240] grid [place-items:center] p-6 [background:rgb(15_38_46_/_58%)]">
+            <div className="export-preview-backdrop fixed [inset:0] [z-index:240] grid [place-items:center] p-6 [background:rgb(15_38_46_/_58%)] max-[520px]:p-2.5">
               <section
-                className="export-preview-dialog max-[520px]:[height:calc(100vh_-_20px)] flex flex-col [width:min(1120px,_100%)] [height:min(840px,_calc(100vh_-_48px))] [background:#fff] [border:1px_solid_#cbdcde] [box-shadow:0_26px_80px_rgb(12_40_48_/_32%)]"
+                className="export-preview-dialog flex [height:min(840px,_calc(100vh_-_48px))] [width:min(1120px,_100%)] flex-col [box-shadow:0_26px_80px_rgb(12_40_48_/_32%)] [background:#fff] [border:1px_solid_#cbdcde] max-[520px]:[height:calc(100vh_-_20px)]"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="export-preview-title"
@@ -3463,7 +3780,7 @@ export function Editor({
                     </Button>
                     <Button
                       variant="bare"
-                      className="quiet [color:#9aa8ac] p-0.5"
+                      className="quiet p-0.5 [color:#9aa8ac]"
                       type="button"
                       onClick={() => setExportPreviewOpen(false)}
                       title="Close preview"
@@ -3473,7 +3790,7 @@ export function Editor({
                     </Button>
                   </div>
                 </header>
-                <div className="export-preview-viewer max-[520px]:p-3 flex-1 [min-height:0] overflow-auto p-4.5 [background-color:#f4f8f9] [background-image:linear-gradient(45deg,_#e7eef0_25%,_transparent_25%),_linear-gradient(-45deg,_#e7eef0_25%,_transparent_25%),_linear-gradient(45deg,_transparent_75%,_#e7eef0_75%),_linear-gradient(-45deg,_transparent_75%,_#e7eef0_75%)] [background-size:18px_18px] [background-position:0_0,_0_9px,_9px_-9px,_-9px_0]">
+                <div className="export-preview-viewer [min-height:0] flex-1 overflow-auto [background-color:#f4f8f9] [background-image:linear-gradient(45deg,_#e7eef0_25%,_transparent_25%),_linear-gradient(-45deg,_#e7eef0_25%,_transparent_25%),_linear-gradient(45deg,_transparent_75%,_#e7eef0_75%),_linear-gradient(-45deg,_transparent_75%,_#e7eef0_75%)] [background-size:18px_18px] [background-position:0_0,_0_9px,_9px_-9px,_-9px_0] p-4.5 max-[520px]:p-3">
                   <img
                     src={exportPreview}
                     alt="Full diagram export preview"
@@ -3488,7 +3805,7 @@ export function Editor({
       {importOpen && (
         <div className="import-backdrop fixed [inset:0] [z-index:220] grid [place-items:center] p-6 [background:rgb(18_39_46_/_42%)]">
           <section
-            className="import-dialog flex flex-col [width:min(820px,_100%)] [height:min(720px,_calc(100vh_-_48px))] p-5.5 [background:#fff] [border:1px_solid_#cbdcde] [box-shadow:0_22px_70px_rgb(19_57_67_/_25%)]"
+            className="import-dialog flex [height:min(720px,_calc(100vh_-_48px))] [width:min(820px,_100%)] flex-col p-5.5 [box-shadow:0_22px_70px_rgb(19_57_67_/_25%)] [background:#fff] [border:1px_solid_#cbdcde]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="import-title"
@@ -3501,17 +3818,17 @@ export function Editor({
               <Button
                 variant="bare"
                 type="button"
-                className="quiet [color:#9aa8ac] p-0.5"
+                className="quiet p-0.5 [color:#9aa8ac]"
                 onClick={() => setImportOpen(false)}
               >
                 <X size={17} />
               </Button>
             </div>
-            <p className="helper [color:#91a0a4] [font-size:10px] [line-height:1.55] [margin:-5px_0_0]">
+            <p className="helper [margin:-5px_0_0] [font-size:10px] [line-height:1.55] [color:#91a0a4]">
               Paste an Archboard diagram object or choose a `.json` file. It must contain `nodes` and `edges` arrays.
             </p>
             <label
-              className={`import-drop-zone grid [justify-items:center] [gap:5px] mb-2.5 p-4.5 [color:#6c858b] [background:#f7fbfb] [border:1px_dashed_#a9cbd0] rounded-md text-center [transition:border-color_0.15s,_background_0.15s,_color_0.15s] cursor-pointer${importDragActive ? " is-dragging" : ""}`}
+              className={`import-drop-zone mb-2.5 grid [justify-items:center] [gap:5px] [border-radius:var(--ui-radius)] p-4.5 text-center [color:#6c858b] [background:#f7fbfb] [border:1px_dashed_#a9cbd0] [transition:border-color_0.15s,_background_0.15s,_color_0.15s] cursor-pointer${importDragActive ? " is-dragging" : ""}`}
               onDragOver={(event) => {
                 event.preventDefault();
                 setImportDragActive(true);
@@ -3537,7 +3854,7 @@ export function Editor({
               />
             </label>
             <Textarea
-              className="diagram-code-editor focus:[border-color:#6aaab4] focus:[box-shadow:0_0_0_2px_rgb(74_151_165_/_12%)] import-editor [min-height:0]"
+              className="diagram-code-editor import-editor [min-height:0] focus:[border-color:#6aaab4] focus:[box-shadow:0_0_0_2px_rgb(74_151_165_/_12%)]"
               value={importDraft}
               onChange={(event) => setImportDraft(event.target.value)}
               spellCheck={false}
@@ -3563,18 +3880,18 @@ export function Editor({
       {codeFullscreen && (
         <div className="code-fullscreen-backdrop fixed [inset:0] [z-index:300] grid [place-items:center] p-6 [background:rgb(18_39_46_/_48%)]">
           <section
-            className="code-fullscreen flex flex-col [width:min(1180px,_100%)] [height:min(860px,_94vh)] [min-height:0] overflow-hidden [background:#fff] [border:1px_solid_#d7e3e5] rounded-lg [box-shadow:0_24px_80px_rgb(15_48_58_/_28%)]"
+            className="code-fullscreen flex [height:min(860px,_94vh)] [min-height:0] [width:min(1180px,_100%)] flex-col overflow-hidden [border-radius:var(--ui-radius)] [box-shadow:0_24px_80px_rgb(15_48_58_/_28%)] [background:#fff] [border:1px_solid_#d7e3e5]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="fullscreen-code-title"
           >
-            <header className="code-fullscreen-head max-[760px]:flex max-[760px]:flex-wrap max-[760px]:items-start max-[760px]:gap-3 max-[760px]:p-3.5 grid [grid-template-columns:minmax(150px,_1fr)_minmax(260px,_420px)_auto] items-center gap-4 [padding:18px_22px_14px] [border-bottom:1px_solid_#dce7e8]">
+            <header className="code-fullscreen-head grid [grid-template-columns:minmax(150px,_1fr)_minmax(260px,_420px)_auto] items-center gap-4 [padding:18px_22px_14px] [border-bottom:1px_solid_#dce7e8] max-[760px]:flex max-[760px]:flex-wrap max-[760px]:items-start max-[760px]:gap-3 max-[760px]:p-3.5">
               <div>
                 <span className="eyebrow">Editable source</span>
                 <h2 id="fullscreen-code-title">{codeFormat === "mermaid" ? "Mermaid Markdown" : "Diagram JSON"}</h2>
               </div>
               <div
-                className="code-format-tabs inline-flex [flex:1_1_100%] [width:100%] gap-4 [padding:0] [border:0] [border-radius:0] [background:transparent]"
+                className="code-format-tabs inline-flex [width:100%] [flex:1_1_100%] gap-4 [border-radius:0] [padding:0] [background:transparent] [border:0]"
                 role="tablist"
                 aria-label="Full screen code format"
               >
@@ -3583,6 +3900,7 @@ export function Editor({
                   type="button"
                   className={codeFormat === "json" ? "active" : ""}
                   onClick={() => {
+                    cancelPendingCodeApply();
                     setCodeFormat("json");
                     setCodeDraft(diagramJson());
                     setCodeError("");
@@ -3597,6 +3915,7 @@ export function Editor({
                   type="button"
                   className={codeFormat === "mermaid" ? "active" : ""}
                   onClick={() => {
+                    cancelPendingCodeApply();
                     setCodeFormat("mermaid");
                     setCodeDraft(mermaidDiagram(nodes, edges));
                     setCodeError("");
@@ -3607,11 +3926,11 @@ export function Editor({
                   <Code2 size={13} /> Mermaid
                 </Button>
               </div>
-              <div className="code-panel-actions flex flex-wrap [flex:1_1_100%] [width:100%] items-center gap-1.5">
+              <div className="code-panel-actions flex [width:100%] [flex:1_1_100%] flex-wrap items-center gap-1.5">
                 <Button
                   variant="bare"
                   type="button"
-                  className="quiet [color:#9aa8ac] p-0.5 code-action-button"
+                  className="quiet code-action-button p-0.5 [color:#9aa8ac]"
                   onClick={refreshCodeSource}
                   title={`Refresh ${codeFormat === "mermaid" ? "Mermaid" : "JSON"}`}
                 >
@@ -3620,7 +3939,7 @@ export function Editor({
                 <Button
                   variant="bare"
                   type="button"
-                  className="quiet [color:#9aa8ac] p-0.5 code-action-button"
+                  className="quiet code-action-button p-0.5 [color:#9aa8ac]"
                   onClick={() => void copyCodeSource()}
                   title="Copy current code"
                 >
@@ -3630,7 +3949,7 @@ export function Editor({
                   <Button
                     variant="bare"
                     type="button"
-                    className="quiet [color:#9aa8ac] p-0.5 code-action-button"
+                    className="quiet code-action-button p-0.5 [color:#9aa8ac]"
                     onClick={downloadMermaidMarkdown}
                     title="Download Markdown"
                   >
@@ -3640,7 +3959,7 @@ export function Editor({
                 <Button
                   variant="bare"
                   type="button"
-                  className="quiet [color:#9aa8ac] p-0.5 code-action-button"
+                  className="quiet code-action-button p-0.5 [color:#9aa8ac]"
                   onClick={() => setCodeFullscreen(false)}
                   title="Close full screen"
                 >
@@ -3648,10 +3967,10 @@ export function Editor({
                 </Button>
               </div>
             </header>
-            <div className="code-fullscreen-editor flex-1 [min-height:0] overflow-hidden [background:#f8fbfb]">
+            <div className="code-fullscreen-editor [min-height:0] flex-1 overflow-hidden [background:#f8fbfb]">
               <Suspense
                 fallback={
-                  <div className="code-fullscreen-editor flex-1 [min-height:0] overflow-hidden [background:#f8fbfb]" />
+                  <div className="code-fullscreen-editor [min-height:0] flex-1 overflow-hidden [background:#f8fbfb]" />
                 }
               >
                 <MonacoEditor
@@ -3665,7 +3984,7 @@ export function Editor({
                   }}
                   onChange={(value) => {
                     if (codeFormat === "json") {
-                      setCodeDraft(value ?? "");
+                      updateCodeDraft(value ?? "");
                     }
                   }}
                   options={{
@@ -3684,44 +4003,17 @@ export function Editor({
               </Suspense>
             </div>
             {codeError && <p className="code-error">{codeError}</p>}
-            <footer className="code-fullscreen-actions flex justify-end gap-2 [padding:12px_22px] [border-top:1px_solid_#dce7e8]">
-              <Button
-                variant="bare"
-                type="button"
-                className="code-action-button"
-                onClick={() => setCodeFullscreen(false)}
-              >
-                Close
-              </Button>
-              {codeFormat === "json" ? (
-                <Button
-                  variant="bare"
-                  type="button"
-                  className="primary"
-                  onClick={() => {
-                    applyDiagramJson(codeDraft);
-                    setCodeFullscreen(false);
-                  }}
-                >
-                  <FileJson size={14} /> Apply JSON
-                </Button>
-              ) : (
-                <Button variant="bare" type="button" className="primary" onClick={downloadMermaidMarkdown}>
-                  <Download size={14} /> Download Markdown
-                </Button>
-              )}
-            </footer>
           </section>
         </div>
       )}
       {exportBusy && (
         <div
-          className="export-busy fixed [inset:0] [z-index:1000] grid [place-items:center] [cursor:progress] [background:rgb(18_39_46_/_48%)] [backdrop-filter:blur(2px)]"
+          className="export-busy fixed [inset:0] [z-index:1000] grid [cursor:progress] [place-items:center] [backdrop-filter:blur(2px)] [background:rgb(18_39_46_/_48%)]"
           role="status"
           aria-live="polite"
         >
-          <div className="export-busy-card grid [justify-items:center] [gap:9px] [min-width:230px] [padding:26px_32px] [color:#1d3f4c] [background:#fff] [border:1px_solid_#d7e3e5] [border-radius:7px] [box-shadow:0_24px_70px_rgb(15_48_58_/_28%)] text-center">
-            <span className="export-spinner [width:34px] [height:34px] mb-0.5 [border:3px_solid_#cfe5e8] [border-top-color:#176b7d] [border-radius:50%] [animation:export-spin_0.75s_linear_infinite]" />
+          <div className="export-busy-card grid [min-width:230px] [justify-items:center] [gap:9px] [border-radius:var(--ui-radius)] [padding:26px_32px] text-center [color:#1d3f4c] [box-shadow:0_24px_70px_rgb(15_48_58_/_28%)] [background:#fff] [border:1px_solid_#d7e3e5]">
+            <span className="export-spinner mb-0.5 [height:34px] [width:34px] [animation:export-spin_0.75s_linear_infinite] [border-radius:50%] [border-top-color:#176b7d] [border:3px_solid_#cfe5e8]" />
             <strong>Exporting image</strong>
             <span>Rendering your diagram...</span>
           </div>

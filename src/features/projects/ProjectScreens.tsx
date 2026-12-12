@@ -431,12 +431,10 @@ export function ProfileScreen({
                     aria-pressed={themePreference === preference}
                     onClick={() => onThemeChange(preference)}
                   >
-                    {preference === "system" || preference === "dark" ? (
-                      <span className="settings-theme-beta">Beta</span>
+                    {preference === "light" ? (
+                      <span className="settings-theme-beta settings-theme-default">Default</span>
                     ) : (
-                      <span className="settings-theme-beta settings-theme-beta-placeholder" aria-hidden="true">
-                        Beta
-                      </span>
+                      <span className="settings-theme-beta">Beta</span>
                     )}
                     <span>{preference.charAt(0).toUpperCase() + preference.slice(1)}</span>
                   </Button>
@@ -468,7 +466,7 @@ export function ProfileScreen({
                   Use this token with <code>/view-archboard-dig</code> to upload diagrams into presentation mode.
                 </p>
                 {authToken ? (
-                  <div className="profile-token-value mt-4.5 flex items-center gap-3 rounded-md [padding:13px_14px] [background:#f5f9f9] [border:1px_solid_#cbdfe1]">
+                  <div className="profile-token-value mt-4.5 flex items-center gap-3 [border-radius:var(--ui-radius)] [padding:13px_14px] [background:#f5f9f9] [border:1px_solid_#cbdfe1]">
                     <code>{maskedToken}</code>
                     <div className="profile-token-actions flex flex-none items-center [gap:7px]">
                       <Button
@@ -502,7 +500,7 @@ export function ProfileScreen({
                 ) : (
                   <Button
                     variant="bare"
-                    className="primary profile-create-token mt-5.5 inline-flex [width:100%] items-center justify-center [border-radius:5px] [padding:11px_16px] [font-size:12px] font-bold [color:#fff] [background:#176b7d] [border:1px_solid_#176b7d] [transition:background_0.15s_ease,_border-color_0.15s_ease,_opacity_0.15s_ease] disabled:cursor-not-allowed disabled:[opacity:0.55] max-[700px]:mt-5 max-[700px]:[padding-inline:12px]"
+                    className="primary profile-create-token mt-5.5 inline-flex [width:100%] items-center justify-center [border-radius:var(--ui-radius)] [padding:11px_16px] [font-size:12px] font-bold [color:#fff] [background:#176b7d] [border:1px_solid_#176b7d] [transition:background_0.15s_ease,_border-color_0.15s_ease,_opacity_0.15s_ease] disabled:cursor-not-allowed disabled:[opacity:0.55] max-[700px]:mt-5 max-[700px]:[padding-inline:12px]"
                     type="button"
                     onClick={() => void createToken()}
                     disabled={loading || creating}
@@ -536,7 +534,7 @@ export function ProfileScreen({
               </div>
             </header>
             <AssistantSettings
-              className="profile-assistant-settings [min-height:0] flex-none overflow-hidden [border-radius:9px] [box-shadow:0_10px_28px_rgb(27_62_72_/_5%)] [background:#fff] [border:1px_solid_#dce5e7]"
+              className="profile-assistant-settings [min-height:0] flex-none overflow-hidden [border-radius:var(--ui-radius)] [box-shadow:0_10px_28px_rgb(27_62_72_/_5%)] [background:#fff] [border:1px_solid_#dce5e7]"
               onForget={forgetAssistantHistory}
               notice={assistantNotice}
             />
@@ -1009,7 +1007,7 @@ export function HomeScreen({
     const selected = selectedIds.has(project.id);
     return (
       <article
-        className={`project-card relative overflow-hidden [border-radius:5px] [box-shadow:0_5px_18px_rgb(27_62_72_/_4%)] [background:#fff] [border:1px_solid_#dce5e7] [transition:transform_0.15s,_border-color_0.15s,_box-shadow_0.15s] hover:[transform:translateY(-2px)] hover:[border-color:#9ec8cf] hover:[box-shadow:0_10px_24px_rgb(27_62_72_/_10%)] ${selected ? "selected" : ""}`}
+        className={`project-card relative overflow-hidden [border-radius:var(--ui-radius)] [box-shadow:0_5px_18px_rgb(27_62_72_/_4%)] [background:#fff] [border:1px_solid_#dce5e7] [transition:transform_0.15s,_border-color_0.15s,_box-shadow_0.15s] hover:[transform:translateY(-2px)] hover:[border-color:#9ec8cf] hover:[box-shadow:0_10px_24px_rgb(27_62_72_/_10%)] ${selected ? "selected" : ""}`}
         key={project.id}
         draggable
         onDragStart={(event) => startProjectDrag(event, project)}
@@ -1026,7 +1024,7 @@ export function HomeScreen({
         <Button
           variant="bare"
           type="button"
-          className={`project-select absolute [top:9px] [left:9px] [z-index:2] grid [height:24px] [width:24px] [place-items:center] [border-radius:3px] [padding:0] [color:#176b7d] [opacity:0.8] [background:#fff] [border:1px_solid_#b9dce1] [transition:opacity_0.15s,_background_0.15s,_color_0.15s] hover:[opacity:1] hover:[background:#edf7f8] ${selected ? "selected" : ""}`}
+          className={`project-select absolute [top:9px] [left:9px] [z-index:2] grid [height:24px] [width:24px] [place-items:center] [border-radius:var(--ui-radius)] [padding:0] [color:#176b7d] [opacity:0.8] [background:#fff] [border:1px_solid_#b9dce1] [transition:opacity_0.15s,_background_0.15s,_color_0.15s] hover:[opacity:1] hover:[background:#edf7f8] ${selected ? "selected" : ""}`}
           onClick={(event) => {
             event.stopPropagation();
             toggleProjectSelection(project.id);
@@ -1049,7 +1047,7 @@ export function HomeScreen({
             )
           }
         >
-          <span className="preview-frame relative block [height:100%] [width:100%] [border-radius:5px] [padding:18px_14px] [background:rgb(232_247_248_/_70%)] [border:1px_solid_#8cbac1]">
+          <span className="preview-frame relative block [height:100%] [width:100%] [border-radius:var(--ui-radius)] [padding:18px_14px] [background:rgb(232_247_248_/_70%)] [border:1px_solid_#8cbac1]">
             <span />
             <span />
             <span />
@@ -1123,7 +1121,7 @@ export function HomeScreen({
         <BrandMark />
         <div className="home-actions flex items-center gap-2">
           <Button
-            className="home-multi-import inline-flex items-center gap-2 [border-radius:3px] [padding:10px_14px] [font-size:12px] font-bold [color:#176b7d] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3] disabled:[cursor:wait] disabled:[opacity:0.7]"
+            className="home-multi-import inline-flex items-center gap-2 [border-radius:var(--ui-radius)] [padding:10px_14px] [font-size:12px] font-bold [color:#176b7d] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3] disabled:[cursor:wait] disabled:[opacity:0.7]"
             disabled={importing}
             aria-busy={importing}
             onClick={() => importInput.current?.click()}
@@ -1136,14 +1134,14 @@ export function HomeScreen({
             {importing ? "Importing…" : "Import"}
           </Button>
           <Button
-            className="home-multi-import skill-button inline-flex items-center gap-2 [border-radius:3px] [padding:10px_14px] [font-size:12px] font-bold whitespace-nowrap [color:#176b7d] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3] disabled:[cursor:wait] disabled:[opacity:0.7]"
+            className="home-multi-import skill-button inline-flex items-center gap-2 [border-radius:var(--ui-radius)] [padding:10px_14px] [font-size:12px] font-bold whitespace-nowrap [color:#176b7d] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3] disabled:[cursor:wait] disabled:[opacity:0.7]"
             onClick={() => void downloadSkillFile()}
             title="Download SKILL"
           >
             <FileJson size={16} /> Download SKILL
           </Button>
           <Button
-            className="home-multi-import inline-flex items-center gap-2 [border-radius:3px] [padding:10px_14px] [font-size:12px] font-bold [color:#176b7d] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3] disabled:[cursor:wait] disabled:[opacity:0.7]"
+            className="home-multi-import inline-flex items-center gap-2 [border-radius:var(--ui-radius)] [padding:10px_14px] [font-size:12px] font-bold [color:#176b7d] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3] disabled:[cursor:wait] disabled:[opacity:0.7]"
             onClick={() => {
               setDraftName("");
               setDialog({ type: "workspace-create" });
@@ -1153,7 +1151,7 @@ export function HomeScreen({
           </Button>
           <Button
             variant="primary"
-            className="primary home-create inline-flex items-center gap-2 [border-radius:3px] [padding:10px_14px] [font-size:12px] font-bold [color:#fff] [background:#176b7d] [border:1px_solid_#176b7d] hover:[background:#0f596a]"
+            className="primary home-create inline-flex items-center gap-2 [border-radius:var(--ui-radius)] [padding:10px_14px] [font-size:12px] font-bold [color:#fff] [background:#176b7d] [border:1px_solid_#176b7d] hover:[background:#0f596a]"
             onClick={createProject}
           >
             <Plus size={16} /> New project
@@ -1202,7 +1200,7 @@ export function HomeScreen({
         </div>
         {selectedProjects.length > 0 && (
           <div
-            className="project-selection-bar [margin:0_0_20px] flex items-center gap-2 rounded [padding:10px_12px] [background:#edf7f8] [border:1px_solid_#b9dce1]"
+            className="project-selection-bar [margin:0_0_20px] flex items-center gap-2 [border-radius:var(--ui-radius)] [padding:10px_12px] [background:#edf7f8] [border:1px_solid_#b9dce1]"
             role="status"
           >
             <strong>{selectedProjects.length} selected</strong>
@@ -1230,7 +1228,7 @@ export function HomeScreen({
                   <Button
                     variant="bare"
                     type="button"
-                    className={`workspace-tile flex items-center gap-3.5 [border-radius:5px] [padding:16px_18px] text-left [box-shadow:0_5px_18px_rgb(27_62_72_/_4%)] [background:#fff] [border:1px_solid_#dce5e7] [transition:transform_0.15s,_border-color_0.15s,_box-shadow_0.15s] hover:[transform:translateY(-2px)] hover:[border-color:#9ec8cf] hover:[box-shadow:0_10px_24px_rgb(27_62_72_/_10%)] ${draggingIds.length ? "drop-ready" : ""} ${dragOverWorkspace === folder.id ? "drag-over" : ""}`}
+                    className={`workspace-tile flex items-center gap-3.5 [border-radius:var(--ui-radius)] [padding:16px_18px] text-left [box-shadow:0_5px_18px_rgb(27_62_72_/_4%)] [background:#fff] [border:1px_solid_#dce5e7] [transition:transform_0.15s,_border-color_0.15s,_box-shadow_0.15s] hover:[transform:translateY(-2px)] hover:[border-color:#9ec8cf] hover:[box-shadow:0_10px_24px_rgb(27_62_72_/_10%)] ${draggingIds.length ? "drop-ready" : ""} ${dragOverWorkspace === folder.id ? "drag-over" : ""}`}
                     key={folder.id}
                     onClick={() => setOpenWorkspaceId(folder.id)}
                     onContextMenu={(event) => {
@@ -1267,7 +1265,7 @@ export function HomeScreen({
           <Button
             variant="bare"
             type="button"
-            className={`workspace-drop-zone [margin:0_0_20px] grid [place-items:center] [border-radius:5px] p-4 text-center [font-size:12px] font-bold [color:#176b7d] [background:#edf7f8] [border:1px_dashed_#9ec8cf] ${dragOverRoot ? "over" : ""}`}
+            className={`workspace-drop-zone [margin:0_0_20px] grid [place-items:center] [border-radius:var(--ui-radius)] p-4 text-center [font-size:12px] font-bold [color:#176b7d] [background:#edf7f8] [border:1px_dashed_#9ec8cf] ${dragOverRoot ? "over" : ""}`}
             onDragOver={(event) => {
               event.preventDefault();
               event.dataTransfer.dropEffect = "move";
@@ -1282,7 +1280,7 @@ export function HomeScreen({
           </Button>
         )}
         {projects.length === 0 && (
-          <div className="project-empty grid [min-height:220px] [place-items:center] [border-radius:5px] p-8 text-center [color:#5f737a] [background:#fff] [border:1px_dashed_#c9d9dd]">
+          <div className="project-empty grid [min-height:220px] [place-items:center] [border-radius:var(--ui-radius)] p-8 text-center [color:#5f737a] [background:#fff] [border:1px_dashed_#c9d9dd]">
             <strong>No projects yet</strong>
             <p>Create a new project or import a JSON diagram.</p>
           </div>
@@ -1299,7 +1297,7 @@ export function HomeScreen({
       {openWorkspace && (
         <div className="project-dialog-backdrop workspace-popup-backdrop fixed [inset:0] [z-index:200] grid [place-items:center] [align-items:start] p-6 [padding-top:7vh] [background:rgb(18_39_46_/_36%)]">
           <div
-            className="workspace-popup flex [max-height:82vh] [width:min(940px,_100%)] flex-col rounded-md [padding:20px_22px_22px] [box-shadow:0_20px_60px_rgb(15_48_58_/_22%)] [background:#f7fafa] [border:1px_solid_#d7e3e5]"
+            className="workspace-popup flex [max-height:82vh] [width:min(940px,_100%)] flex-col [border-radius:var(--ui-radius)] [padding:20px_22px_22px] [box-shadow:0_20px_60px_rgb(15_48_58_/_22%)] [background:#f7fafa] [border:1px_solid_#d7e3e5]"
             role="dialog"
             aria-modal="true"
             aria-label={openWorkspace.name}
@@ -1351,7 +1349,7 @@ export function HomeScreen({
             </header>
             {selectedInOpenWorkspace.length > 0 && (
               <div
-                className="project-selection-bar [margin:0_0_20px] flex items-center gap-2 rounded [padding:10px_12px] [background:#edf7f8] [border:1px_solid_#b9dce1]"
+                className="project-selection-bar [margin:0_0_20px] flex items-center gap-2 [border-radius:var(--ui-radius)] [padding:10px_12px] [background:#edf7f8] [border:1px_solid_#b9dce1]"
                 role="status"
               >
                 <strong>{selectedInOpenWorkspace.length} selected</strong>
@@ -1380,7 +1378,7 @@ export function HomeScreen({
                 <Button
                   variant="bare"
                   type="button"
-                  className={`workspace-drop-zone [margin:0_0_20px] grid [place-items:center] [border-radius:5px] p-4 text-center [font-size:12px] font-bold [color:#176b7d] [background:#edf7f8] [border:1px_dashed_#9ec8cf] ${dragOverOut ? "over" : ""}`}
+                  className={`workspace-drop-zone [margin:0_0_20px] grid [place-items:center] [border-radius:var(--ui-radius)] p-4 text-center [font-size:12px] font-bold [color:#176b7d] [background:#edf7f8] [border:1px_dashed_#9ec8cf] ${dragOverOut ? "over" : ""}`}
                   onDragOver={(event) => {
                     event.preventDefault();
                     event.dataTransfer.dropEffect = "move";
@@ -1398,7 +1396,7 @@ export function HomeScreen({
                   {openWorkspaceProjects.map(renderProjectCard)}
                 </div>
               ) : (
-                <div className="workspace-empty grid [min-height:88px] [place-items:center] rounded p-5.5 text-center [font-size:12px] [color:#5f737a] [background:#fbfdfd] [border:1px_dashed_#c9d9dd]">
+                <div className="workspace-empty grid [min-height:88px] [place-items:center] [border-radius:var(--ui-radius)] p-5.5 text-center [font-size:12px] [color:#5f737a] [background:#fbfdfd] [border:1px_dashed_#c9d9dd]">
                   This workspace is empty. Select projects on the home screen and use Move to add them.
                 </div>
               )}
@@ -1408,7 +1406,7 @@ export function HomeScreen({
       )}
       {homeMenu && (
         <div
-          className="shape-context-menu home-context-menu fixed [z-index:100] grid [min-width:190px] [border-radius:7px] [padding:5px] [box-shadow:0_10px_28px_rgb(37_73_82_/_18%)] [background:#fff] [border:1px_solid_#d7e4e6]"
+          className="shape-context-menu home-context-menu fixed [z-index:100] grid [min-width:190px] [border-radius:var(--ui-radius)] [padding:5px] [box-shadow:0_10px_28px_rgb(37_73_82_/_18%)] [background:#fff] [border:1px_solid_#d7e4e6]"
           style={{ left: homeMenu.x, top: homeMenu.y }}
         >
           {homeMenu.projectId ? (
@@ -1557,7 +1555,7 @@ export function HomeScreen({
       {moveDialog && (
         <div className="project-dialog-backdrop fixed [inset:0] [z-index:200] grid [place-items:center] p-6 [background:rgb(18_39_46_/_36%)]">
           <div
-            className="project-dialog [width:min(390px,_100%)] rounded-md p-6 [box-shadow:0_20px_60px_rgb(15_48_58_/_22%)] [background:#fff] [border:1px_solid_#d7e3e5]"
+            className="project-dialog [width:min(390px,_100%)] [border-radius:var(--ui-radius)] p-6 [box-shadow:0_20px_60px_rgb(15_48_58_/_22%)] [background:#fff] [border:1px_solid_#d7e3e5]"
             role="dialog"
             aria-modal="true"
           >
@@ -1569,7 +1567,7 @@ export function HomeScreen({
             </h2>
             <div className="move-dialog-list [margin:12px_0_18px] grid [max-height:260px] gap-1.5 [overflow-y:auto]">
               <label
-                className={`move-option flex cursor-pointer items-center gap-2 rounded [padding:9px_10px] [font-size:12px] [color:#314e58] [background:#fff] [border:1px_solid_#dce5e7] hover:[background:#f5f9f9] ${moveTarget === "" ? "selected" : ""}`}
+                className={`move-option flex cursor-pointer items-center gap-2 [border-radius:var(--ui-radius)] [padding:9px_10px] [font-size:12px] [color:#314e58] [background:#fff] [border:1px_solid_#dce5e7] hover:[background:#f5f9f9] ${moveTarget === "" ? "selected" : ""}`}
               >
                 <Radio name="move-target" checked={moveTarget === ""} onChange={() => setMoveTarget("")} />
                 <span>No workspace (root)</span>
@@ -1577,7 +1575,7 @@ export function HomeScreen({
               {workspaceState.folders.map((folder) => (
                 <label
                   key={folder.id}
-                  className={`move-option flex cursor-pointer items-center gap-2 rounded [padding:9px_10px] [font-size:12px] [color:#314e58] [background:#fff] [border:1px_solid_#dce5e7] hover:[background:#f5f9f9] ${moveTarget === folder.id ? "selected" : ""}`}
+                  className={`move-option flex cursor-pointer items-center gap-2 [border-radius:var(--ui-radius)] [padding:9px_10px] [font-size:12px] [color:#314e58] [background:#fff] [border:1px_solid_#dce5e7] hover:[background:#f5f9f9] ${moveTarget === folder.id ? "selected" : ""}`}
                 >
                   <Radio
                     name="move-target"
@@ -1589,7 +1587,7 @@ export function HomeScreen({
                 </label>
               ))}
               <label
-                className={`move-option flex cursor-pointer items-center gap-2 rounded [padding:9px_10px] [font-size:12px] [color:#314e58] [background:#fff] [border:1px_solid_#dce5e7] hover:[background:#f5f9f9] ${moveTarget === "__new__" ? "selected" : ""}`}
+                className={`move-option flex cursor-pointer items-center gap-2 [border-radius:var(--ui-radius)] [padding:9px_10px] [font-size:12px] [color:#314e58] [background:#fff] [border:1px_solid_#dce5e7] hover:[background:#f5f9f9] ${moveTarget === "__new__" ? "selected" : ""}`}
               >
                 <Radio
                   name="move-target"
@@ -1630,7 +1628,7 @@ export function HomeScreen({
       {dialog && (
         <div className="project-dialog-backdrop fixed [inset:0] [z-index:200] grid [place-items:center] p-6 [background:rgb(18_39_46_/_36%)]">
           <div
-            className="project-dialog [width:min(390px,_100%)] rounded-md p-6 [box-shadow:0_20px_60px_rgb(15_48_58_/_22%)] [background:#fff] [border:1px_solid_#d7e3e5]"
+            className="project-dialog [width:min(390px,_100%)] [border-radius:var(--ui-radius)] p-6 [box-shadow:0_20px_60px_rgb(15_48_58_/_22%)] [background:#fff] [border:1px_solid_#d7e3e5]"
             role="dialog"
             aria-modal="true"
           >

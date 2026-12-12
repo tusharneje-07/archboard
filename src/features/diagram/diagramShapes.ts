@@ -1,5 +1,4 @@
 import {
-  Box,
   Circle,
   Diamond,
   Frame,
@@ -7,6 +6,7 @@ import {
   Image as ImageIcon,
   Minus,
   PanelRight,
+  Pencil,
   RectangleHorizontal,
   Square,
   Type,
@@ -16,7 +16,6 @@ import type { ShapeKind } from "./types";
 
 export const shapeOptions: Array<[ShapeKind, string, typeof Square]> = [
   ["rectangle", "Rectangle", Square],
-  ["rounded", "Rounded rectangle", Box],
   ["ellipse", "Ellipse", Circle],
   ["diamond", "Diamond", Hexagon],
   ["text", "Text", Type],
@@ -34,4 +33,5 @@ export const layerShapeIcons: Record<ShapeKind, typeof Square> = {
   image: ImageIcon,
   container: Frame,
   line: Minus,
+  freehand: Pencil,
 };

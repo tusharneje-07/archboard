@@ -544,16 +544,16 @@ export function AssistantSettings({
           <Button
             variant="bare"
             type="button"
-            className="assistant-settings-done [justify-self:end] [padding:7px_12px] [color:#fff] [background:#176b7d] [border-radius:5px] [font-size:11px] font-bold hover:[background:#125766]"
+            className="assistant-settings-done [justify-self:end] [border-radius:var(--ui-radius)] [padding:7px_12px] [font-size:11px] font-bold [color:#fff] [background:#176b7d] hover:[background:#125766]"
             onClick={onDone}
           >
             Done
           </Button>
         </div>
       )}
-      <div className="assistant-settings-scroll max-[700px]:[padding:12px_10px_18px] flex-1 [overflow-y:auto] [padding:14px_14px_18px]">
-        <section className="assistant-settings-section grid gap-2.5 mb-4 assistant-provider-section">
-          <div className="assistant-settings-title max-[700px]:items-start max-[700px]:gap-2 flex items-center justify-between mb-0.5 [color:#294650] [font-size:12px]">
+      <div className="assistant-settings-scroll flex-1 [overflow-y:auto] [padding:14px_14px_18px] max-[700px]:[padding:12px_10px_18px]">
+        <section className="assistant-settings-section assistant-provider-section mb-4 grid gap-2.5">
+          <div className="assistant-settings-title mb-0.5 flex items-center justify-between [font-size:12px] [color:#294650] max-[700px]:items-start max-[700px]:gap-2">
             <div>
               <strong>Provider and model</strong>
               <span>{loading ? "Loading…" : "Choose which model to use"}</span>
@@ -565,25 +565,25 @@ export function AssistantSettings({
             const active = selectedProvider === provider;
             return (
               <div
-                className={`assistant-provider-card max-[700px]:p-3 grid gap-3 p-3.5 [background:#fff] [border:1px_solid_#e1e9eb] rounded-md [box-shadow:0_2px_8px_rgb(27_62_72_/_3%)] ${active ? "active" : ""}`}
+                className={`assistant-provider-card grid gap-3 [border-radius:var(--ui-radius)] p-3.5 [box-shadow:0_2px_8px_rgb(27_62_72_/_3%)] [background:#fff] [border:1px_solid_#e1e9eb] max-[700px]:p-3 ${active ? "active" : ""}`}
                 key={provider}
               >
-                <div className="assistant-provider-heading flex items-center justify-between [color:#294650] [font-size:12px]">
+                <div className="assistant-provider-heading flex items-center justify-between [font-size:12px] [color:#294650]">
                   <div>
                     <strong>{name}</strong>
-                    <span className="assistant-provider-role [color:#8a9ca1] [font-size:10px] font-medium">
+                    <span className="assistant-provider-role [font-size:10px] font-medium [color:#8a9ca1]">
                       {active ? "Active provider" : "Available provider"}
                     </span>
                   </div>
                   <span
-                    className={`assistant-key-status inline-flex items-center [gap:5px] [color:#8a6a39] [font-size:10px] font-semibold ${savedKeys[provider] ? "saved [color:#9aa8ac] [font-size:11px]" : ""}`}
+                    className={`assistant-key-status inline-flex items-center [gap:5px] [font-size:10px] font-semibold [color:#8a6a39] ${savedKeys[provider] ? "saved [font-size:11px] [color:#9aa8ac]" : ""}`}
                   >
                     <i />
                     {savedKeys[provider] ? "Key saved" : "No key"}
                   </span>
                 </div>
-                <div className="assistant-model-row max-[420px]:[grid-template-columns:1fr] grid [grid-template-columns:minmax(0,_1fr)_auto] [align-items:end] gap-2">
-                  <label className="assistant-field-label grid [gap:5px] [color:#536a73] [font-size:10px] font-bold">
+                <div className="assistant-model-row grid [grid-template-columns:minmax(0,_1fr)_auto] [align-items:end] gap-2 max-[420px]:[grid-template-columns:1fr]">
+                  <label className="assistant-field-label grid [gap:5px] [font-size:10px] font-bold [color:#536a73]">
                     Model
                     <Select
                       aria-label={`${name} model`}
@@ -602,7 +602,7 @@ export function AssistantSettings({
                     <Button
                       variant="bare"
                       type="button"
-                      className="assistant-provider-use [min-height:30px] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [color:#42606a] [background:#fff] [font:inherit] [font-size:10px] font-bold cursor-pointer hover:[background:#f1f6f7]"
+                      className="assistant-provider-use [min-height:30px] cursor-pointer [border-radius:var(--ui-radius)] [padding:6px_9px] [font-size:10px] font-bold [color:#42606a] [background:#fff] [border:1px_solid_#d4e0e3] [font:inherit] hover:[background:#f1f6f7]"
                       onClick={() => chooseModel(provider, modelByProvider[provider])}
                     >
                       Use {name}
@@ -610,7 +610,7 @@ export function AssistantSettings({
                   )}
                 </div>
                 {provider === "openai" && (
-                  <div className="assistant-chatgpt-card grid [gap:11px] p-3 [background:#f5fafb] [border:1px_solid_#e1e9eb] [border-radius:5px] [border-color:#cfe2e5] [box-shadow:inset_3px_0_#9bcbd2]">
+                  <div className="assistant-chatgpt-card grid [gap:11px] [border-radius:var(--ui-radius)] [border-color:#cfe2e5] p-3 [box-shadow:inset_3px_0_#9bcbd2] [background:#f5fafb] [border:1px_solid_#e1e9eb]">
                     <div className="assistant-chatgpt-heading flex items-start justify-between gap-2">
                       <div>
                         <strong>ChatGPT account</strong>
@@ -621,35 +621,35 @@ export function AssistantSettings({
                         </span>
                       </div>
                       <span
-                        className={`assistant-key-status inline-flex items-center [gap:5px] [color:#8a6a39] [font-size:10px] font-semibold ${chatGPTConnected ? "saved [color:#9aa8ac] [font-size:11px]" : ""}`}
+                        className={`assistant-key-status inline-flex items-center [gap:5px] [font-size:10px] font-semibold [color:#8a6a39] ${chatGPTConnected ? "saved [font-size:11px] [color:#9aa8ac]" : ""}`}
                       >
                         <i />
                         {chatGPTConnected ? "Connected" : "Not connected"}
                       </span>
                     </div>
                     {chatGPTConnected ? (
-                      <div className="assistant-chatgpt-actions flex items-center [gap:7px] flex-wrap">
+                      <div className="assistant-chatgpt-actions flex flex-wrap items-center [gap:7px]">
                         <Button
                           variant="bare"
                           type="button"
                           className={
                             authMethod === "chatgpt"
-                              ? "assistant-chatgpt-selected [min-height:36px] [padding:6px_9px] [color:#176b7d] [background:#eaf5f6] [border:1px_solid_#b9d9dd] rounded [font:inherit] [font-size:10px] font-bold"
-                              : "assistant-provider-use [min-height:30px] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [color:#42606a] [background:#fff] [font:inherit] [font-size:10px] font-bold cursor-pointer hover:[background:#f1f6f7]"
+                              ? "assistant-chatgpt-selected [min-height:36px] [border-radius:var(--ui-radius)] [padding:6px_9px] [font-size:10px] font-bold [color:#176b7d] [background:#eaf5f6] [border:1px_solid_#b9d9dd] [font:inherit]"
+                              : "assistant-provider-use [min-height:30px] cursor-pointer [border-radius:var(--ui-radius)] [padding:6px_9px] [font-size:10px] font-bold [color:#42606a] [background:#fff] [border:1px_solid_#d4e0e3] [font:inherit] hover:[background:#f1f6f7]"
                           }
                           onClick={() => chooseAuthMethod("chatgpt")}
                         >
                           {authMethod === "chatgpt" ? "Using ChatGPT plan" : "Use ChatGPT plan"}
                         </Button>
                         {authMethod === "chatgpt" && (
-                          <span className="assistant-active-model max-[420px]:[width:100%] max-[420px]:[margin-left:0] [margin-left:auto] [color:#176b7d] [font-size:10px] font-bold">
+                          <span className="assistant-active-model [margin-left:auto] [font-size:10px] font-bold [color:#176b7d] max-[420px]:[margin-left:0] max-[420px]:[width:100%]">
                             In use
                           </span>
                         )}
                         <Button
                           variant="bare"
                           type="button"
-                          className="assistant-key-remove [min-height:30px] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [color:#a33a3a] [background:#fff] [font:inherit] [font-size:10px] font-bold cursor-pointer [border-color:#efdada] hover:[background:#fff5f4]"
+                          className="assistant-key-remove [min-height:30px] cursor-pointer [border-radius:var(--ui-radius)] [border-color:#efdada] [padding:6px_9px] [font-size:10px] font-bold [color:#a33a3a] [background:#fff] [border:1px_solid_#d4e0e3] [font:inherit] hover:[background:#fff5f4]"
                           onClick={disconnectChatGPT}
                         >
                           Disconnect
@@ -659,7 +659,7 @@ export function AssistantSettings({
                       <Button
                         variant="bare"
                         type="button"
-                        className="assistant-chatgpt-connect [justify-self:start] [min-height:36px] [padding:7px_10px] [color:#fff] [background:#176b7d] [border:1px_solid_#176b7d] rounded [font:inherit] [font-size:10px] font-bold cursor-pointer [width:100%] disabled:[opacity:0.65] disabled:[cursor:wait]"
+                        className="assistant-chatgpt-connect [min-height:36px] [width:100%] cursor-pointer [justify-self:start] [border-radius:var(--ui-radius)] [padding:7px_10px] [font-size:10px] font-bold [color:#fff] [background:#176b7d] [border:1px_solid_#176b7d] [font:inherit] disabled:[cursor:wait] disabled:[opacity:0.65]"
                         disabled={flowBusy}
                         onClick={() => void prepareChatGPTSignIn()}
                       >
@@ -668,7 +668,7 @@ export function AssistantSettings({
                     )}
                     {flowNotice && (
                       <p
-                        className="assistant-chatgpt-success [margin:0] [color:#287a65] [font-size:10px] font-semibold"
+                        className="assistant-chatgpt-success [margin:0] [font-size:10px] font-semibold [color:#287a65]"
                         role="status"
                       >
                         {flowNotice}
@@ -696,11 +696,11 @@ export function AssistantSettings({
                       !authUrl &&
                       callbackServerChecked &&
                       (helperRedirect ? (
-                        <p className="assistant-chatgpt-plan-note [margin:0] [color:#687d85] [font-size:10px] [line-height:1.5]">
+                        <p className="assistant-chatgpt-plan-note [margin:0] [font-size:10px] [line-height:1.5] [color:#687d85]">
                           ChatGPT opens in a small window and connects automatically. No copy and paste.
                         </p>
                       ) : (
-                        <p className="assistant-chatgpt-plan-note [margin:0] [color:#687d85] [font-size:10px] [line-height:1.5]">
+                        <p className="assistant-chatgpt-plan-note [margin:0] [font-size:10px] [line-height:1.5] [color:#687d85]">
                           OpenAI only returns the sign-in to <code>127.0.0.1</code>. Start Archboard with{" "}
                           <code>npm run dev</code> for automatic sign-in, or open the link below and paste the redirect
                           URL.
@@ -709,7 +709,7 @@ export function AssistantSettings({
                     {authUrl && !waitingForBrowser && (
                       <div className="assistant-chatgpt-flow grid gap-2 pt-2 [border-top:1px_solid_#e1e9eb]">
                         <a
-                          className="assistant-chatgpt-link [justify-self:start] inline-flex items-center [min-height:32px] [padding:7px_10px] [color:#fff] [background:#17313d] rounded [font-size:10px] font-bold [text-decoration:none] hover:[background:#294650]"
+                          className="assistant-chatgpt-link inline-flex [min-height:32px] items-center [justify-self:start] [border-radius:var(--ui-radius)] [padding:7px_10px] [font-size:10px] font-bold [color:#fff] [background:#17313d] [text-decoration:none] hover:[background:#294650]"
                           href={authUrl}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -727,7 +727,7 @@ export function AssistantSettings({
                             </>
                           )}
                         </p>
-                        <label className="assistant-field-label grid [gap:5px] [color:#536a73] [font-size:10px] font-bold">
+                        <label className="assistant-field-label grid [gap:5px] [font-size:10px] font-bold [color:#536a73]">
                           Redirect URL
                           <Text
                             type="url"
@@ -737,11 +737,11 @@ export function AssistantSettings({
                             placeholder={`${redirectUri}?code=…&state=…`}
                           />
                         </label>
-                        <div className="assistant-chatgpt-paste max-[420px]:grid max-[420px]:[grid-template-columns:1fr] flex [gap:7px] flex-wrap">
+                        <div className="assistant-chatgpt-paste flex flex-wrap [gap:7px] max-[420px]:grid max-[420px]:[grid-template-columns:1fr]">
                           <Button
                             variant="bare"
                             type="button"
-                            className="assistant-key-save [min-height:30px] [color:#42606a] [background:#fff] [border-color:#176b7d] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [font:inherit] [font-size:10px] font-bold cursor-pointer disabled:[color:#f1f5f6] disabled:[background:#9aafb4] disabled:[border-color:#9aafb4] disabled:cursor-not-allowed"
+                            className="assistant-key-save [min-height:30px] cursor-pointer [border-radius:var(--ui-radius)] [border-color:#176b7d] [padding:6px_9px] [font-size:10px] font-bold [color:#42606a] [background:#fff] [border:1px_solid_#d4e0e3] [font:inherit] disabled:cursor-not-allowed disabled:[border-color:#9aafb4] disabled:[color:#f1f5f6] disabled:[background:#9aafb4]"
                             onClick={() => void pasteCallbackUrl()}
                           >
                             Paste from clipboard
@@ -749,7 +749,7 @@ export function AssistantSettings({
                           <Button
                             variant="bare"
                             type="button"
-                            className="assistant-key-save [min-height:30px] [color:#42606a] [background:#fff] [border-color:#176b7d] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [font:inherit] [font-size:10px] font-bold cursor-pointer disabled:[color:#f1f5f6] disabled:[background:#9aafb4] disabled:[border-color:#9aafb4] disabled:cursor-not-allowed"
+                            className="assistant-key-save [min-height:30px] cursor-pointer [border-radius:var(--ui-radius)] [border-color:#176b7d] [padding:6px_9px] [font-size:10px] font-bold [color:#42606a] [background:#fff] [border:1px_solid_#d4e0e3] [font:inherit] disabled:cursor-not-allowed disabled:[border-color:#9aafb4] disabled:[color:#f1f5f6] disabled:[background:#9aafb4]"
                             disabled={flowBusy || !callbackUrl.trim()}
                             onClick={() => void finishChatGPTSignIn()}
                           >
@@ -759,7 +759,7 @@ export function AssistantSettings({
                       </div>
                     )}
                     {chatGPTConnected && authMethod !== "api_key" && (
-                      <p className="assistant-chatgpt-plan-note [margin:0] [color:#687d85] [font-size:10px] [line-height:1.5]">
+                      <p className="assistant-chatgpt-plan-note [margin:0] [font-size:10px] [line-height:1.5] [color:#687d85]">
                         OpenAI plan usage is included with your ChatGPT account.{" "}
                         <a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">
                           View usage
@@ -769,7 +769,7 @@ export function AssistantSettings({
                   </div>
                 )}
                 <div className="assistant-api-key grid gap-2 [padding-top:11px] [border-top:1px_solid_#edf2f3]">
-                  <label className="assistant-field-label grid [gap:5px] [color:#536a73] [font-size:10px] font-bold">
+                  <label className="assistant-field-label grid [gap:5px] [font-size:10px] font-bold [color:#536a73]">
                     API key
                     <Text
                       aria-label={`${name} API key`}
@@ -780,11 +780,11 @@ export function AssistantSettings({
                       placeholder={savedKeys[provider] ? "Enter a new key to replace" : "Paste API key"}
                     />
                   </label>
-                  <div className="assistant-provider-actions flex items-center gap-2 [min-height:30px] flex-wrap">
+                  <div className="assistant-provider-actions flex [min-height:30px] flex-wrap items-center gap-2">
                     <Button
                       variant="bare"
                       type="button"
-                      className="assistant-key-save [min-height:30px] [color:#42606a] [background:#fff] [border-color:#176b7d] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [font:inherit] [font-size:10px] font-bold cursor-pointer disabled:[color:#f1f5f6] disabled:[background:#9aafb4] disabled:[border-color:#9aafb4] disabled:cursor-not-allowed"
+                      className="assistant-key-save [min-height:30px] cursor-pointer [border-radius:var(--ui-radius)] [border-color:#176b7d] [padding:6px_9px] [font-size:10px] font-bold [color:#42606a] [background:#fff] [border:1px_solid_#d4e0e3] [font:inherit] disabled:cursor-not-allowed disabled:[border-color:#9aafb4] disabled:[color:#f1f5f6] disabled:[background:#9aafb4]"
                       disabled={!keyDrafts[provider].trim()}
                       onClick={() => saveProviderKey(provider)}
                     >
@@ -794,7 +794,7 @@ export function AssistantSettings({
                       <Button
                         variant="bare"
                         type="button"
-                        className="assistant-key-remove [min-height:30px] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [color:#a33a3a] [background:#fff] [font:inherit] [font-size:10px] font-bold cursor-pointer [border-color:#efdada] hover:[background:#fff5f4]"
+                        className="assistant-key-remove [min-height:30px] cursor-pointer [border-radius:var(--ui-radius)] [border-color:#efdada] [padding:6px_9px] [font-size:10px] font-bold [color:#a33a3a] [background:#fff] [border:1px_solid_#d4e0e3] [font:inherit] hover:[background:#fff5f4]"
                         onClick={() => removeProviderKey(provider)}
                       >
                         Remove key
@@ -804,14 +804,14 @@ export function AssistantSettings({
                       <Button
                         variant="bare"
                         type="button"
-                        className="assistant-provider-use [min-height:30px] [padding:6px_9px] [border:1px_solid_#d4e0e3] rounded [color:#42606a] [background:#fff] [font:inherit] [font-size:10px] font-bold cursor-pointer hover:[background:#f1f6f7]"
+                        className="assistant-provider-use [min-height:30px] cursor-pointer [border-radius:var(--ui-radius)] [padding:6px_9px] [font-size:10px] font-bold [color:#42606a] [background:#fff] [border:1px_solid_#d4e0e3] [font:inherit] hover:[background:#f1f6f7]"
                         onClick={() => chooseAuthMethod("api_key")}
                       >
                         Use API key
                       </Button>
                     )}
                     {active && (
-                      <span className="assistant-active-model max-[420px]:[width:100%] max-[420px]:[margin-left:0] [margin-left:auto] [color:#176b7d] [font-size:10px] font-bold">
+                      <span className="assistant-active-model [margin-left:auto] [font-size:10px] font-bold [color:#176b7d] max-[420px]:[margin-left:0] max-[420px]:[width:100%]">
                         In use
                       </span>
                     )}
@@ -826,12 +826,12 @@ export function AssistantSettings({
           </p>
         </section>
         {spend && (
-          <section className="assistant-settings-section grid gap-2.5 mb-4 assistant-spend [grid-template-columns:1fr_auto] items-center p-3 [background:#fff] [border:1px_solid_#e1e9eb] rounded-md">
+          <section className="assistant-settings-section assistant-spend mb-4 grid [grid-template-columns:1fr_auto] items-center gap-2.5 [border-radius:var(--ui-radius)] p-3 [background:#fff] [border:1px_solid_#e1e9eb]">
             <div>
               <strong>{usingChatGPT ? "ChatGPT plan" : "Spend to date"}</strong>
               <span>{usingChatGPT ? "Usage is covered by your plan" : "Tracked assistant usage"}</span>
             </div>
-            <strong className="assistant-spend-value [color:#176b7d] [font-size:20px] [letter-spacing:-0.03em]">
+            <strong className="assistant-spend-value [font-size:20px] [letter-spacing:-0.03em] [color:#176b7d]">
               {usingChatGPT ? "Included" : loading || spendValue === null ? "—" : `$${spendValue.toFixed(2)}`}
             </strong>
             <small>
@@ -846,8 +846,8 @@ export function AssistantSettings({
           </section>
         )}
         {onForget ? (
-          <section className="assistant-settings-section grid gap-2.5 mb-4 assistant-conversation-settings">
-            <div className="assistant-settings-title max-[700px]:items-start max-[700px]:gap-2 flex items-center justify-between mb-0.5 [color:#294650] [font-size:12px]">
+          <section className="assistant-settings-section assistant-conversation-settings mb-4 grid gap-2.5">
+            <div className="assistant-settings-title mb-0.5 flex items-center justify-between [font-size:12px] [color:#294650] max-[700px]:items-start max-[700px]:gap-2">
               <strong>Conversation</strong>
               <span>Manage saved assistant data</span>
             </div>
@@ -862,7 +862,7 @@ export function AssistantSettings({
               <span>Delete saved conversations for every project, but keep API keys and provider settings</span>
             </Button>
             {notice && (
-              <p className="assistant-settings-notice [margin:0] [color:#287a65] [font-size:10px]" role="status">
+              <p className="assistant-settings-notice [margin:0] [font-size:10px] [color:#287a65]" role="status">
                 {notice}
               </p>
             )}
@@ -871,7 +871,7 @@ export function AssistantSettings({
       </div>
       {message && (
         <p
-          className="assistant-error [margin:0] [padding:8px_16px] [color:#a32828] [background:#fff3f1] [font-size:12px] assistant-settings-error flex-none [border-top:1px_solid_#f0d9d5]"
+          className="assistant-error assistant-settings-error [margin:0] flex-none [padding:8px_16px] [font-size:12px] [color:#a32828] [background:#fff3f1] [border-top:1px_solid_#f0d9d5]"
           role="alert"
         >
           {message}

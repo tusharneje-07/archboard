@@ -73,7 +73,7 @@ Every node uses this base structure:
   "style": { "width": 190, "height": 76 },
   "zIndex": 2,
   "data": {
-    "kind": "rounded",
+    "kind": "rectangle",
     "label": "API Gateway",
     "html": false,
     "fill": "#DDF4FF",
@@ -81,7 +81,7 @@ Every node uses this base structure:
     "textColor": "#173746",
     "borderWidth": 1,
     "borderStyle": "solid",
-    "radius": 10,
+    "radius": 2,
     "fontFamily": "Arial",
     "fontSize": 14,
     "fontWeight": 600,
@@ -100,7 +100,7 @@ Every node uses this base structure:
 - `type`: always `shape`.
 - `position`: `{ "x": number, "y": number }`.
 - `style.width` and `style.height`: the rendered dimensions in pixels.
-- `data.kind`: one of `rectangle`, `rounded`, `ellipse`, `diamond`, `text`, `image`, or `container`.
+- `data.kind`: one of `rectangle`, `ellipse`, `diamond`, `text`, `image`, or `container`.
 - `data.label`: visible text. Use `\n` for plain-text line breaks.
 - `data.html`: `false` for normal text; use `true` only for intentionally formatted, safe HTML.
 - `data.fill`, `data.border`, and `data.textColor`: hex colors or `transparent`.
@@ -124,7 +124,7 @@ Every node uses this base structure:
 ### Node kinds
 
 - `rectangle`: standard rectangular component.
-- `rounded`: component with rounded corners.
+- Use `rectangle` for new component nodes. Existing rounded nodes remain supported for compatibility with older diagrams.
 - `ellipse`: circular or oval component.
 - `diamond`: decision or transformation component.
 - `diamond` nodes must always be square: keep `style.width === style.height` and `data.width === data.height`. With the default four-point layout, `top`, `right`, `bottom`, and `left` are the four vertices; larger layouts add points at equal-perimeter intervals along the diamond edges. Do not attach a connector away from the generated perimeter points.
@@ -134,9 +134,9 @@ Every node uses this base structure:
 
 ### Configurable connection points
 
-Non-line, non-text shapes support exactly `4`, `8`, `12`, or `16` connection points per shape. The default is `4`. This setting is stored as `data.connectionPoints` and applies to `rectangle`, `rounded`, `ellipse`, `diamond`, `image`, and `container`; `line` and `text` shapes do not expose connection points.
+Non-line, non-text shapes support exactly `4`, `8`, `12`, or `16` connection points per shape. The default is `4`. This setting is stored as `data.connectionPoints` and applies to `rectangle`, `ellipse`, `diamond`, `image`, and `container`; `line` and `text` shapes do not expose connection points.
 
-- Rectangle-like shapes (`rectangle`, `rounded`, `image`, and `container`) distribute points with equal spacing per side.
+- Rectangle-like shapes (`rectangle`, legacy rounded nodes, `image`, and `container`) distribute points with equal spacing per side.
 - Ellipses distribute points at equal-angle intervals around the perimeter.
 - Diamonds distribute points at equal-perimeter intervals around the four edges. Keep diamonds square.
 - Every point has both a source handle and a target handle. A source handle uses the point ID; its target counterpart uses the same ID with `-target` appended.

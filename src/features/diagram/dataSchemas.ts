@@ -8,6 +8,7 @@ export const shapeKindSchema = z.union([
   z.literal("image"),
   z.literal("container"),
   z.literal("line"),
+  z.literal("freehand"),
 ]);
 export const connectionPointCountSchema = z.union([z.literal(4), z.literal(8), z.literal(12), z.literal(16)]);
 export const nodeDataSchema = z.looseObject({
@@ -51,12 +52,15 @@ export const nodeDataSchema = z.looseObject({
   imageAssetSource: z.union([z.literal("simple-icons"), z.literal("svg-logos"), z.literal("iconify")]).optional(),
   imageAssetName: z.string().optional(),
   lineArrow: z.union([z.literal("none"), z.literal("single"), z.literal("double")]).optional(),
+  lineAngle: z.number().optional(),
   lineStroke: z.string().optional(),
   lineWidth: z.number().optional(),
   lineDashed: z.boolean().optional(),
   lineDash: z.number().optional(),
   lineGap: z.number().optional(),
   lineRoute: z.union([z.literal("straight"), z.literal("orthogonal"), z.literal("free")]).optional(),
+  freehandPoints: z.array(z.object({ x: z.number(), y: z.number() })).optional(),
+  freehandStyle: z.union([z.literal("solid"), z.literal("dashed"), z.literal("dotted")]).optional(),
   lineLabelDirection: z.union([z.literal("horizontal"), z.literal("along"), z.literal("vertical")]).optional(),
   lineLabelHtml: z.boolean().optional(),
   wrapMode: z.union([z.literal("wrap"), z.literal("nowrap"), z.literal("break-word")]).optional(),

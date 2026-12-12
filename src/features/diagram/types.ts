@@ -4,7 +4,16 @@ import type { z } from "zod";
 import type { edgeDataSchema, nodeDataSchema } from "./dataSchemas";
 import type { DiagramReference } from "./diagram";
 
-export type ShapeKind = "rectangle" | "rounded" | "ellipse" | "diamond" | "text" | "image" | "container" | "line";
+export type ShapeKind =
+  | "rectangle"
+  | "rounded"
+  | "ellipse"
+  | "diamond"
+  | "text"
+  | "image"
+  | "container"
+  | "line"
+  | "freehand";
 export type ConnectionPointCount = 4 | 8 | 12 | 16;
 export type ConnectionSide = "top" | "right" | "bottom" | "left";
 export type ConnectionPoint = { id: string; side: ConnectionSide; x: number; y: number };

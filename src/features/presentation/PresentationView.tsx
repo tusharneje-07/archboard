@@ -462,16 +462,16 @@ export function PresentationView({
   };
   const presentationNodes = nodes;
   return (
-    <main className="presentation-shell [width:100vw] [height:100vh] [min-width:0] flex flex-col overflow-hidden [background:#f7fafb] [min-height:100dvh]">
+    <main className="presentation-shell flex [height:100vh] [min-height:100dvh] [width:100vw] [min-width:0] flex-col overflow-hidden [background:#f7fafb]">
       {showToolbar && (
         <header
-          className={`presentation-toolbar max-[700px]:block max-[700px]:[padding:max(8px,_env(safe-area-inset-top))_max(8px,_env(safe-area-inset-right))_max(8px,_env(safe-area-inset-bottom))_max(8px,_env(safe-area-inset-left))] relative [z-index:30] flex items-center justify-between gap-4 [min-height:60px] [padding:max(10px,_env(safe-area-inset-top))_max(18px,_env(safe-area-inset-right))_max(10px,_env(safe-area-inset-bottom))_max(18px,_env(safe-area-inset-left))] [color:#dcecef] [background:linear-gradient(180deg,_#1a3743,_#152d38)] [border-bottom:1px_solid_#2b4b57] [box-shadow:0_4px_18px_rgb(10_30_38_/_30%)] flex-wrap [height:auto] ${toolbarCollapsed ? "collapsed" : ""}`}
+          className={`presentation-toolbar relative [z-index:30] flex [height:auto] [min-height:60px] flex-wrap items-center justify-between gap-4 [padding:max(10px,_env(safe-area-inset-top))_max(18px,_env(safe-area-inset-right))_max(10px,_env(safe-area-inset-bottom))_max(18px,_env(safe-area-inset-left))] [color:#dcecef] [box-shadow:0_4px_18px_rgb(10_30_38_/_30%)] [background:linear-gradient(180deg,_#1a3743,_#152d38)] [border-bottom:1px_solid_#2b4b57] max-[700px]:block max-[700px]:[padding:max(8px,_env(safe-area-inset-top))_max(8px,_env(safe-area-inset-right))_max(8px,_env(safe-area-inset-bottom))_max(8px,_env(safe-area-inset-left))] ${toolbarCollapsed ? "collapsed" : ""}`}
         >
-          <div className="presentation-brand max-[700px]:[min-height:34px] max-[700px]:[padding:0_4px_7px] flex items-center gap-2.5 [min-width:0] [color:#8fc4cc] [flex:1_1_180px]">
+          <div className="presentation-brand flex [min-width:0] [flex:1_1_180px] items-center gap-2.5 [color:#8fc4cc] max-[700px]:[min-height:34px] max-[700px]:[padding:0_4px_7px]">
             <PresentationIcon size={17} />
             <strong>{project.name}</strong>
           </div>
-          <div className="presentation-tools max-[700px]:grid max-[700px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[700px]:gap-1.5 max-[700px]:[width:100%] flex flex-wrap items-center justify-end gap-1.5 [flex:1_1_560px] [min-width:0]">
+          <div className="presentation-tools flex [min-width:0] [flex:1_1_560px] flex-wrap items-center justify-end gap-1.5 max-[700px]:grid max-[700px]:[width:100%] max-[700px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[700px]:gap-1.5">
             <Button
               variant="bare"
               type="button"
@@ -479,7 +479,7 @@ export function PresentationView({
               onClick={() => setTool("laser")}
               title="Red laser pointer (L)"
             >
-              <span className="laser-tool-dot [width:9px] [height:9px] [border-radius:50%] [background:#f04d52] [box-shadow:0_0_0_3px_rgb(240_77_82_/_20%)]" />{" "}
+              <span className="laser-tool-dot [height:9px] [width:9px] [border-radius:50%] [box-shadow:0_0_0_3px_rgb(240_77_82_/_20%)] [background:#f04d52]" />{" "}
               Laser
             </Button>
             <Button
@@ -509,8 +509,8 @@ export function PresentationView({
             >
               <Eraser size={15} /> Eraser
             </Button>
-            <span className="presentation-divider [width:1px] [height:22px] [margin:0_3px] [background:#31525f]" />
-            <label className="presentation-color [min-height:32px] inline-flex items-center [gap:7px] [margin-left:3px] [padding:0_10px] [color:#a9c6cc] [background:#1b3944] [border:1px_solid_#2d4f5b] rounded-md [font-size:10px] font-semibold uppercase [letter-spacing:0.5px]">
+            <span className="presentation-divider [margin:0_3px] [height:22px] [width:1px] [background:#31525f]" />
+            <label className="presentation-color [margin-left:3px] inline-flex [min-height:32px] items-center [gap:7px] [border-radius:var(--ui-radius)] [padding:0_10px] [font-size:10px] font-semibold [letter-spacing:0.5px] [color:#a9c6cc] uppercase [background:#1b3944] [border:1px_solid_#2d4f5b]">
               Color{" "}
               <input
                 type="color"
@@ -521,7 +521,7 @@ export function PresentationView({
                 }
               />
             </label>
-            <label className="presentation-thickness [min-height:32px] inline-flex items-center [gap:7px] [margin-left:3px] [padding:0_10px] [color:#a9c6cc] [background:#1b3944] [border:1px_solid_#2d4f5b] rounded-md [font-size:10px] font-semibold uppercase [letter-spacing:0.5px]">
+            <label className="presentation-thickness [margin-left:3px] inline-flex [min-height:32px] items-center [gap:7px] [border-radius:var(--ui-radius)] [padding:0_10px] [font-size:10px] font-semibold [letter-spacing:0.5px] [color:#a9c6cc] uppercase [background:#1b3944] [border:1px_solid_#2d4f5b]">
               Size <Slider min="1" max="16" value={inkSize} onChange={(event) => setInkSize(+event.target.value)} />
               <b>{inkSize}px</b>
               <small>[ ]</small>
@@ -531,7 +531,7 @@ export function PresentationView({
             </Button>
             {showExit && (
               <>
-                <span className="presentation-divider [width:1px] [height:22px] [margin:0_3px] [background:#31525f]" />
+                <span className="presentation-divider [margin:0_3px] [height:22px] [width:1px] [background:#31525f]" />
                 <Button
                   variant="bare"
                   type="button"
@@ -546,7 +546,7 @@ export function PresentationView({
             <Button
               variant="bare"
               type="button"
-              className="presentation-collapse [width:30px] [min-width:30px] [padding:0] [margin-left:3px] [color:#a9c6cc] hover:[color:#fff]"
+              className="presentation-collapse [margin-left:3px] [width:30px] [min-width:30px] [padding:0] [color:#a9c6cc] hover:[color:#fff]"
               onClick={() => setToolbarCollapsed((collapsed) => !collapsed)}
               title={toolbarCollapsed ? "Expand toolbar" : "Collapse toolbar"}
             >
@@ -556,7 +556,7 @@ export function PresentationView({
         </header>
       )}
       <section
-        className="presentation-stage relative flex-1 [min-height:0] overflow-hidden [min-width:0] [touch-action:none]"
+        className="presentation-stage relative [min-height:0] [min-width:0] flex-1 [touch-action:none] overflow-hidden"
         ref={surface}
         onPointerMove={showToolbar && tool === "laser" ? onPointerMove : undefined}
         onPointerLeave={() => {
@@ -566,7 +566,7 @@ export function PresentationView({
         }}
       >
         <ReactFlow
-          className="presentation-flow [width:100%] [height:100%]"
+          className="presentation-flow [height:100%] [width:100%]"
           nodes={presentationNodes}
           edges={edges}
           nodeTypes={nodeTypes}
@@ -586,7 +586,7 @@ export function PresentationView({
         >
           <Background gap={20} size={2} color="#d7e2e4" />
           <MiniMap<Node<NodeData>>
-            className="presentation-minimap max-[700px]:[right:max(8px,_env(safe-area-inset-right))] max-[700px]:[bottom:max(8px,_env(safe-area-inset-bottom))] max-[700px]:[transform:scale(0.82)] max-[700px]:[transform-origin:bottom_right]"
+            className="presentation-minimap max-[700px]:[right:max(8px,_env(safe-area-inset-right))] max-[700px]:[bottom:max(8px,_env(safe-area-inset-bottom))] max-[700px]:[transform-origin:bottom_right] max-[700px]:[transform:scale(0.82)]"
             pannable
             zoomable
             nodeColor={(node) => node.data.fill}
@@ -597,7 +597,7 @@ export function PresentationView({
           <>
             <p
               id="presentation-canvas-status"
-              className="sr-only absolute [width:1px] [height:1px] [padding:0] [margin:-1px] overflow-hidden [clip:rect(0,_0,_0,_0)] whitespace-nowrap [border:0]"
+              className="sr-only absolute [margin:-1px] [height:1px] [width:1px] overflow-hidden [padding:0] whitespace-nowrap [border:0] [clip:rect(0,_0,_0,_0)]"
               role="status"
               aria-live="polite"
             >
@@ -610,7 +610,7 @@ export function PresentationView({
             </p>
             <canvas
               ref={drawing}
-              className={`presentation-ink absolute [inset:0] [z-index:20] [width:100%] [height:100%] [pointer-events:none] [touch-action:none] ${spaceHeld ? "space-held" : tool === "laser" ? "laser-active" : "drawing"}`}
+              className={`presentation-ink [pointer-events:none] absolute [inset:0] [z-index:20] [height:100%] [width:100%] [touch-action:none] ${spaceHeld ? "space-held" : tool === "laser" ? "laser-active" : "drawing"}`}
               role="img"
               aria-label={`Presentation drawing canvas. Active tool: ${tool}.`}
               aria-describedby="presentation-canvas-status"
@@ -629,14 +629,14 @@ export function PresentationView({
             />
             <canvas
               ref={laserTrail}
-              className="presentation-laser-trail absolute [inset:0] [z-index:19] [width:100%] [height:100%] [opacity:1] [pointer-events:none] [transition:opacity_0.3s_ease-out]"
+              className="presentation-laser-trail [pointer-events:none] absolute [inset:0] [z-index:19] [height:100%] [width:100%] [opacity:1] [transition:opacity_0.3s_ease-out]"
               role="img"
               aria-label="Laser pointer trail canvas."
               aria-describedby="presentation-canvas-status"
             />
             <div
               ref={laser}
-              className="presentation-laser fixed [z-index:1000] [opacity:0] [pointer-events:none] [border:2px_solid_#fff] [border-radius:50%] [background:#ee3d45] [box-shadow:0_0_0_3px_rgb(238_61_69_/_28%),_0_0_20px_6px_rgb(238_61_69_/_70%)] [transition:opacity_0.1s,_width_0.12s,_height_0.12s]"
+              className="presentation-laser [pointer-events:none] fixed [z-index:1000] [border-radius:50%] [opacity:0] [box-shadow:0_0_0_3px_rgb(238_61_69_/_28%),_0_0_20px_6px_rgb(238_61_69_/_70%)] [background:#ee3d45] [border:2px_solid_#fff] [transition:opacity_0.1s,_width_0.12s,_height_0.12s]"
               style={{ width: laserMarkerSize, height: laserMarkerSize }}
             />
           </>
@@ -680,7 +680,7 @@ export function LivePresentationView({ shareId, projectFromViewPayload, ...depen
   }, [shareId, projectFromViewPayload]);
   if (status === "loading") {
     return (
-      <div className="auth-loading grid [place-items:center] [width:100%] [height:100vh] [color:#55727a] [background:#f5f7f7] [font-size:16px] text-center">
+      <div className="auth-loading grid [height:100vh] [width:100%] [place-items:center] text-center [font-size:16px] [color:#55727a] [background:#f5f7f7]">
         <span>Loading presentation…</span>
       </div>
     );
