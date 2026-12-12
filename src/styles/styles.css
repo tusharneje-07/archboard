@@ -4022,6 +4022,33 @@ button:not(.profile-circle):not(.brand-mark-button).font-picker-option.selected 
   color: var(--text-secondary);
   border-color: var(--border-subtle);
 }
+.settings-theme-control button.settings-theme-choice {
+  display: flex;
+  min-height: 48px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 5px 8px;
+}
+.settings-theme-beta {
+  display: inline-flex;
+  min-height: 14px;
+  align-items: center;
+  padding: 1px 6px 2px;
+  color: var(--text-secondary);
+  background: var(--surface-hover);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.settings-theme-beta-placeholder {
+  visibility: hidden;
+}
 .settings-theme-control button.active {
   color: var(--text-primary);
   background: var(--surface-hover);
