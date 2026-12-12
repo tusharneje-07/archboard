@@ -972,15 +972,11 @@ button:disabled {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 98px), 1fr)) !important;
   align-items: start;
 }
-.color-row:not(.color-row-gradient):has(.color-gradient-picker) > .field {
-  grid-template-rows: auto 32px 32px;
-  row-gap: 8px;
+.color-row-solid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
 }
-.color-row:not(.color-row-gradient):has(.color-gradient-picker) > .field > .color-picker {
-  grid-row: 3;
-}
-.color-row:not(.color-row-gradient):has(.color-gradient-picker) > .field > .color-gradient-picker {
-  grid-row: 2 / span 2;
+.color-row-solid > .field:has(.color-gradient-picker) {
+  grid-column: 1 / -1;
 }
 .color-row-gradient {
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;

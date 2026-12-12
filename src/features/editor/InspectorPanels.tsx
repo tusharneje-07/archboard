@@ -1246,12 +1246,14 @@ export function AppearancePanel({
   update: NodeUpdate;
   arrange: () => void;
 }) {
-  const hasGradientFill = gradientValues(data.fill) !== null;
+  const hasFillGradient = data.kind !== "text" && gradientValues(data.fill) !== null;
 
   return (
     <div className="inspector-content grid [min-width:0] [scrollbar-width:none] gap-3.5 [overflow-x:hidden] [overflow-y:auto] pb-2.5">
       <div className="section-label">Colors</div>
-      <div className={`color-row grid [min-width:0] [gap:9px]${hasGradientFill ? " color-row-gradient" : ""}`}>
+      <div
+        className={`color-row grid [min-width:0] [gap:9px]${hasFillGradient ? " color-row-gradient" : " color-row-solid"}`}
+      >
         {data.kind !== "text" && (
           <Field label="Fill">
             <ColorGradientPicker
@@ -1650,7 +1652,7 @@ export function ConnectorPanel({
           <div className="section-label">Appearance · Colors</div>
           {includeLabelColors && (
             <div
-              className={`color-row grid [min-width:0] [grid-template-columns:repeat(3,_1fr)] [gap:9px]${gradientValues(data.labelFill ?? "#FFFFFF") !== null ? " color-row-gradient" : ""}`}
+              className={`color-row grid [min-width:0] [grid-template-columns:repeat(3,_1fr)] [gap:9px]${gradientValues(data.labelFill ?? "#FFFFFF") !== null ? " color-row-gradient" : " color-row-solid"}`}
             >
               <Field label="Fill">
                 <ColorGradientPicker
