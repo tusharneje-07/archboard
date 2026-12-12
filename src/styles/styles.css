@@ -446,6 +446,7 @@ button:disabled {
   display: block;
   width: 100%;
   height: 100%;
+  border: 1px solid var(--control-border);
   border-radius: 2px;
 }
 .icon-store-empty span {
@@ -917,7 +918,6 @@ button:disabled {
   width: 32px;
   height: 32px;
   flex: 0 0 32px;
-  border: 1px solid var(--control-border);
   border-radius: var(--control-radius);
 }
 .color-swatch-with-value > .color-swatch-value {
