@@ -896,11 +896,14 @@ button:disabled {
   grid-template-rows: auto 32px 32px;
   row-gap: 8px;
 }
+.color-row:has(.color-gradient-picker) > .field:has(.color-gradient-picker) {
+  grid-template-rows: auto auto;
+}
 .color-row:has(.color-gradient-picker) > .field > .color-picker {
   grid-row: 3;
 }
 .color-row:has(.color-gradient-picker) > .field > .color-gradient-picker {
-  grid-row: 2 / span 2;
+  grid-row: 2;
 }
 .align-row button {
   display: grid;
