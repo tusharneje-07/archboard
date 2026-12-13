@@ -1,14 +1,20 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { Type } from "@earendil-works/pi-ai";
+import { createProvider, Type } from "@earendil-works/pi-ai";
+import type { Model } from "@earendil-works/pi-ai";
+import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
+import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { createModels } from "@earendil-works/pi-ai/models";
+import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
 import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
 import { createRegistry, defineExtension, defineTool, Harness, section } from "@earendil-works/pi-durable";
 import { JsonlStorage } from "@earendil-works/pi-durable/storage/jsonl";
+import { z } from "zod";
 
 import { logger } from "../../../scripts/logger.mjs";
 import diagramSkill from "../../../SKILL.md?raw";
 import type { Metadata } from "../../lib/validation";
 import { isRecord, metadataSchema } from "../../lib/validation";
+import type { AssistantProvider } from "../projects/projectStorage";
 import { idbVolume, openFiles } from "./assistantFiles";
 import {
   beginChatGPTSignIn,
@@ -22,7 +28,6 @@ import {
   openAIAuthMethod,
 } from "./chatgptAuth";
 
-export type AssistantProvider = "openai";
 export type AssistantToolName = "read_diagram" | "edit_diagram" | "look_diagram";
 export type AssistantToolAction = (name: AssistantToolName, args: Metadata) => Promise<Metadata>;
 export type AssistantView = {
@@ -34,16 +39,75 @@ export type AssistantView = {
   }>;
 };
 
-const keys: Record<AssistantProvider, string> = {
+const keys: Record<"openai" | "anthropic", string> = {
   openai: "archboard-assistant-key-openai",
+  anthropic: "archboard-assistant-key-anthropic",
 };
-const getKey = (provider: AssistantProvider) => {
+
+export type AssistantApiFormat = "openai-completions" | "anthropic-messages";
+export type AssistantApiConfiguration = {
+  id: `custom-${string}`;
+  name: string;
+  apiKey: string;
+  baseUrl: string;
+  apiFormat: AssistantApiFormat;
+  modelId: string;
+  contextWindow: number;
+  maxTokens: number;
+  supportsImages: boolean;
+};
+export type AssistantApiConfigurationSummary = Omit<AssistantApiConfiguration, "apiKey"> & { hasApiKey: boolean };
+export type AssistantApiConfigurationDraft = Omit<AssistantApiConfiguration, "apiKey"> & { apiKey?: string };
+
+const apiConfigurationStorageKey = "archboard-assistant-api-configurations-v1";
+const apiConfigurationSchema = z
+  .object({
+    id: z.custom<`custom-${string}`>((value) => typeof value === "string" && value.startsWith("custom-")),
+    name: z.string().trim().min(1).max(80),
+    apiKey: z.string().trim().min(1),
+    baseUrl: z
+      .string()
+      .url()
+      .refine((value) => {
+        const endpoint = new URL(value);
+        return (
+          (endpoint.protocol === "https:" || endpoint.protocol === "http:") && !endpoint.username && !endpoint.password
+        );
+      }),
+    apiFormat: z.enum(["openai-completions", "anthropic-messages"]),
+    modelId: z.string().trim().min(1).max(200),
+    contextWindow: z.number().int().min(1024).max(10_000_000),
+    maxTokens: z.number().int().min(1).max(1_000_000),
+    supportsImages: z.boolean(),
+  })
+  .strict();
+
+function readApiConfigurations(): Array<AssistantApiConfiguration> {
   try {
-    return localStorage.getItem(keys[provider])?.trim() ?? "";
+    const saved = z.array(z.unknown()).parse(JSON.parse(localStorage.getItem(apiConfigurationStorageKey) ?? "[]"));
+    return saved.flatMap((item) => {
+      const result = apiConfigurationSchema.safeParse(item);
+      return result.success ? [result.data] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
+function getKey(provider: AssistantProvider): string {
+  try {
+    if (provider.startsWith("custom-")) {
+      return readApiConfigurations().find((configuration) => configuration.id === provider)?.apiKey ?? "";
+    }
+    if (provider === "openai" || provider === "anthropic") {
+      return localStorage.getItem(keys[provider])?.trim() ?? "";
+    }
+    return "";
   } catch {
     return "";
   }
-};
+}
+
 const auth = (provider: AssistantProvider): ReturnType<typeof openaiProvider>["auth"] => ({
   apiKey: {
     name: `${provider} browser key`,
@@ -55,12 +119,72 @@ const auth = (provider: AssistantProvider): ReturnType<typeof openaiProvider>["a
   },
 });
 
+function configuredApiProvider(configuration: AssistantApiConfiguration) {
+  const modelBase = {
+    id: configuration.modelId,
+    name: configuration.modelId,
+    provider: configuration.id,
+    baseUrl: configuration.baseUrl,
+    input: configuration.supportsImages ? (["text", "image"] as const) : (["text"] as const),
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    reasoning: false,
+    contextWindow: configuration.contextWindow,
+    maxTokens: configuration.maxTokens,
+  };
+
+  if (configuration.apiFormat === "anthropic-messages") {
+    const model: Model<"anthropic-messages"> = {
+      ...modelBase,
+      api: "anthropic-messages",
+      input: [...modelBase.input],
+    };
+    return createProvider({
+      id: configuration.id,
+      name: configuration.name,
+      baseUrl: configuration.baseUrl,
+      auth: auth(configuration.id),
+      models: [model],
+      api: anthropicMessagesApi(),
+    });
+  }
+
+  const model: Model<"openai-completions"> = {
+    ...modelBase,
+    api: "openai-completions",
+    input: [...modelBase.input],
+  };
+  return createProvider({
+    id: configuration.id,
+    name: configuration.name,
+    baseUrl: configuration.baseUrl,
+    auth: auth(configuration.id),
+    models: [model],
+    api: openAICompletionsApi(),
+  });
+}
+
+function registerApiProviders(models: ReturnType<typeof createModels>) {
+  const configurations = readApiConfigurations();
+  const configuredIds = new Set<string>(configurations.map((configuration) => configuration.id));
+  for (const provider of models.getProviders()) {
+    if (provider.id.startsWith("custom-") && !configuredIds.has(provider.id)) {
+      models.deleteProvider(provider.id);
+    }
+  }
+  for (const configuration of configurations) {
+    models.setProvider(configuredApiProvider(configuration));
+  }
+}
+
 function buildModels() {
   const models = createModels({
     authContext: { env: async () => undefined, fileExists: async () => false },
   });
   const openai = openaiProvider();
   models.setProvider({ ...openai, auth: auth("openai") });
+  const anthropic = anthropicProvider();
+  models.setProvider({ ...anthropic, auth: auth("anthropic") });
+  registerApiProviders(models);
   return models;
 }
 
@@ -298,6 +422,7 @@ export async function openArchboardAssistant(options: {
       conversation,
       models,
       async send(content: string, provider: AssistantProvider, modelId: string) {
+        registerApiProviders(models);
         const model = models.getModel(provider, modelId);
         if (!model) {
           throw new Error(`Model ${provider}/${modelId} is unavailable.`);
@@ -367,6 +492,9 @@ export function savedAssistantKey(provider: AssistantProvider) {
   return getKey(provider);
 }
 export function saveAssistantKey(provider: AssistantProvider, key: string) {
+  if (provider !== "openai" && provider !== "anthropic") {
+    return false;
+  }
   try {
     if (key.trim()) {
       localStorage.setItem(keys[provider], key.trim());
@@ -378,11 +506,56 @@ export function saveAssistantKey(provider: AssistantProvider, key: string) {
     return false;
   }
 }
+
+export function savedAssistantApiConfigurations(): Array<AssistantApiConfigurationSummary> {
+  return readApiConfigurations().map(({ apiKey, ...configuration }) => ({
+    ...configuration,
+    hasApiKey: Boolean(apiKey),
+  }));
+}
+
+export function saveAssistantApiConfiguration(configuration: AssistantApiConfigurationDraft): boolean {
+  const currentConfigurations = readApiConfigurations();
+  const existing = currentConfigurations.find((item) => item.id === configuration.id);
+  const apiKey = configuration.apiKey?.trim() || existing?.apiKey || "";
+  const result = apiConfigurationSchema.safeParse({
+    ...configuration,
+    name: configuration.name.trim(),
+    apiKey,
+    baseUrl: configuration.baseUrl.trim().replace(/\/+$/, ""),
+    modelId: configuration.modelId.trim(),
+  });
+  if (!result.success) {
+    return false;
+  }
+  const nextConfigurations = [...currentConfigurations.filter((item) => item.id !== result.data.id), result.data];
+  try {
+    localStorage.setItem(apiConfigurationStorageKey, JSON.stringify(nextConfigurations));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function removeAssistantApiConfiguration(provider: `custom-${string}`): boolean {
+  try {
+    const nextConfigurations = readApiConfigurations().filter((item) => item.id !== provider);
+    localStorage.setItem(apiConfigurationStorageKey, JSON.stringify(nextConfigurations));
+    localStorage.removeItem(`archboard-assistant-model-${provider}`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const providerKey = "archboard-assistant-provider";
 export function savedAssistantProvider(): AssistantProvider {
   try {
-    localStorage.setItem(providerKey, "openai");
-    return "openai";
+    const saved = localStorage.getItem(providerKey);
+    if (saved === "openai") {
+      return "openai";
+    }
+    return readApiConfigurations().find((configuration) => configuration.id === saved)?.id ?? "openai";
   } catch {
     return "openai";
   }
@@ -418,9 +591,15 @@ export function assistantModelSupportsImages(provider: AssistantProvider, modelI
   return buildModels().getModel(provider, modelId)?.input.includes("image") ?? false;
 }
 export function assistantDefaultModel(provider: AssistantProvider) {
-  const preferred = ["gpt-4o-mini", "gpt-4o"] as const;
+  const custom = provider.startsWith("custom-")
+    ? readApiConfigurations().find((configuration) => configuration.id === provider)
+    : undefined;
+  if (custom) {
+    return custom.modelId;
+  }
+  const preferred = provider === "anthropic" ? ["claude-sonnet-4-5"] : ["gpt-4o-mini", "gpt-4o"];
   const available = availableAssistantModels(provider);
-  return preferred.find((id) => available.includes(id)) ?? available[0] ?? preferred[0];
+  return preferred.find((id) => available.includes(id)) ?? available[0] ?? preferred[0] ?? "";
 }
 
 export {

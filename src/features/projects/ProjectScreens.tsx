@@ -59,6 +59,8 @@ import {
 } from "./projectStorage";
 import type { ProjectDialog, ProjectSummary, WorkspaceState } from "./types";
 
+const PROJECT_LOADING_CARD_IDS = ["first", "second", "third"] as const;
+
 function formatStorageSize(bytes: number) {
   const units = ["B", "KB", "MB", "GB"];
   let value = bytes;
@@ -431,11 +433,7 @@ export function ProfileScreen({
                     aria-pressed={themePreference === preference}
                     onClick={() => onThemeChange(preference)}
                   >
-                    {preference === "light" ? (
-                      <span className="settings-theme-beta settings-theme-default">Default</span>
-                    ) : (
-                      <span className="settings-theme-beta">Beta</span>
-                    )}
+                    <span className="settings-theme-beta">{preference === "light" ? "Default" : "Beta"}</span>
                     <span>{preference.charAt(0).toUpperCase() + preference.slice(1)}</span>
                   </Button>
                 ))}
@@ -451,7 +449,7 @@ export function ProfileScreen({
             </header>
             {isDev ? (
               <p className="settings-row-copy settings-dev-note">
-                Sign in to manage your Archboard API token for diagram integrations.
+                Use the Archboard Cloud version to access this feature.
               </p>
             ) : (
               <section className="profile-token-card settings-token-card" aria-labelledby="profile-token-heading">
@@ -530,7 +528,7 @@ export function ProfileScreen({
             <header>
               <div>
                 <h2 id="profile-settings-heading">Assistant</h2>
-                <p>Choose the provider and model your diagrams use, and connect a ChatGPT plan or an API key.</p>
+                <p>Choose OpenAI or Claude, or add a custom API endpoint. Select one active assistant configuration.</p>
               </div>
             </header>
             <AssistantSettings
@@ -573,6 +571,7 @@ export function BrandMark({ onClick, variant }: { onClick?: () => void; variant?
 }
 export function HomeScreen({
   projects,
+  projectListStatus,
   refresh,
   userName = "Archboard user",
   userEmail = "",
@@ -580,6 +579,7 @@ export function HomeScreen({
   isDev,
 }: {
   projects: Array<ProjectSummary>;
+  projectListStatus: "loading" | "ready";
   refresh: () => void;
   userName?: string;
   userEmail?: string;
@@ -619,6 +619,7 @@ export function HomeScreen({
     [projects, selectedIds],
   );
   const allSelected = projects.length > 0 && selectedProjects.length === projects.length;
+  const isProjectListLoading = projectListStatus === "loading" && projects.length === 0;
   const folderById = useMemo(
     () => new Map(workspaceState.folders.map((folder) => [folder.id, folder])),
     [workspaceState],
@@ -1191,11 +1192,19 @@ export function HomeScreen({
             )}
           </div>
           <span className="project-count">
-            <strong>
-              {projects.length}
-              {isDev ? "" : "/25"}
-            </strong>{" "}
-            projects <span className="project-storage-size [color:#5f737a]">({projectsSize})</span>
+            {isProjectListLoading ? (
+              <span className="project-loading-count" aria-hidden="true">
+                <Loader2 size={14} /> Loading projects…
+              </span>
+            ) : (
+              <>
+                <strong>
+                  {projects.length}
+                  {isDev ? "" : "/25"}
+                </strong>{" "}
+                projects <span className="project-storage-size [color:#5f737a]">({projectsSize})</span>
+              </>
+            )}
           </span>
         </div>
         {selectedProjects.length > 0 && (
@@ -1279,12 +1288,37 @@ export function HomeScreen({
             workspace
           </Button>
         )}
-        {projects.length === 0 && (
+        {isProjectListLoading ? (
+          <div
+            className="project-grid project-loading-grid grid [grid-template-columns:repeat(auto-fill,_minmax(270px,_1fr))] gap-4.5"
+            role="status"
+            aria-label="Loading projects"
+            aria-busy="true"
+          >
+            {PROJECT_LOADING_CARD_IDS.map((cardId) => (
+              <article
+                className="project-card project-loading-card relative overflow-hidden [border-radius:var(--ui-radius)] [box-shadow:0_5px_18px_rgb(27_62_72_/_4%)] [background:#fff] [border:1px_solid_#dce5e7]"
+                key={cardId}
+                aria-hidden="true"
+              >
+                <div className="project-loading-preview">
+                  <span className="project-loading-node project-loading-node-primary" />
+                  <span className="project-loading-node project-loading-node-secondary" />
+                  <span className="project-loading-node project-loading-node-tertiary" />
+                </div>
+                <div className="project-loading-details">
+                  <span className="project-loading-bar project-loading-title" />
+                  <span className="project-loading-bar project-loading-meta" />
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : projects.length === 0 ? (
           <div className="project-empty grid [min-height:220px] [place-items:center] [border-radius:var(--ui-radius)] p-8 text-center [color:#5f737a] [background:#fff] [border:1px_dashed_#c9d9dd]">
             <strong>No projects yet</strong>
             <p>Create a new project or import a JSON diagram.</p>
           </div>
-        )}
+        ) : null}
         {rootProjects.length > 0 && (
           <div className="project-grid grid [grid-template-columns:repeat(auto-fill,_minmax(270px,_1fr))] gap-4.5">
             {rootProjects.map(renderProjectCard)}

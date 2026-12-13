@@ -29,7 +29,6 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
   const [chatMessages, setChatMessages] = useState<Array<ChatMessage>>([]);
   const [chatInput, setChatInput] = useState("");
   const [chatAttachments, setChatAttachments] = useState<Array<ChatAttachment>>([]);
-  const [chatProvider] = useState<AssistantProvider>("openai");
   const [chatModel, setChatModel] = useState(defaultAssistantModel);
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState("");
@@ -81,6 +80,7 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
     try {
       const module = assistantModuleRef.current ?? (await loadAssistantModule());
       assistantModuleRef.current = module;
+      const chatProvider = module.savedAssistantProvider();
       const agent = await module.openArchboardAssistant({
         projectId,
         projectName,
@@ -254,13 +254,20 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
     }
     const settingsModule = assistantModuleRef.current ?? (await loadAssistantModule());
     assistantModuleRef.current = settingsModule;
+    const chatProvider = settingsModule.savedAssistantProvider();
+    const availableModels = settingsModule.availableAssistantModels(chatProvider);
+    const savedModel = settingsModule.savedAssistantModel(chatProvider);
+    const selectedModel = availableModels.includes(savedModel)
+      ? savedModel
+      : settingsModule.assistantDefaultModel(chatProvider);
+    setChatModel(selectedModel);
     const usingChatGPT = chatProvider === "openai" && settingsModule.openAIAuthMethod() === "chatgpt";
     const chatGPT = settingsModule.chatGPTConnection();
     if (usingChatGPT ? !chatGPT.connected : !settingsModule.savedAssistantKey(chatProvider).trim()) {
       setChatError(
         usingChatGPT
           ? "Sign in with ChatGPT in your profile settings first."
-          : `Add a ${chatProvider} API key in your profile settings first.`,
+          : "Add an API configuration in your profile assistant settings first.",
       );
       return;
     }
@@ -268,9 +275,9 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
     const images = includedAttachments.filter((attachment) => attachment.mimeType.startsWith("image/"));
     if (images.length) {
       const module = assistantModuleRef.current ?? (await loadAssistantModule());
-      if (!module.assistantModelSupportsImages(chatProvider, chatModel)) {
+      if (!module.assistantModelSupportsImages(chatProvider, selectedModel)) {
         setChatError(
-          `${chatModel} does not accept image attachments. Choose a vision-capable model or remove the image.`,
+          `${selectedModel} does not accept image attachments. Choose a vision-capable model or remove the image.`,
         );
         return;
       }
@@ -322,7 +329,7 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
       if (epoch !== chatRequestEpoch.current) {
         return;
       }
-      await agent.send(requestContent, chatProvider, chatModel);
+      await agent.send(requestContent, chatProvider, selectedModel);
     } catch (error) {
       if (epoch === chatRequestEpoch.current) {
         setChatError(isError(error) ? error.message : "The request failed.");

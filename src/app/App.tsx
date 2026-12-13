@@ -88,6 +88,7 @@ function App() {
     clearLegacySharedProjectStorage();
     return [];
   });
+  const [projectListStatus, setProjectListStatus] = useState<"loading" | "ready">("loading");
   const [loadedProject, setLoadedProject] = useState<Project | null>(null);
   const normalizedEmail = typeof user?.email === "string" ? user.email.trim().toLowerCase() : "";
   const profileHash = isDev ? md5("dev@localhost") : normalizedEmail ? md5(normalizedEmail) : "";
@@ -222,13 +223,16 @@ function App() {
     setProjectStorageScope(isDev ? "dev-user" : (user?.id ?? null));
     if (isDev) {
       setProjects(readProjectSummaries(false));
+      setProjectListStatus("loading");
       return;
     }
     if (!user) {
       setProjects([]);
+      setProjectListStatus("ready");
       setLoadedProject(null);
     } else {
-      setProjects([]);
+      setProjects(readProjectSummaries(false));
+      setProjectListStatus("loading");
       setLoadedProject(null);
     }
   }, [isDev, user?.id, user]);
@@ -268,6 +272,10 @@ function App() {
         }
         setRemoteError("");
         setProjects(readProjectSummaries(false));
+      } finally {
+        if (!cancelled) {
+          setProjectListStatus("ready");
+        }
       }
     })();
     return () => {
@@ -553,6 +561,7 @@ function App() {
     return (
       <HomeScreen
         projects={projects}
+        projectListStatus={projectListStatus}
         refresh={() => setProjects(readProjectSummaries(false))}
         userName="Local workspace"
         userEmail="dev@localhost"
@@ -594,6 +603,7 @@ function App() {
     return (
       <HomeScreen
         projects={projects}
+        projectListStatus={projectListStatus}
         refresh={() => setProjects(readProjectSummaries(false))}
         userName={displayName}
         userEmail={isDev ? "dev@localhost" : (user?.email ?? "")}

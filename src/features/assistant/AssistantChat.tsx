@@ -1,16 +1,4 @@
-import {
-  ArrowDown,
-  Check,
-  ChevronDown,
-  FileText,
-  Image as ImageIcon,
-  Paperclip,
-  Pipette,
-  Send,
-  Sparkles,
-  Square,
-  X,
-} from "lucide-react";
+import { ArrowDown, Check, ChevronDown, FileText, Image as ImageIcon, Paperclip, Send, Square, X } from "lucide-react";
 import { marked } from "marked";
 import type { ChangeEvent, DragEvent, FormEvent, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -650,10 +638,7 @@ export function AssistantChat({
                 disabled={busy}
                 pressed={shapePicking}
               >
-                <span className="assistant-shape-picker-icon">
-                  <Pipette size={16} />
-                  <Sparkles size={9} />
-                </span>
+                <span className="assistant-shape-picker-icon" aria-hidden="true" />
               </PromptInputAction>
               {busy ? (
                 <PromptInputAction

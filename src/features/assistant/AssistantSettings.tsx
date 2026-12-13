@@ -7,18 +7,48 @@ import { Select } from "../../components/ui/Select";
 import { Text } from "../../components/ui/Text";
 import { useLatestValue } from "../../components/useLatestValue";
 import { isError, isRecord } from "../../lib/validation";
-import type { AssistantProvider } from "./assistantAgent";
+import type { AssistantProvider } from "../projects/projectStorage";
+import type { AssistantApiConfigurationSummary, AssistantApiFormat } from "./assistantAgent";
 import { loadAssistantModule } from "./assistantLoader";
 
 type AssistantModule = Awaited<ReturnType<typeof loadAssistantModule>>;
-type Selection = { provider: AssistantProvider; model: string };
+type SelectableProvider = "openai" | `custom-${string}`;
+type Selection = { provider: SelectableProvider; model: string };
+type ModelsByProvider = { openai: Array<string> } & Partial<Record<`custom-${string}`, Array<string>>>;
+type BuiltinProvider = "openai";
+type ApiConfigurationDraft = {
+  name: string;
+  apiKey: string;
+  baseUrl: string;
+  apiFormat: AssistantApiFormat;
+  modelId: string;
+  contextWindow: string;
+  maxTokens: string;
+  supportsImages: boolean;
+};
 
-const providers: Array<AssistantProvider> = ["openai"];
-const emptyModels = (): Record<AssistantProvider, Array<string>> => ({ openai: [] });
-const emptyKeys = (): Record<AssistantProvider, boolean> => ({ openai: false });
-const emptyDrafts = (): Record<AssistantProvider, string> => ({ openai: "" });
+const providers: Array<BuiltinProvider> = ["openai"];
+const emptyModels = (): ModelsByProvider => ({ openai: [] });
+const emptyApiConfigurationDraft = (): ApiConfigurationDraft => ({
+  name: "",
+  apiKey: "",
+  baseUrl: "",
+  apiFormat: "openai-completions",
+  modelId: "",
+  contextWindow: "128000",
+  maxTokens: "8192",
+  supportsImages: false,
+});
 const chatGPTCallbackPorts = [1456, 1457, 1458, 1459, 1460];
 const chatGPTCallbackStatusPath = "/__archboard/chatgpt-callback";
+
+function isSelectableProvider(provider: AssistantProvider): provider is SelectableProvider {
+  return provider === "openai" || provider.startsWith("custom-");
+}
+
+function getSelectableProvider(provider: AssistantProvider | undefined): SelectableProvider {
+  return provider && isSelectableProvider(provider) ? provider : "openai";
+}
 
 function isLocalHost(hostname: string) {
   return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
@@ -88,11 +118,12 @@ export function AssistantSettings({
   className?: string;
 }) {
   const moduleRef = useRef<AssistantModule | null>(null);
-  const [models, setModels] = useState<Record<AssistantProvider, Array<string>>>(emptyModels);
-  const [modelByProvider, setModelByProvider] = useState<Record<AssistantProvider, string>>({ openai: "" });
-  const [savedKeys, setSavedKeys] = useState<Record<AssistantProvider, boolean>>(emptyKeys);
-  const [keyDrafts, setKeyDrafts] = useState<Record<AssistantProvider, string>>(emptyDrafts);
-  const [selectedProvider, setSelectedProvider] = useState<AssistantProvider>(activeProvider ?? "openai");
+  const [models, setModels] = useState<ModelsByProvider>(emptyModels);
+  const [modelByProvider, setModelByProvider] = useState<Record<string, string>>({});
+  const [apiConfigurations, setApiConfigurations] = useState<Array<AssistantApiConfigurationSummary>>([]);
+  const [apiConfigurationDraft, setApiConfigurationDraft] = useState<ApiConfigurationDraft>(emptyApiConfigurationDraft);
+  const [editingApiConfiguration, setEditingApiConfiguration] = useState<`custom-${string}` | null>(null);
+  const [selectedProvider, setSelectedProvider] = useState<SelectableProvider>(getSelectableProvider(activeProvider));
   const [selectedModel, setSelectedModel] = useState(activeModel ?? "");
   const [chatGPTConnected, setChatGPTConnected] = useState(false);
   const [chatGPTEmail, setChatGPTEmail] = useState("");
@@ -109,7 +140,7 @@ export function AssistantSettings({
   const [spendValue, setSpendValue] = useState<number | null>(null);
   const [forgetBusy, setForgetBusy] = useState(false);
   const [error, setError] = useState("");
-  const selectionRef = useRef({ provider: activeProvider ?? "openai", model: activeModel ?? "" });
+  const selectionRef = useRef({ provider: getSelectableProvider(activeProvider), model: activeModel ?? "" });
   useLatestValue(selectionRef, { provider: selectedProvider, model: selectedModel });
   const activeProviderRef = useRef(activeProvider);
   useLatestValue(activeProviderRef, activeProvider);
@@ -135,20 +166,20 @@ export function AssistantSettings({
         }
         moduleRef.current = module;
         const lists = emptyModels();
+        const defaults: Record<string, string> = {};
         for (const provider of providers) {
           lists[provider] = module.availableAssistantModels(provider);
+          const stored = module.savedAssistantModel(provider);
+          defaults[provider] = lists[provider]?.includes(stored) ? stored : module.assistantDefaultModel(provider);
         }
-        const defaults = z.object({ openai: z.string() }).parse(
-          Object.fromEntries(
-            providers.map((provider) => {
-              const stored = module.savedAssistantModel(provider);
-              return [provider, lists[provider].includes(stored) ? stored : module.assistantDefaultModel(provider)];
-            }),
-          ),
-        );
+        const savedApiConfigurations = module.savedAssistantApiConfigurations();
+        for (const configuration of savedApiConfigurations) {
+          lists[configuration.id] = module.availableAssistantModels(configuration.id);
+          defaults[configuration.id] = configuration.modelId;
+        }
         const connection = module.chatGPTConnection();
         const method = module.openAIAuthMethod();
-        let openAIModels = lists.openai;
+        let openAIModels = lists.openai ?? [];
         let accountError = "";
         if (connection.connected && method === "chatgpt") {
           try {
@@ -156,7 +187,7 @@ export function AssistantSettings({
             const [firstModel] = accountModels;
             if (firstModel !== undefined) {
               openAIModels = accountModels;
-              if (!accountModels.includes(defaults.openai)) {
+              if (!accountModels.includes(defaults.openai ?? "")) {
                 defaults.openai = firstModel;
               }
             } else {
@@ -170,16 +201,10 @@ export function AssistantSettings({
         if (cancelled) {
           return;
         }
-        const nextModels = { ...lists, openai: openAIModels };
+        const nextModels: ModelsByProvider = { ...lists, openai: openAIModels };
         setModels(nextModels);
         setModelByProvider(defaults);
-        setSavedKeys(
-          z
-            .object({ openai: z.boolean() })
-            .parse(
-              Object.fromEntries(providers.map((provider) => [provider, Boolean(module.savedAssistantKey(provider))])),
-            ),
-        );
+        setApiConfigurations(savedApiConfigurations);
         setChatGPTConnected(connection.connected);
         setChatGPTEmail(connection.email);
         setAuthMethod(method);
@@ -187,11 +212,22 @@ export function AssistantSettings({
           setError(accountError);
         }
         const current = selectionRef.current;
-        const preferredProvider = activeProviderRef.current ?? module.savedAssistantProvider();
-        const preferredModel = current.provider === preferredProvider ? current.model : "";
-        const valid = nextModels[preferredProvider];
+        const preferredCandidate = activeProviderRef.current ?? module.savedAssistantProvider();
+        const preferredProvider =
+          isSelectableProvider(preferredCandidate) && Object.hasOwn(nextModels, preferredCandidate)
+            ? preferredCandidate
+            : "openai";
+        const preferredModel =
+          current.provider === preferredProvider && current.model
+            ? current.model
+            : module.savedAssistantModel(preferredProvider);
+        const valid = nextModels[preferredProvider] ?? [];
         setSelectedProvider(preferredProvider);
-        setSelectedModel(valid.includes(preferredModel) ? preferredModel : defaults[preferredProvider]);
+        setSelectedModel(
+          valid.includes(preferredModel)
+            ? preferredModel
+            : (defaults[preferredProvider] ?? module.assistantDefaultModel(preferredProvider)),
+        );
         if (spendRef.current) {
           const total = await spendRef.current();
           if (!cancelled) {
@@ -217,7 +253,7 @@ export function AssistantSettings({
   if (previousSelection.activeProvider !== activeProvider || previousSelection.activeModel !== activeModel) {
     setPreviousSelection({ activeProvider, activeModel });
     if (previousSelection.activeProvider !== activeProvider && activeProvider) {
-      setSelectedProvider(activeProvider);
+      setSelectedProvider(getSelectableProvider(activeProvider));
     }
     if (previousSelection.activeModel !== activeModel && activeModel) {
       setSelectedModel(activeModel);
@@ -231,7 +267,7 @@ export function AssistantSettings({
     onChange?.(selection);
   };
 
-  const chooseModel = (provider: AssistantProvider, modelId: string) => {
+  const chooseModel = (provider: SelectableProvider, modelId: string) => {
     if (moduleRef.current && !moduleRef.current.saveAssistantModel(provider, modelId)) {
       setError("The model preference could not be saved in this browser.");
       return;
@@ -241,31 +277,89 @@ export function AssistantSettings({
     notify({ provider, model: modelId });
   };
 
-  const saveProviderKey = (provider: AssistantProvider) => {
+  const saveApiConfiguration = () => {
     const module = moduleRef.current;
-    const saved = module?.saveAssistantKey(provider, keyDrafts[provider]) ?? false;
-    if (!saved) {
-      setError("The key could not be saved in this browser. Check your browser storage settings.");
+    const contextWindow = Number(apiConfigurationDraft.contextWindow);
+    const maxTokens = Number(apiConfigurationDraft.maxTokens);
+    if (!module || !apiConfigurationDraft.name.trim() || !apiConfigurationDraft.modelId.trim()) {
+      setError("Enter a provider name and model ID.");
       return;
     }
-    setSavedKeys((current) => ({ ...current, [provider]: Boolean(keyDrafts[provider].trim()) }));
-    setKeyDrafts((current) => ({ ...current, [provider]: "" }));
-    setError("");
-    if (provider === selectionRef.current.provider) {
-      notify({ provider, model: modelByProvider[provider] });
+    if (
+      !Number.isInteger(contextWindow) ||
+      contextWindow < 1024 ||
+      contextWindow > 10_000_000 ||
+      !Number.isInteger(maxTokens) ||
+      maxTokens < 1 ||
+      maxTokens > 1_000_000
+    ) {
+      setError("Enter a valid context window and maximum output token count.");
+      return;
     }
+    const id = editingApiConfiguration ?? `custom-${crypto.randomUUID()}`;
+    const saved = module.saveAssistantApiConfiguration({
+      id,
+      name: apiConfigurationDraft.name,
+      apiKey: apiConfigurationDraft.apiKey,
+      baseUrl: apiConfigurationDraft.baseUrl,
+      apiFormat: apiConfigurationDraft.apiFormat,
+      modelId: apiConfigurationDraft.modelId,
+      contextWindow,
+      maxTokens,
+      supportsImages: apiConfigurationDraft.supportsImages,
+    });
+    if (!saved) {
+      setError("Check the API key, endpoint, model details, and browser storage before saving.");
+      return;
+    }
+    const configuration = module.savedAssistantApiConfigurations().find((item) => item.id === id);
+    if (!configuration) {
+      setError("The API configuration could not be loaded after saving.");
+      return;
+    }
+    setApiConfigurations(module.savedAssistantApiConfigurations());
+    setModels((current) => ({ ...current, [id]: module.availableAssistantModels(id) }));
+    setModelByProvider((current) => ({ ...current, [id]: configuration.modelId }));
+    setApiConfigurationDraft(emptyApiConfigurationDraft());
+    setEditingApiConfiguration(null);
+    setError("");
+    chooseModel(id, configuration.modelId);
   };
 
-  const removeProviderKey = (provider: AssistantProvider) => {
-    if (!moduleRef.current?.saveAssistantKey(provider, "")) {
-      setError("The key could not be removed from this browser.");
+  const editApiConfiguration = (configuration: AssistantApiConfigurationSummary) => {
+    setEditingApiConfiguration(configuration.id);
+    setApiConfigurationDraft({
+      name: configuration.name,
+      apiKey: "",
+      baseUrl: configuration.baseUrl,
+      apiFormat: configuration.apiFormat,
+      modelId: configuration.modelId,
+      contextWindow: String(configuration.contextWindow),
+      maxTokens: String(configuration.maxTokens),
+      supportsImages: configuration.supportsImages,
+    });
+    setError("");
+  };
+
+  const deleteApiConfiguration = (configuration: AssistantApiConfigurationSummary) => {
+    const module = moduleRef.current;
+    if (!module?.removeAssistantApiConfiguration(configuration.id)) {
+      setError("The API configuration could not be removed from this browser.");
       return;
     }
-    setSavedKeys((current) => ({ ...current, [provider]: false }));
-    setKeyDrafts((current) => ({ ...current, [provider]: "" }));
+    setApiConfigurations((current) => current.filter((item) => item.id !== configuration.id));
+    setModels((current) => {
+      const next = { ...current };
+      delete next[configuration.id];
+      return next;
+    });
+    if (editingApiConfiguration === configuration.id) {
+      setEditingApiConfiguration(null);
+      setApiConfigurationDraft(emptyApiConfigurationDraft());
+    }
     setError("");
-    if (provider === selectionRef.current.provider) {
-      notify({ provider, model: modelByProvider[provider] });
+    if (selectionRef.current.provider === configuration.id) {
+      chooseModel("openai", modelByProvider.openai ?? module.assistantDefaultModel("openai"));
     }
   };
 
@@ -277,7 +371,10 @@ export function AssistantSettings({
     setAuthMethod(method);
     setSelectedProvider("openai");
     setError("");
-    notify({ provider: "openai", model: modelByProvider.openai });
+    notify({
+      provider: "openai",
+      model: modelByProvider.openai ?? moduleRef.current.assistantDefaultModel("openai"),
+    });
   };
 
   useEffect(() => {
@@ -417,7 +514,7 @@ export function AssistantSettings({
         );
         return;
       }
-      const currentModel = modelByProviderRef.current.openai;
+      const currentModel = modelByProviderRef.current.openai ?? "";
       const selected = accountModels.includes(currentModel) ? currentModel : firstModel;
       setModels((current) => ({ ...current, openai: accountModels }));
       setModelByProvider((current) => ({ ...current, openai: selected }));
@@ -555,14 +652,24 @@ export function AssistantSettings({
         <section className="assistant-settings-section assistant-provider-section mb-4 grid gap-2.5">
           <div className="assistant-settings-title mb-0.5 flex items-center justify-between [font-size:12px] [color:#294650] max-[700px]:items-start max-[700px]:gap-2">
             <div>
-              <strong>Provider and model</strong>
-              <span>{loading ? "Loading…" : "Choose which model to use"}</span>
+              <strong>Provider configurations</strong>
+              <span>{loading ? "Loading…" : "Choose a built-in provider and model"}</span>
             </div>
-            <span className="assistant-settings-count">{providers.length} providers</span>
+            <div className="assistant-provider-heading-meta">
+              <span className="assistant-settings-count">
+                {providers.length + apiConfigurations.length} configurations
+              </span>
+              <span className="assistant-active-configuration">
+                Active:{" "}
+                {apiConfigurations.find((item) => item.id === selectedProvider)?.name ??
+                  (selectedProvider === "openai" ? "OpenAI" : "Custom API")}
+              </span>
+            </div>
           </div>
           {providers.map((provider) => {
             const name = "OpenAI";
             const active = selectedProvider === provider;
+            const hasChatGPT = chatGPTConnected;
             return (
               <div
                 className={`assistant-provider-card grid gap-3 [border-radius:var(--ui-radius)] p-3.5 [box-shadow:0_2px_8px_rgb(27_62_72_/_3%)] [background:#fff] [border:1px_solid_#e1e9eb] max-[700px]:p-3 ${active ? "active" : ""}`}
@@ -576,10 +683,10 @@ export function AssistantSettings({
                     </span>
                   </div>
                   <span
-                    className={`assistant-key-status inline-flex items-center [gap:5px] [font-size:10px] font-semibold [color:#8a6a39] ${savedKeys[provider] ? "saved [font-size:11px] [color:#9aa8ac]" : ""}`}
+                    className={`assistant-key-status inline-flex items-center [gap:5px] [font-size:10px] font-semibold [color:#8a6a39] ${hasChatGPT ? "saved [font-size:11px] [color:#9aa8ac]" : ""}`}
                   >
                     <i />
-                    {savedKeys[provider] ? "Key saved" : "No key"}
+                    {hasChatGPT ? "ChatGPT connected" : "Not connected"}
                   </span>
                 </div>
                 <div className="assistant-model-row grid [grid-template-columns:minmax(0,_1fr)_auto] [align-items:end] gap-2 max-[420px]:[grid-template-columns:1fr]">
@@ -587,11 +694,11 @@ export function AssistantSettings({
                     Model
                     <Select
                       aria-label={`${name} model`}
-                      value={modelByProvider[provider]}
-                      disabled={loading || !models[provider].length}
+                      value={modelByProvider[provider] ?? ""}
+                      disabled={loading || !models[provider]?.length}
                       onChange={(event) => chooseModel(provider, event.target.value)}
                     >
-                      {models[provider].map((model) => (
+                      {(models[provider] ?? []).map((model) => (
                         <option key={model} value={model}>
                           {model}
                         </option>
@@ -603,14 +710,15 @@ export function AssistantSettings({
                       variant="bare"
                       type="button"
                       className="assistant-provider-use [min-height:30px] cursor-pointer [border-radius:var(--ui-radius)] [padding:6px_9px] [font-size:10px] font-bold [color:#42606a] [background:#fff] [border:1px_solid_#d4e0e3] [font:inherit] hover:[background:#f1f6f7]"
-                      onClick={() => chooseModel(provider, modelByProvider[provider])}
+                      disabled={loading || !modelByProvider[provider]}
+                      onClick={() => chooseModel(provider, modelByProvider[provider] ?? "")}
                     >
                       Use {name}
                     </Button>
                   )}
                 </div>
                 {provider === "openai" && (
-                  <div className="assistant-chatgpt-card grid [gap:11px] [border-radius:var(--ui-radius)] [border-color:#cfe2e5] p-3 [box-shadow:inset_3px_0_#9bcbd2] [background:#f5fafb] [border:1px_solid_#e1e9eb]">
+                  <div className="assistant-chatgpt-card grid [gap:11px] [border-radius:var(--ui-radius)] [border-color:#cfe2e5] p-3 [background:#f5fafb] [border:1px_solid_#e1e9eb]">
                     <div className="assistant-chatgpt-heading flex items-start justify-between gap-2">
                       <div>
                         <strong>ChatGPT account</strong>
@@ -692,20 +800,13 @@ export function AssistantSettings({
                         </Button>
                       </div>
                     )}
-                    {!chatGPTConnected &&
-                      !authUrl &&
-                      callbackServerChecked &&
-                      (helperRedirect ? (
-                        <p className="assistant-chatgpt-plan-note [margin:0] [font-size:10px] [line-height:1.5] [color:#687d85]">
-                          ChatGPT opens in a small window and connects automatically. No copy and paste.
-                        </p>
-                      ) : (
-                        <p className="assistant-chatgpt-plan-note [margin:0] [font-size:10px] [line-height:1.5] [color:#687d85]">
-                          OpenAI only returns the sign-in to <code>127.0.0.1</code>. Start Archboard with{" "}
-                          <code>npm run dev</code> for automatic sign-in, or open the link below and paste the redirect
-                          URL.
-                        </p>
-                      ))}
+                    {!chatGPTConnected && !authUrl && callbackServerChecked && !helperRedirect && (
+                      <p className="assistant-chatgpt-plan-note [margin:0] [font-size:10px] [line-height:1.5] [color:#687d85]">
+                        OpenAI only returns the sign-in to <code>127.0.0.1</code>. Start Archboard with{" "}
+                        <code>npm run dev</code> for automatic sign-in, or open the link below and paste the redirect
+                        URL.
+                      </p>
+                    )}
                     {authUrl && !waitingForBrowser && (
                       <div className="assistant-chatgpt-flow grid gap-2 pt-2 [border-top:1px_solid_#e1e9eb]">
                         <a
@@ -768,59 +869,205 @@ export function AssistantSettings({
                     )}
                   </div>
                 )}
-                <div className="assistant-api-key grid gap-2 [padding-top:11px] [border-top:1px_solid_#edf2f3]">
-                  <label className="assistant-field-label grid [gap:5px] [font-size:10px] font-bold [color:#536a73]">
-                    API key
-                    <Text
-                      aria-label={`${name} API key`}
-                      type="password"
-                      autoComplete="new-password"
-                      value={keyDrafts[provider]}
-                      onChange={(event) => setKeyDrafts((drafts) => ({ ...drafts, [provider]: event.target.value }))}
-                      placeholder={savedKeys[provider] ? "Enter a new key to replace" : "Paste API key"}
-                    />
-                  </label>
-                  <div className="assistant-provider-actions flex [min-height:30px] flex-wrap items-center gap-2">
-                    <Button
-                      variant="bare"
-                      type="button"
-                      className="assistant-key-save [min-height:30px] cursor-pointer [border-radius:var(--ui-radius)] [border-color:#176b7d] [padding:6px_9px] [font-size:10px] font-bold [color:#42606a] [background:#fff] [border:1px_solid_#d4e0e3] [font:inherit] disabled:cursor-not-allowed disabled:[border-color:#9aafb4] disabled:[color:#f1f5f6] disabled:[background:#9aafb4]"
-                      disabled={!keyDrafts[provider].trim()}
-                      onClick={() => saveProviderKey(provider)}
-                    >
-                      {savedKeys[provider] ? "Replace key" : "Save key"}
-                    </Button>
-                    {savedKeys[provider] && (
-                      <Button
-                        variant="bare"
-                        type="button"
-                        className="assistant-key-remove [min-height:30px] cursor-pointer [border-radius:var(--ui-radius)] [border-color:#efdada] [padding:6px_9px] [font-size:10px] font-bold [color:#a33a3a] [background:#fff] [border:1px_solid_#d4e0e3] [font:inherit] hover:[background:#fff5f4]"
-                        onClick={() => removeProviderKey(provider)}
-                      >
-                        Remove key
-                      </Button>
-                    )}
-                    {provider === "openai" && authMethod === "chatgpt" && savedKeys.openai && (
-                      <Button
-                        variant="bare"
-                        type="button"
-                        className="assistant-provider-use [min-height:30px] cursor-pointer [border-radius:var(--ui-radius)] [padding:6px_9px] [font-size:10px] font-bold [color:#42606a] [background:#fff] [border:1px_solid_#d4e0e3] [font:inherit] hover:[background:#f1f6f7]"
-                        onClick={() => chooseAuthMethod("api_key")}
-                      >
-                        Use API key
-                      </Button>
-                    )}
-                    {active && (
-                      <span className="assistant-active-model [margin-left:auto] [font-size:10px] font-bold [color:#176b7d] max-[420px]:[margin-left:0] max-[420px]:[width:100%]">
-                        In use
-                      </span>
-                    )}
-                  </div>
-                </div>
               </div>
             );
           })}
-          <p className="assistant-settings-note [padding:2px_2px_0]">
+        </section>
+        <section className="assistant-settings-section assistant-api-configurations mb-4 grid gap-3">
+          <div className="assistant-custom-api-section">
+            <div className="assistant-api-card-heading">
+              <div>
+                <strong>{editingApiConfiguration ? "Edit custom API" : "Add a custom API"}</strong>
+                <span>Configure Claude or another OpenAI-compatible or Anthropic Messages API</span>
+              </div>
+            </div>
+            <div className="assistant-custom-api-fields">
+              <label className="assistant-field-label">
+                Provider name *
+                <Text
+                  required
+                  value={apiConfigurationDraft.name}
+                  onChange={(event) => setApiConfigurationDraft((draft) => ({ ...draft, name: event.target.value }))}
+                  placeholder="e.g. My company gateway"
+                  autoComplete="off"
+                />
+              </label>
+              <label className="assistant-field-label">
+                API format
+                <Select
+                  value={apiConfigurationDraft.apiFormat}
+                  onChange={(event) =>
+                    setApiConfigurationDraft((draft) => {
+                      const apiFormat: AssistantApiFormat =
+                        event.target.value === "anthropic-messages" ? "anthropic-messages" : "openai-completions";
+                      const previousDefault =
+                        draft.apiFormat === "anthropic-messages"
+                          ? "https://api.anthropic.com"
+                          : "https://api.openai.com/v1";
+                      const nextDefault =
+                        apiFormat === "anthropic-messages" ? "https://api.anthropic.com" : "https://api.openai.com/v1";
+                      return {
+                        ...draft,
+                        apiFormat,
+                        baseUrl: !draft.baseUrl || draft.baseUrl === previousDefault ? nextDefault : draft.baseUrl,
+                      };
+                    })
+                  }
+                >
+                  <option value="openai-completions">OpenAI-compatible Chat Completions</option>
+                  <option value="anthropic-messages">Anthropic Messages</option>
+                </Select>
+              </label>
+              <label className="assistant-field-label assistant-custom-api-wide">
+                API endpoint / base URL *
+                <Text
+                  required
+                  type="url"
+                  value={apiConfigurationDraft.baseUrl}
+                  onChange={(event) => setApiConfigurationDraft((draft) => ({ ...draft, baseUrl: event.target.value }))}
+                  placeholder="https://api.example.com/v1"
+                  autoComplete="url"
+                />
+              </label>
+              <label className="assistant-field-label">
+                Provider API key {editingApiConfiguration ? "(optional to replace)" : "*"}
+                <Text
+                  required={!editingApiConfiguration}
+                  type="password"
+                  autoComplete="new-password"
+                  value={apiConfigurationDraft.apiKey}
+                  onChange={(event) => setApiConfigurationDraft((draft) => ({ ...draft, apiKey: event.target.value }))}
+                  placeholder={editingApiConfiguration ? "Leave blank to keep the saved key" : "Paste API key"}
+                />
+              </label>
+              <label className="assistant-field-label">
+                Model ID *
+                <Text
+                  required
+                  value={apiConfigurationDraft.modelId}
+                  onChange={(event) => setApiConfigurationDraft((draft) => ({ ...draft, modelId: event.target.value }))}
+                  placeholder="e.g. gpt-4o-mini"
+                  autoComplete="off"
+                />
+              </label>
+              <label className="assistant-field-label">
+                Context window (tokens) *
+                <Text
+                  type="number"
+                  required
+                  min={1024}
+                  max={10_000_000}
+                  value={apiConfigurationDraft.contextWindow}
+                  onChange={(event) =>
+                    setApiConfigurationDraft((draft) => ({ ...draft, contextWindow: event.target.value }))
+                  }
+                />
+              </label>
+              <label className="assistant-field-label">
+                Max output tokens *
+                <Text
+                  type="number"
+                  required
+                  min={1}
+                  max={1_000_000}
+                  value={apiConfigurationDraft.maxTokens}
+                  onChange={(event) =>
+                    setApiConfigurationDraft((draft) => ({ ...draft, maxTokens: event.target.value }))
+                  }
+                />
+              </label>
+              <label className="assistant-custom-api-images">
+                <input
+                  type="checkbox"
+                  checked={apiConfigurationDraft.supportsImages}
+                  onChange={(event) =>
+                    setApiConfigurationDraft((draft) => ({ ...draft, supportsImages: event.target.checked }))
+                  }
+                />
+                This model accepts image attachments
+              </label>
+              <p className="assistant-custom-api-help assistant-custom-api-wide">
+                Use the provider’s API base URL. The API format determines which request protocol Archboard sends.
+                Custom endpoints must allow browser requests from this site.
+              </p>
+            </div>
+            <div className="assistant-custom-api-actions">
+              <Button
+                variant="bare"
+                type="button"
+                className="assistant-api-primary-action"
+                disabled={loading}
+                onClick={saveApiConfiguration}
+              >
+                {editingApiConfiguration ? "Save configuration" : "Add and use configuration"}
+              </Button>
+              {editingApiConfiguration && (
+                <Button
+                  variant="bare"
+                  type="button"
+                  className="assistant-api-secondary-action"
+                  onClick={() => {
+                    setEditingApiConfiguration(null);
+                    setApiConfigurationDraft(emptyApiConfigurationDraft());
+                    setError("");
+                  }}
+                >
+                  Cancel
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {apiConfigurations.length > 0 && (
+            <div className="assistant-custom-api-list">
+              {apiConfigurations.map((configuration) => {
+                const active = selectedProvider === configuration.id;
+                return (
+                  <article className={`assistant-custom-api-item${active ? " active" : ""}`} key={configuration.id}>
+                    <div className="assistant-custom-api-item-copy">
+                      <strong>{configuration.name}</strong>
+                      <span>{configuration.modelId}</span>
+                      <code>{configuration.baseUrl}</code>
+                    </div>
+                    <div className="assistant-custom-api-item-meta">
+                      <span>
+                        {configuration.apiFormat === "anthropic-messages" ? "Anthropic Messages" : "OpenAI-compatible"}
+                      </span>
+                      <span>{configuration.hasApiKey ? "Key saved" : "No key"}</span>
+                    </div>
+                    <div className="assistant-custom-api-item-actions">
+                      <Button
+                        variant="bare"
+                        type="button"
+                        className="assistant-api-primary-action"
+                        disabled={active}
+                        onClick={() => chooseModel(configuration.id, configuration.modelId)}
+                      >
+                        {active ? "Active" : "Use configuration"}
+                      </Button>
+                      <Button
+                        variant="bare"
+                        type="button"
+                        className="assistant-api-secondary-action"
+                        onClick={() => editApiConfiguration(configuration)}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        variant="bare"
+                        type="button"
+                        className="assistant-key-remove"
+                        onClick={() => deleteApiConfiguration(configuration)}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+          <p className="assistant-settings-note">
             API keys and ChatGPT sign-in credentials stay in this browser and go directly to the provider. Archboard
             does not receive them.
           </p>
@@ -851,16 +1098,21 @@ export function AssistantSettings({
               <strong>Conversation</strong>
               <span>Manage saved assistant data</span>
             </div>
-            <Button
-              variant="bare"
-              type="button"
-              className="danger"
-              disabled={forgetBusy}
-              onClick={() => void forgetHistory()}
-            >
-              <Trash2 size={14} /> {forgetBusy ? "Deleting conversations…" : "Forget assistant history"}
-              <span>Delete saved conversations for every project, but keep API keys and provider settings</span>
-            </Button>
+            <div className="assistant-forget-card">
+              <div className="assistant-forget-copy">
+                <strong>Forget assistant history</strong>
+                <span>Delete saved conversations for every project. API keys and provider settings stay.</span>
+              </div>
+              <Button
+                variant="bare"
+                type="button"
+                className="assistant-forget-button"
+                disabled={forgetBusy}
+                onClick={() => void forgetHistory()}
+              >
+                <Trash2 size={14} /> {forgetBusy ? "Deleting conversations…" : "Forget history"}
+              </Button>
+            </div>
             {notice && (
               <p className="assistant-settings-notice [margin:0] [font-size:10px] [color:#287a65]" role="status">
                 {notice}

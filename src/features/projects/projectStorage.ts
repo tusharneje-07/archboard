@@ -125,7 +125,7 @@ export async function downloadSkillFile() {
   URL.revokeObjectURL(href);
 }
 export const inspectorTabKey = "archboard-inspector-tab";
-export type AssistantProvider = "openai";
+export type AssistantProvider = "openai" | "anthropic" | `custom-${string}`;
 export const defaultAssistantModel = "gpt-4o-mini";
 export function assistantTextParts(text: string): Array<ChatPart> {
   const blocks = text.split(/\n\[Attached file: ([^\]]+)\]\n/);

@@ -30,6 +30,7 @@ import {
   Hand,
   Link2,
   Maximize2,
+  Minimize2,
   Minus,
   MousePointer2,
   PanelRight,
@@ -65,6 +66,7 @@ import { isError, isRecord } from "../../lib/validation";
 import type { AssistantShapeMention } from "../assistant/AssistantChat";
 import { AssistantPanel } from "../assistant/AssistantPanel";
 import { useAssistantChat } from "../assistant/useAssistantChat";
+import { useAssistantPopupControls } from "../assistant/useAssistantPopupControls";
 import type { DiagramReference } from "../diagram/diagram";
 import { applyDiagramPatch, diagramSchema, readDiagram } from "../diagram/diagram";
 import { edgeTypes, nodeTypes } from "../diagram/diagramNodeTypes";
@@ -521,7 +523,7 @@ export function Editor({
   const [canvasBackgroundColor, setCanvasBackgroundColor] = useState(readCanvasBackgroundColorPreference);
   const [snap] = useState(true);
   const [leftTab, setLeftTab] = useState<"layers" | "code">("layers");
-  const [leftPanelOpen, setLeftPanelOpen] = useState(true);
+  const [leftPanelOpen, setLeftPanelOpen] = useState(false);
   const [activeTool, setActiveTool] = useState<CanvasTool>("select");
   const [pencilSettings, setPencilSettings] = useState<PencilSettings>({
     color: "#176b7d",
@@ -533,6 +535,10 @@ export function Editor({
   const [rightWidth, setRightWidth] = useState(250);
   const [assistantPopupOpen, setAssistantPopupOpen] = useState(false);
   const [assistantShapePicking, setAssistantShapePicking] = useState(false);
+  const closeAssistantPopup = () => {
+    setAssistantPopupOpen(false);
+    setAssistantShapePicking(false);
+  };
   const [assistantShapeMentions, setAssistantShapeMentions] = useState<Array<AssistantShapeMention>>([]);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportTab, setExportTab] = useState<"export" | "link" | "share">("export");
@@ -590,6 +596,7 @@ export function Editor({
   const [_codeEditorReady, setCodeEditorReady] = useState(0);
   const reactFlow = useReactFlow();
   const canvas = useRef<HTMLDivElement>(null);
+  const assistantPopupControls = useAssistantPopupControls(canvas);
   const drawingGesture = useRef<DrawingGesture | null>(null);
   const suppressPaneClick = useRef(false);
   const exportBusyRef = useRef(false);
@@ -3188,74 +3195,140 @@ export function Editor({
         </div>
       </div>
       {assistantPopupOpen && (
-        <aside className="assistant-popup" id="assistant-popup" aria-label="Diagram assistant">
-          <div className="assistant-popup-head">
-            <div className="assistant-popup-title">
-              <NounProjectAiIcon size={18} />
-              <strong>Assistant</strong>
+        <aside
+          ref={assistantPopupControls.popupRef}
+          className={`assistant-popup${assistantPopupControls.isMinimized ? " assistant-popup-minimized" : ""}`}
+          id="assistant-popup"
+          aria-label="Diagram assistant"
+          style={assistantPopupControls.style}
+          onPointerMove={assistantPopupControls.onPointerMove}
+          onPointerUp={assistantPopupControls.onPointerEnd}
+          onPointerCancel={assistantPopupControls.onPointerEnd}
+        >
+          {assistantPopupControls.isMinimized ? (
+            <div
+              className="assistant-popup-head assistant-popup-minimized-head"
+              onPointerDown={assistantPopupControls.onDragStart}
+            >
+              <div className="assistant-popup-title">
+                <NounProjectAiIcon size={18} />
+                <strong>Assistant</strong>
+              </div>
+              <div className="assistant-popup-actions">
+                <Button
+                  variant="bare"
+                  type="button"
+                  className="assistant-gear"
+                  title="Restore Assistant"
+                  aria-label="Restore Assistant"
+                  onClick={assistantPopupControls.restore}
+                >
+                  <Maximize2 size={16} />
+                </Button>
+                <Button
+                  variant="bare"
+                  type="button"
+                  className="assistant-gear"
+                  title="Close Assistant"
+                  aria-label="Close Assistant"
+                  onClick={closeAssistantPopup}
+                >
+                  <X size={16} />
+                </Button>
+              </div>
             </div>
-            <div className="assistant-popup-actions">
+          ) : (
+            <>
+              <div className="assistant-popup-head" onPointerDown={assistantPopupControls.onDragStart}>
+                <div className="assistant-popup-title">
+                  <NounProjectAiIcon size={18} />
+                  <strong>Assistant</strong>
+                </div>
+                <div className="assistant-popup-actions">
+                  <Button
+                    variant="bare"
+                    type="button"
+                    className="assistant-gear"
+                    title="Minimize Assistant"
+                    aria-label="Minimize Assistant"
+                    onClick={assistantPopupControls.minimize}
+                  >
+                    <Minimize2 size={16} />
+                  </Button>
+                  <Button
+                    variant="bare"
+                    type="button"
+                    className="assistant-gear"
+                    title="Assistant settings"
+                    aria-label="Open assistant settings in your profile"
+                    onClick={() => navigate("/profile#assistant-settings")}
+                  >
+                    <Settings2 size={16} />
+                  </Button>
+                  <Button
+                    variant="bare"
+                    type="button"
+                    className="assistant-gear"
+                    title="Close Assistant"
+                    aria-label="Close Assistant"
+                    onClick={closeAssistantPopup}
+                  >
+                    <X size={16} />
+                  </Button>
+                </div>
+              </div>
+              <section className="assistant-panel" aria-label="Diagram assistant">
+                <AssistantPanel
+                  messages={assistant.chatMessages}
+                  busy={assistant.chatBusy}
+                  input={assistant.chatInput}
+                  attachments={assistant.chatAttachments}
+                  shapeMentions={assistantShapeMentions}
+                  shapeOptions={assistantShapeOptions}
+                  shapePicking={assistantShapePicking}
+                  error={assistant.chatError}
+                  onInputChange={(value) => {
+                    assistant.setChatInput(value);
+                    setAssistantShapeMentions((mentions) =>
+                      mentions.filter((mention) => value.includes(`#${mention.name}`)),
+                    );
+                  }}
+                  onAttachmentsChange={assistant.setChatAttachments}
+                  onToggleShapePicking={() => {
+                    setActiveTool("select");
+                    setAssistantShapePicking((picking) => !picking);
+                  }}
+                  onSelectShapeMention={(shape) => {
+                    setAssistantShapeMentions((mentions) =>
+                      mentions.some((mention) => mention.id === shape.id) ? mentions : [...mentions, shape],
+                    );
+                  }}
+                  onSend={(text, attachments) => {
+                    setAssistantShapeMentions([]);
+                    void assistant.sendChatMessage(text, attachments);
+                  }}
+                  onStop={() =>
+                    assistant.stopAssistantRequest("Stopped. Your prompt remains in the durable conversation.")
+                  }
+                />
+                <p className="assistant-footer-note">
+                  Enter to send · Shift+Enter for a new line · Images up to 8 MB, text files up to 1 MB
+                </p>
+              </section>
               <Button
                 variant="bare"
                 type="button"
-                className="assistant-gear"
-                title="Assistant settings"
-                aria-label="Open assistant settings in your profile"
-                onClick={() => navigate("/profile#assistant-settings")}
+                className="assistant-popup-resize"
+                title="Resize Assistant. Use arrow keys to adjust."
+                aria-label="Resize Assistant"
+                aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight"
+                onPointerDown={assistantPopupControls.onResizeStart}
+                onKeyDown={assistantPopupControls.onResizeKeyDown}
               >
-                <Settings2 size={16} />
+                <span aria-hidden="true" />
               </Button>
-              <Button
-                variant="bare"
-                type="button"
-                className="assistant-gear"
-                title="Close Assistant"
-                aria-label="Close Assistant"
-                onClick={() => {
-                  setAssistantPopupOpen(false);
-                  setAssistantShapePicking(false);
-                }}
-              >
-                <X size={16} />
-              </Button>
-            </div>
-          </div>
-          <section className="assistant-panel" aria-label="Diagram assistant">
-            <AssistantPanel
-              messages={assistant.chatMessages}
-              busy={assistant.chatBusy}
-              input={assistant.chatInput}
-              attachments={assistant.chatAttachments}
-              shapeMentions={assistantShapeMentions}
-              shapeOptions={assistantShapeOptions}
-              shapePicking={assistantShapePicking}
-              error={assistant.chatError}
-              onInputChange={(value) => {
-                assistant.setChatInput(value);
-                setAssistantShapeMentions((mentions) =>
-                  mentions.filter((mention) => value.includes(`#${mention.name}`)),
-                );
-              }}
-              onAttachmentsChange={assistant.setChatAttachments}
-              onToggleShapePicking={() => {
-                setActiveTool("select");
-                setAssistantShapePicking((picking) => !picking);
-              }}
-              onSelectShapeMention={(shape) => {
-                setAssistantShapeMentions((mentions) =>
-                  mentions.some((mention) => mention.id === shape.id) ? mentions : [...mentions, shape],
-                );
-              }}
-              onSend={(text, attachments) => {
-                setAssistantShapeMentions([]);
-                void assistant.sendChatMessage(text, attachments);
-              }}
-              onStop={() => assistant.stopAssistantRequest("Stopped. Your prompt remains in the durable conversation.")}
-            />
-            <p className="assistant-footer-note">
-              Enter to send · Shift+Enter for a new line · Images up to 8 MB, text files up to 1 MB
-            </p>
-          </section>
+            </>
+          )}
         </aside>
       )}
       <Button
@@ -3269,6 +3342,9 @@ export function Editor({
         aria-controls="assistant-popup"
         onClick={() => {
           const nextOpen = !assistantPopupOpen;
+          if (nextOpen) {
+            assistantPopupControls.prepareToOpen();
+          }
           setAssistantPopupOpen(nextOpen);
           if (!nextOpen) {
             setAssistantShapePicking(false);

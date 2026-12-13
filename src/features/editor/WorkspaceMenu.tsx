@@ -67,18 +67,12 @@ export function WorkspaceMenu({
         isDomNode(event.target) && isElement(event.target) && event.target.closest(".color-popover");
       if (isDomNode(event.target) && !rootRef.current?.contains(event.target) && !isColorPopover) {
         setOpen(false);
-        if (rename.editing) {
-          rename.cancel();
-        }
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
         setOpen(false);
-        if (rename.editing) {
-          rename.cancel();
-        }
       }
     };
 
@@ -88,7 +82,7 @@ export function WorkspaceMenu({
       document.removeEventListener("pointerdown", closeOnOutsidePointer);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [open, rename]);
+  }, [open]);
 
   const runAction = (action: MenuAction) => {
     setOpen(false);
@@ -109,19 +103,42 @@ export function WorkspaceMenu({
         >
           {open ? <X size={20} strokeWidth={1.8} /> : <Menu size={20} strokeWidth={1.8} />}
         </button>
-        <Button
-          className="workspace-project-title"
-          type="button"
-          aria-label={`Rename project ${projectName}`}
-          title="Rename project"
-          onClick={() => {
-            setOpen(true);
-            rename.start();
-          }}
-        >
-          <span title={projectName}>{projectName}</span>
-          <Pencil size={16} strokeWidth={1.8} />
-        </Button>
+        {rename.editing ? (
+          <Text
+            className="workspace-project-title-input"
+            ref={rename.inputRef}
+            value={rename.value}
+            onChange={(event) => rename.onChange(event.target.value)}
+            onBlur={rename.save}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                rename.save();
+              }
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                rename.cancel();
+              }
+            }}
+            aria-label="Project name"
+            autoComplete="off"
+          />
+        ) : (
+          <Button
+            className="workspace-project-title"
+            type="button"
+            aria-label={`Rename project ${projectName}`}
+            title="Rename project"
+            onClick={() => {
+              setOpen(false);
+              rename.start();
+            }}
+          >
+            <span title={projectName}>{projectName}</span>
+            <Pencil size={16} strokeWidth={1.8} />
+          </Button>
+        )}
       </div>
       {open && (
         <div
@@ -135,152 +152,112 @@ export function WorkspaceMenu({
             <strong title={projectName}>{projectName}</strong>
           </div>
 
-          {rename.editing ? (
-            <form
-              className="workspace-menu-rename"
-              onSubmit={(event) => {
-                event.preventDefault();
-                rename.save();
-                setOpen(false);
-              }}
+          <div className="workspace-menu-items">
+            <button
+              className="workspace-menu-item"
+              type="button"
+              disabled={actions.home.disabled}
+              onClick={() => runAction(actions.home)}
             >
-              <label htmlFor="workspace-project-name">Rename project</label>
-              <Text
-                className="workspace-menu-rename-input"
-                ref={rename.inputRef}
-                id="workspace-project-name"
-                value={rename.value}
-                onChange={(event) => rename.onChange(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    rename.cancel();
-                    setOpen(false);
-                  }
-                }}
-                aria-label="Project name"
-              />
-              <div className="workspace-menu-rename-actions">
-                <button
-                  type="button"
-                  onClick={() => {
-                    rename.cancel();
-                    setOpen(false);
-                  }}
-                >
-                  Cancel
-                </button>
-                <button type="submit">Save</button>
+              <Home size={17} />
+              <span>Home</span>
+            </button>
+            <button
+              className="workspace-menu-item"
+              type="button"
+              disabled={actions.importDiagram.disabled}
+              onClick={() => runAction(actions.importDiagram)}
+            >
+              <Upload size={17} />
+              <span>Import diagram…</span>
+            </button>
+
+            <div className="workspace-menu-separator" />
+
+            <button
+              className="workspace-menu-item"
+              type="button"
+              disabled={copyImageState.busy || exportBusy || actions.copyImage.disabled}
+              onClick={() => runAction(actions.copyImage)}
+            >
+              {copyImageState.copied ? <Check size={17} /> : <Copy size={17} />}
+              <span>{copyImageState.copied ? "Image copied" : "Copy image"}</span>
+            </button>
+            <button
+              className="workspace-menu-item"
+              type="button"
+              disabled={actions.presentation.disabled}
+              onClick={() => runAction(actions.presentation)}
+            >
+              <Presentation size={17} />
+              <span>Presentation</span>
+            </button>
+            <button
+              className="workspace-menu-item"
+              type="button"
+              disabled={exportBusy || actions.quickPng.disabled}
+              onClick={() => runAction(actions.quickPng)}
+            >
+              <ImageIcon size={17} />
+              <span>Quick PNG</span>
+            </button>
+            <button
+              className="workspace-menu-item workspace-menu-item-primary"
+              type="button"
+              disabled={exportBusy || actions.exportShare.disabled}
+              onClick={() => runAction(actions.exportShare)}
+            >
+              <Download size={17} />
+              <span>Export &amp; Share</span>
+            </button>
+
+            <div className="workspace-menu-separator" />
+
+            <div className="workspace-menu-canvas-settings">
+              <div className="workspace-menu-canvas-setting">
+                <span className="workspace-menu-setting-label">Grid style</span>
+                <Segmented label="Canvas grid style" className="segmented workspace-grid-segmented flex">
+                  <Button
+                    variant="bare"
+                    type="button"
+                    className={canvas.gridStyle === "plain" ? "active" : ""}
+                    aria-pressed={canvas.gridStyle === "plain"}
+                    onClick={() => canvas.onGridStyleChange("plain")}
+                  >
+                    Plain
+                  </Button>
+                  <Button
+                    variant="bare"
+                    type="button"
+                    className={canvas.gridStyle === "dots" ? "active" : ""}
+                    aria-pressed={canvas.gridStyle === "dots"}
+                    onClick={() => canvas.onGridStyleChange("dots")}
+                  >
+                    Dots
+                  </Button>
+                  <Button
+                    variant="bare"
+                    type="button"
+                    className={canvas.gridStyle === "squares" ? "active" : ""}
+                    aria-pressed={canvas.gridStyle === "squares"}
+                    onClick={() => canvas.onGridStyleChange("squares")}
+                  >
+                    Squares
+                  </Button>
+                </Segmented>
               </div>
-            </form>
-          ) : (
-            <div className="workspace-menu-items">
-              <button
-                className="workspace-menu-item"
-                type="button"
-                disabled={actions.home.disabled}
-                onClick={() => runAction(actions.home)}
-              >
-                <Home size={17} />
-                <span>Home</span>
-              </button>
-              <button
-                className="workspace-menu-item"
-                type="button"
-                disabled={actions.importDiagram.disabled}
-                onClick={() => runAction(actions.importDiagram)}
-              >
-                <Upload size={17} />
-                <span>Import diagram…</span>
-              </button>
-
-              <div className="workspace-menu-separator" />
-
-              <button
-                className="workspace-menu-item"
-                type="button"
-                disabled={copyImageState.busy || exportBusy || actions.copyImage.disabled}
-                onClick={() => runAction(actions.copyImage)}
-              >
-                {copyImageState.copied ? <Check size={17} /> : <Copy size={17} />}
-                <span>{copyImageState.copied ? "Image copied" : "Copy image"}</span>
-              </button>
-              <button
-                className="workspace-menu-item"
-                type="button"
-                disabled={actions.presentation.disabled}
-                onClick={() => runAction(actions.presentation)}
-              >
-                <Presentation size={17} />
-                <span>Presentation</span>
-              </button>
-              <button
-                className="workspace-menu-item"
-                type="button"
-                disabled={exportBusy || actions.quickPng.disabled}
-                onClick={() => runAction(actions.quickPng)}
-              >
-                <ImageIcon size={17} />
-                <span>Quick PNG</span>
-              </button>
-              <button
-                className="workspace-menu-item workspace-menu-item-primary"
-                type="button"
-                disabled={exportBusy || actions.exportShare.disabled}
-                onClick={() => runAction(actions.exportShare)}
-              >
-                <Download size={17} />
-                <span>Export &amp; Share</span>
-              </button>
-
-              <div className="workspace-menu-separator" />
-
-              <div className="workspace-menu-canvas-settings">
-                <div className="workspace-menu-canvas-setting">
-                  <span className="workspace-menu-setting-label">Grid style</span>
-                  <Segmented label="Canvas grid style" className="segmented workspace-grid-segmented flex">
-                    <Button
-                      variant="bare"
-                      type="button"
-                      className={canvas.gridStyle === "plain" ? "active" : ""}
-                      aria-pressed={canvas.gridStyle === "plain"}
-                      onClick={() => canvas.onGridStyleChange("plain")}
-                    >
-                      Plain
-                    </Button>
-                    <Button
-                      variant="bare"
-                      type="button"
-                      className={canvas.gridStyle === "dots" ? "active" : ""}
-                      aria-pressed={canvas.gridStyle === "dots"}
-                      onClick={() => canvas.onGridStyleChange("dots")}
-                    >
-                      Dots
-                    </Button>
-                    <Button
-                      variant="bare"
-                      type="button"
-                      className={canvas.gridStyle === "squares" ? "active" : ""}
-                      aria-pressed={canvas.gridStyle === "squares"}
-                      onClick={() => canvas.onGridStyleChange("squares")}
-                    >
-                      Squares
-                    </Button>
-                  </Segmented>
-                </div>
-                <div className="workspace-menu-canvas-setting">
-                  <span className="workspace-menu-setting-label">Canvas background</span>
-                  <ColorPicker
-                    aria-label="Canvas background color"
-                    value={canvas.backgroundColor}
-                    showValue
-                    showOpacity={false}
-                    onChange={canvas.onBackgroundColorChange}
-                  />
-                </div>
+              <div className="workspace-menu-canvas-setting">
+                <span className="workspace-menu-setting-label">Canvas background</span>
+                <ColorPicker
+                  aria-label="Canvas background color"
+                  value={canvas.backgroundColor}
+                  showValue
+                  showOpacity={false}
+                  onChange={canvas.onBackgroundColorChange}
+                />
               </div>
             </div>
-          )}
+          </div>
         </div>
       )}
     </div>
