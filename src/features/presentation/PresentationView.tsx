@@ -1,18 +1,20 @@
 import type { Edge, EdgeTypes, Node, NodeTypes } from "@xyflow/react";
-import { Background, MiniMap, ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
+import { Background, ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
 import {
   ChevronDown,
-  ChevronUp,
   Eraser,
   Highlighter,
+  MousePointer2,
   PenLine,
   Presentation as PresentationIcon,
+  Trash2,
   X,
 } from "lucide-react";
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "../../components/ui/Button";
+import { ColorPicker } from "../../components/ui/ColorPicker";
 import { Slider } from "../../components/ui/Slider";
 import { isHtmlElement } from "../../lib/dom";
 import { loadGoogleFontStylesheets } from "../../lib/googleFonts";
@@ -55,15 +57,25 @@ export function PresentationView({
   const reactFlow = useReactFlow();
   const [tool, setTool] = useState<PresentationTool>("laser");
   const [spaceHeld, setSpaceHeld] = useState(false);
+  const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [inkSize, setInkSize] = useState(4);
   const [pencilColor, setPencilColor] = useState("#1f2528");
   const [highlighterColor, setHighlighterColor] = useState("#ffd700");
-  const [toolbarCollapsed, setToolbarCollapsed] = useState(false);
   const laserMarkerSize = Math.max(12, inkSize * 3);
   const drawing = useRef<HTMLCanvasElement>(null);
   const laserTrail = useRef<HTMLCanvasElement>(null);
   const laser = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
+  const clearAnnotations = useCallback(() => {
+    const context = drawing.current?.getContext("2d");
+    if (context && drawing.current) {
+      context.clearRect(0, 0, drawing.current.width, drawing.current.height);
+    }
+    const trailContext = laserTrail.current?.getContext("2d");
+    if (trailContext && laserTrail.current) {
+      trailContext.clearRect(0, 0, laserTrail.current.width, laserTrail.current.height);
+    }
+  }, []);
   useCanvasWheelNavigation(reactFlow, surface, 0.5, 2);
   useEffect(() => {
     loadGoogleFontStylesheets([
@@ -210,6 +222,8 @@ export function PresentationView({
         setTool("highlighter");
       } else if (event.key.toLowerCase() === "e") {
         setTool("eraser");
+      } else if (event.key.toLowerCase() === "c") {
+        clearAnnotations();
       } else if (event.key === "[") {
         setInkSize((size) => Math.max(1, size - 1));
       } else if (event.key === "]") {
@@ -221,7 +235,7 @@ export function PresentationView({
     };
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
-  }, [showToolbar]);
+  }, [clearAnnotations, showToolbar]);
   useEffect(() => {
     const canvas = drawing.current;
     const trail = laserTrail.current;
@@ -450,107 +464,137 @@ export function PresentationView({
       frame.current = null;
     }
   };
-  const clearAnnotations = () => {
-    const context = drawing.current?.getContext("2d");
-    if (context && drawing.current) {
-      context.clearRect(0, 0, drawing.current.width, drawing.current.height);
-    }
-    const trailContext = laserTrail.current?.getContext("2d");
-    if (trailContext && laserTrail.current) {
-      trailContext.clearRect(0, 0, laserTrail.current.width, laserTrail.current.height);
-    }
-  };
   const presentationNodes = nodes;
   return (
-    <main className="presentation-shell flex [height:100vh] [min-height:100dvh] [width:100vw] [min-width:0] flex-col overflow-hidden [background:#f7fafb]">
+    <main className="presentation-shell relative flex [height:100vh] [min-height:100dvh] [width:100vw] [min-width:0] flex-col overflow-hidden [background:#f7fafb]">
       {showToolbar && (
-        <header
-          className={`presentation-toolbar relative [z-index:30] flex [height:auto] [min-height:60px] flex-wrap items-center justify-between gap-4 [padding:max(10px,_env(safe-area-inset-top))_max(18px,_env(safe-area-inset-right))_max(10px,_env(safe-area-inset-bottom))_max(18px,_env(safe-area-inset-left))] [color:#dcecef] [box-shadow:0_4px_18px_rgb(10_30_38_/_30%)] [background:linear-gradient(180deg,_#1a3743,_#152d38)] [border-bottom:1px_solid_#2b4b57] max-[700px]:block max-[700px]:[padding:max(8px,_env(safe-area-inset-top))_max(8px,_env(safe-area-inset-right))_max(8px,_env(safe-area-inset-bottom))_max(8px,_env(safe-area-inset-left))] ${toolbarCollapsed ? "collapsed" : ""}`}
-        >
-          <div className="presentation-brand flex [min-width:0] [flex:1_1_180px] items-center gap-2.5 [color:#8fc4cc] max-[700px]:[min-height:34px] max-[700px]:[padding:0_4px_7px]">
-            <PresentationIcon size={17} />
+        <header className="presentation-chrome" aria-label="Presentation controls">
+          <div className="presentation-project-name" title={project.name}>
+            <PresentationIcon size={16} aria-hidden="true" />
             <strong>{project.name}</strong>
           </div>
-          <div className="presentation-tools flex [min-width:0] [flex:1_1_560px] flex-wrap items-center justify-end gap-1.5 max-[700px]:grid max-[700px]:[width:100%] max-[700px]:[grid-template-columns:repeat(2,_minmax(0,_1fr))] max-[700px]:gap-1.5">
+          {showExit && (
             <Button
               variant="bare"
+              className="presentation-close"
               type="button"
-              className={tool === "laser" ? "active laser-tool" : ""}
-              onClick={() => setTool("laser")}
-              title="Red laser pointer (L)"
+              onClick={() => window.close()}
+              aria-label="Close presentation"
+              title="Close presentation"
             >
-              <span className="laser-tool-dot [height:9px] [width:9px] [border-radius:50%] [box-shadow:0_0_0_3px_rgb(240_77_82_/_20%)] [background:#f04d52]" />{" "}
-              Laser
+              <X size={18} aria-hidden="true" />
             </Button>
+          )}
+          <div
+            className={`presentation-toolbar${panelCollapsed ? " collapsed" : ""}`}
+            role="toolbar"
+            aria-label="Presentation tools"
+          >
+            <div className="presentation-tools" id="presentation-tool-content">
+              <Button
+                variant="bare"
+                type="button"
+                className={`presentation-tool-button${tool === "laser" ? " active" : ""}`}
+                onClick={() => setTool("laser")}
+                title="Laser pointer (L)"
+                aria-label="Laser pointer"
+                aria-pressed={tool === "laser"}
+              >
+                <MousePointer2 size={19} aria-hidden="true" />
+                <span className="presentation-tool-shortcut" aria-hidden="true">
+                  L
+                </span>
+              </Button>
+              <Button
+                variant="bare"
+                type="button"
+                className={`presentation-tool-button${tool === "pencil" ? " active" : ""}`}
+                onClick={() => setTool("pencil")}
+                title="Pencil (P)"
+                aria-label="Pencil"
+                aria-pressed={tool === "pencil"}
+              >
+                <PenLine size={19} aria-hidden="true" />
+                <span className="presentation-tool-shortcut" aria-hidden="true">
+                  P
+                </span>
+              </Button>
+              <Button
+                variant="bare"
+                type="button"
+                className={`presentation-tool-button${tool === "highlighter" ? " active" : ""}`}
+                onClick={() => setTool("highlighter")}
+                title="Highlighter (H)"
+                aria-label="Highlighter"
+                aria-pressed={tool === "highlighter"}
+              >
+                <Highlighter size={19} aria-hidden="true" />
+                <span className="presentation-tool-shortcut" aria-hidden="true">
+                  H
+                </span>
+              </Button>
+              <Button
+                variant="bare"
+                type="button"
+                className={`presentation-tool-button${tool === "eraser" ? " active" : ""}`}
+                onClick={() => setTool("eraser")}
+                title="Eraser (E)"
+                aria-label="Eraser"
+                aria-pressed={tool === "eraser"}
+              >
+                <Eraser size={19} aria-hidden="true" />
+                <span className="presentation-tool-shortcut" aria-hidden="true">
+                  E
+                </span>
+              </Button>
+              <Button
+                variant="bare"
+                className="presentation-clear"
+                type="button"
+                onClick={clearAnnotations}
+                title="Delete annotations (C)"
+                aria-label="Delete annotations"
+              >
+                <Trash2 size={17} aria-hidden="true" />
+                <span className="presentation-tool-shortcut" aria-hidden="true">
+                  C
+                </span>
+              </Button>
+              <span className="presentation-divider" aria-hidden="true" />
+              <div className="presentation-color" role="group" aria-label="Annotation color">
+                <ColorPicker
+                  className="presentation-color-picker"
+                  aria-label="Annotation color"
+                  showOpacity={false}
+                  value={tool === "highlighter" ? highlighterColor : pencilColor}
+                  disabled={tool === "laser" || tool === "eraser"}
+                  onChange={(color) => (tool === "highlighter" ? setHighlighterColor(color) : setPencilColor(color))}
+                />
+              </div>
+              <label className="presentation-thickness">
+                <Slider
+                  className="presentation-size-slider"
+                  aria-label="Annotation size"
+                  min="1"
+                  max="16"
+                  value={inkSize}
+                  onChange={(event) => setInkSize(+event.target.value)}
+                />
+                <b>{inkSize}px</b>
+              </label>
+              <span className="presentation-divider" aria-hidden="true" />
+            </div>
             <Button
               variant="bare"
+              className="presentation-panel-toggle"
               type="button"
-              className={tool === "pencil" ? "active" : ""}
-              onClick={() => setTool("pencil")}
-              title="Pencil (P)"
+              onClick={() => setPanelCollapsed((collapsed) => !collapsed)}
+              aria-label={panelCollapsed ? "Expand presentation controls" : "Collapse presentation controls"}
+              title={panelCollapsed ? "Expand controls" : "Collapse controls"}
+              aria-expanded={!panelCollapsed}
+              aria-controls="presentation-tool-content"
             >
-              <PenLine size={15} /> Pencil
-            </Button>
-            <Button
-              variant="bare"
-              type="button"
-              className={tool === "highlighter" ? "active" : ""}
-              onClick={() => setTool("highlighter")}
-              title="Highlighter (H)"
-            >
-              <Highlighter size={15} /> Highlighter
-            </Button>
-            <Button
-              variant="bare"
-              type="button"
-              className={tool === "eraser" ? "active" : ""}
-              onClick={() => setTool("eraser")}
-              title="Eraser (E)"
-            >
-              <Eraser size={15} /> Eraser
-            </Button>
-            <span className="presentation-divider [margin:0_3px] [height:22px] [width:1px] [background:#31525f]" />
-            <label className="presentation-color [margin-left:3px] inline-flex [min-height:32px] items-center [gap:7px] [border-radius:var(--ui-radius)] [padding:0_10px] [font-size:10px] font-semibold [letter-spacing:0.5px] [color:#a9c6cc] uppercase [background:#1b3944] [border:1px_solid_#2d4f5b]">
-              Color{" "}
-              <input
-                type="color"
-                value={tool === "highlighter" ? highlighterColor : pencilColor}
-                disabled={tool === "laser" || tool === "eraser"}
-                onChange={(event) =>
-                  tool === "highlighter" ? setHighlighterColor(event.target.value) : setPencilColor(event.target.value)
-                }
-              />
-            </label>
-            <label className="presentation-thickness [margin-left:3px] inline-flex [min-height:32px] items-center [gap:7px] [border-radius:var(--ui-radius)] [padding:0_10px] [font-size:10px] font-semibold [letter-spacing:0.5px] [color:#a9c6cc] uppercase [background:#1b3944] [border:1px_solid_#2d4f5b]">
-              Size <Slider min="1" max="16" value={inkSize} onChange={(event) => setInkSize(+event.target.value)} />
-              <b>{inkSize}px</b>
-              <small>[ ]</small>
-            </label>
-            <Button variant="bare" type="button" onClick={clearAnnotations} title="Clear annotations">
-              <Eraser size={15} /> Clear
-            </Button>
-            {showExit && (
-              <>
-                <span className="presentation-divider [margin:0_3px] [height:22px] [width:1px] [background:#31525f]" />
-                <Button
-                  variant="bare"
-                  type="button"
-                  className="presentation-exit"
-                  onClick={() => window.close()}
-                  title="Close presentation"
-                >
-                  <X size={16} /> Exit
-                </Button>
-              </>
-            )}
-            <Button
-              variant="bare"
-              type="button"
-              className="presentation-collapse [margin-left:3px] [width:30px] [min-width:30px] [padding:0] [color:#a9c6cc] hover:[color:#fff]"
-              onClick={() => setToolbarCollapsed((collapsed) => !collapsed)}
-              title={toolbarCollapsed ? "Expand toolbar" : "Collapse toolbar"}
-            >
-              {toolbarCollapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+              <ChevronDown size={18} aria-hidden="true" />
             </Button>
           </div>
         </header>
@@ -585,13 +629,6 @@ export function PresentationView({
           defaultEdgeOptions={{ type: "smart" }}
         >
           <Background gap={20} size={2} color="#d7e2e4" />
-          <MiniMap<Node<NodeData>>
-            className="presentation-minimap max-[700px]:[right:max(8px,_env(safe-area-inset-right))] max-[700px]:[bottom:max(8px,_env(safe-area-inset-bottom))] max-[700px]:[transform-origin:bottom_right] max-[700px]:[transform:scale(0.82)]"
-            pannable
-            zoomable
-            nodeColor={(node) => node.data.fill}
-            maskColor="rgba(248,250,252,.78)"
-          />
         </ReactFlow>
         {showToolbar && (
           <>

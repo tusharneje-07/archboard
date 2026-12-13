@@ -466,20 +466,6 @@ select[aria-hidden="true"] {
   outline: none;
   font-size: 13px;
 }
-.presentation-thickness input {
-  width: 76px;
-  accent-color: #6fb9c6;
-  cursor: pointer;
-}
-.presentation-color input {
-  width: 24px;
-  height: 20px;
-  padding: 0;
-  border: 1px solid #4a7c8a;
-  border-radius: var(--ui-radius);
-  background: #244b57;
-  cursor: pointer;
-}
 .assistant-chatgpt-flow input {
   font-size: 10px;
 }
@@ -496,6 +482,9 @@ select[aria-hidden="true"] {
   font:
     11px "Google Sans",
     monospace;
+}
+.color-value-row-no-opacity {
+  grid-template-columns: 68px minmax(0, 1fr);
 }
 .field textarea {
   resize: vertical;
@@ -615,14 +604,6 @@ select[aria-hidden="true"] {
 .share-stale-banner span {
   color: #886d48;
 }
-.presentation-brand span {
-  color: #8fb4bc;
-  font:
-    10px "Google Sans",
-    monospace;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
 .assistant-message-file > span {
   display: grid;
   min-width: 0;
@@ -738,26 +719,20 @@ select[aria-hidden="true"] {
   transition: all 0.15s ease;
   cursor: pointer;
 }
-.presentation-tools button {
+.presentation-tools > button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 32px;
-  padding: 0 11px;
-  color: #a9c6cc;
+  gap: 4px;
+  min-height: 38px;
+  padding: 0 8px;
+  color: var(--text-secondary);
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--ui-radius);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: -0.1px;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease,
-    border-color 0.15s ease;
+  transition: var(--control-transition);
 }
 .assistant-working button {
   margin-left: auto;
@@ -1000,12 +975,21 @@ select[aria-hidden="true"] {
   text-transform: capitalize;
   border-bottom: 2px solid transparent;
 }
+.segmented {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  overflow: visible;
+}
 .segmented button {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   padding: 7px 4px;
-  color: #7b9096;
+  color: var(--text-secondary);
+  background: var(--surface-panel);
+  border: 1px solid var(--control-border);
+  border-radius: var(--ui-radius);
   font-size: 10px;
-  border-right: 1px solid #d5e1e3;
 }
 .color-gradient-picker > .segmented {
   display: flex;
@@ -1014,9 +998,9 @@ select[aria-hidden="true"] {
   min-height: 32px;
 }
 .color-gradient-picker > .segmented > .color-gradient-choice {
-  flex: 1 1 50%;
+  flex: 1 1 0;
   min-width: 0;
-  width: 50%;
+  width: auto;
   padding-inline: 0;
   font-size: 9px !important;
   letter-spacing: -0.25px;
@@ -1225,14 +1209,8 @@ button:focus-visible {
 .export-tabs button {
   border-radius: 0;
 }
-.segmented button {
-  border-radius: 0;
-}
 .react-flow__controls button {
   border-radius: 0;
-}
-.presentation-tools button {
-  min-height: 38px;
 }
 .assistant-conversation-settings > button:hover {
   background: #f3f8f9;
@@ -1406,12 +1384,6 @@ button:focus-visible {
   color: #b5d1d2;
   font-size: clamp(14px, 1.25vw, 17px);
   line-height: 1.7;
-}
-.presentation-thickness small {
-  color: #7fa4ad;
-  font:
-    9px "Google Sans",
-    monospace;
 }
 .assistant-attachment-name small {
   color: #84969b;
@@ -1665,8 +1637,8 @@ h2 {
 }
 .presentation-tools button svg {
   flex-shrink: 0;
-  width: 15px;
-  height: 15px;
+  width: 19px;
+  height: 19px;
 }
 .code-format-tabs button svg {
   width: 13px;
@@ -1824,36 +1796,270 @@ h2 {
     transition: none;
   }
 }
-.presentation-brand strong {
+.presentation-chrome {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  pointer-events: none;
+}
+.presentation-project-name,
+.presentation-close {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  color: var(--text-primary);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ui-radius);
+  box-shadow: 0 6px 20px rgb(30 57 64 / 10%);
+  pointer-events: auto;
+}
+.presentation-project-name {
+  left: max(12px, env(safe-area-inset-left));
+  max-width: min(60vw, calc(100vw - 88px));
+  gap: 8px;
+  padding: 0 12px;
+}
+.presentation-project-name > svg {
+  flex: 0 0 auto;
+  color: var(--text-secondary);
+}
+.presentation-project-name > strong {
   overflow: hidden;
-  max-width: 34vw;
+  font-size: 13px;
+  font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #eaf5f6;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: -0.2px;
 }
-.presentation-tools button:hover {
-  color: #fff;
-  background: #24495a;
-  border-color: #3a6773;
+.presentation-close {
+  right: max(12px, env(safe-area-inset-right));
+  width: 38px;
+  height: 38px;
+  justify-content: center;
+  padding: 0;
+  color: var(--text-secondary);
 }
-.presentation-tools button:active {
-  background: #1d3d4a;
+.presentation-close:hover {
+  color: var(--button-hover-color);
+  background: var(--button-hover-background);
+  border-color: var(--button-hover-border);
 }
-.presentation-tools button:focus-visible {
-  outline: none;
-  border-color: #6fb9c6;
-  box-shadow: 0 0 0 2px rgb(111 185 198 / 30%);
-}
-.presentation-tools button.active {
-  color: #fff;
-  background: #2c6b7c;
-  border-color: #4f8fa0;
+.presentation-toolbar {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  display: flex;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  color: var(--text-primary);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ui-radius);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 14%),
-    0 2px 8px rgb(0 0 0 / 18%);
+    0 8px 26px rgb(30 57 64 / 12%),
+    0 1px 3px rgb(30 57 64 / 6%);
+  pointer-events: auto;
+  scrollbar-width: none;
+  transform: translateX(-50%);
+  interpolate-size: allow-keywords;
+  transition:
+    bottom 220ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    width 220ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    height 220ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    min-height 220ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    padding 220ms ease,
+    border-radius 220ms ease,
+    box-shadow 180ms ease;
+}
+.presentation-toolbar::-webkit-scrollbar {
+  display: none;
+}
+.presentation-toolbar.collapsed {
+  bottom: 0;
+  width: 40px;
+  max-width: 40px;
+  height: 30px;
+  min-height: 30px;
+  justify-content: center;
+  overflow: hidden;
+  padding: 2px;
+  border-radius: var(--ui-radius) var(--ui-radius) 0 0;
+}
+.presentation-toolbar.collapsed .presentation-tools {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 8px);
+  transition:
+    opacity 140ms ease,
+    transform 180ms ease,
+    visibility 0s linear 180ms;
+}
+.presentation-tools {
+  display: flex;
+  min-width: max-content;
+  align-items: center;
+  gap: 4px;
+  opacity: 1;
+  transition:
+    opacity 160ms ease,
+    transform 180ms ease,
+    visibility 0s;
+}
+.presentation-tools > button.presentation-tool-button,
+.presentation-tools > button.presentation-clear {
+  display: grid;
+  width: 42px;
+  min-width: 42px;
+  height: 46px;
+  min-height: 46px;
+  grid-template-rows: 23px 10px;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 6px;
+  color: var(--text-secondary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+}
+.presentation-tools > button.presentation-tool-button > svg,
+.presentation-tools > button.presentation-clear > svg {
+  width: 19px;
+  height: 19px;
+}
+.presentation-tool-shortcut {
+  color: var(--text-secondary);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+}
+.presentation-tools > button.presentation-tool-button:hover,
+.presentation-tools > button.presentation-clear:hover {
+  color: var(--button-hover-color);
+  background: var(--button-hover-background);
+  border-color: var(--button-hover-border);
+}
+.presentation-tools > button.presentation-tool-button.active,
+.presentation-toolbar .presentation-tools > button.presentation-tool-button.active:hover {
+  color: var(--button-hover-color);
+  background: var(--surface-hover);
+  border-color: var(--control-border-hover);
+}
+.presentation-tools > button.presentation-tool-button.active .presentation-tool-shortcut {
+  color: var(--button-hover-color);
+}
+.presentation-tools > button.presentation-tool-button:focus-visible,
+.presentation-tools > button.presentation-clear:focus-visible,
+.presentation-panel-toggle:focus-visible,
+.presentation-close:focus-visible {
+  outline: 2px solid var(--control-border-hover);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.presentation-panel-toggle {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  display: grid;
+  width: 38px;
+  min-width: 38px;
+  height: 38px;
+  min-height: 38px;
+  flex: 0 0 38px;
+  place-items: center;
+  padding: 0;
+  color: var(--text-secondary);
+  background: var(--surface-panel);
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius);
+}
+.presentation-toolbar.collapsed .presentation-panel-toggle {
+  position: static;
+  width: 34px;
+  min-width: 34px;
+  height: 24px;
+  min-height: 24px;
+  flex-basis: 34px;
+}
+.presentation-panel-toggle > svg {
+  transition: transform 180ms ease;
+}
+.presentation-toolbar.collapsed .presentation-panel-toggle > svg {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .presentation-toolbar,
+  .presentation-toolbar.collapsed .presentation-tools,
+  .presentation-tools,
+  .presentation-panel-toggle > svg {
+    transition: none;
+  }
+}
+.presentation-divider {
+  width: 1px;
+  height: 30px;
+  flex: 0 0 1px;
+  margin: 0 3px;
+  background: var(--border-subtle);
+}
+.presentation-color,
+.presentation-thickness {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 6px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.presentation-color-picker {
+  width: 26px;
+  flex: 0 0 26px;
+}
+.presentation-color-picker .color-swatch {
+  height: 26px;
+  min-height: 26px;
+  padding: 2px;
+  background: var(--surface-control);
+  border-color: var(--control-border);
+}
+.presentation-color-picker .color-swatch-color {
+  border-color: var(--control-border);
+}
+.presentation-thickness .presentation-size-slider {
+  width: 76px;
+  flex: 0 0 76px;
+}
+.presentation-thickness b {
+  min-width: 30px;
+  color: var(--text-primary);
+  font:
+    10px "Google Sans",
+    monospace;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.presentation-color:has(.color-swatch:focus-visible),
+.presentation-thickness:has(.ui-slider-thumb:focus-visible) {
+  outline: 2px solid var(--control-border-hover);
+  outline-offset: 2px;
+}
+.presentation-color .color-swatch:focus-visible,
+.presentation-thickness .ui-slider-thumb:focus-visible {
+  outline: 2px solid var(--control-border-hover);
+  outline-offset: 2px;
 }
 .panel-tabs button.active {
   color: #17677a;
@@ -1874,6 +2080,7 @@ h2 {
 .segmented button.active {
   background: #eaf6f7;
   color: #17677a;
+  border-color: #a7d1d7;
   font-weight: 700;
 }
 .inspector-tabs button.active {
@@ -1910,67 +2117,9 @@ h2 {
   background: #edf7f8;
   border-color: #a7d1d7;
 }
-.presentation-tools button.active:hover {
-  background: #33798c;
-  border-color: #63a3b3;
-}
-.presentation-tools .presentation-exit {
-  margin-left: 2px;
-  color: #ffc2c2;
-}
-.presentation-tools .presentation-exit:hover {
-  color: #fff;
-  background: #6a3239;
-  border-color: #8b454f;
-}
-.presentation-color input:disabled {
+.presentation-color-picker .color-swatch:disabled {
   opacity: 0.4;
   cursor: not-allowed;
-}
-.presentation-thickness b {
-  min-width: 30px;
-  color: #eaf5f6;
-  font:
-    10px "Google Sans",
-    monospace;
-  text-transform: none;
-  letter-spacing: 0;
-}
-.presentation-color:has(input:focus-visible),
-.presentation-thickness:has(input:focus-visible) {
-  outline: 2px solid #b8edf3;
-  outline-offset: 2px;
-  box-shadow: 0 0 0 4px rgb(111 185 198 / 30%);
-}
-.presentation-color input:focus-visible,
-.presentation-thickness input:focus-visible {
-  outline: 2px solid #b8edf3;
-  outline-offset: 2px;
-  box-shadow: 0 0 0 4px rgb(111 185 198 / 30%);
-}
-.presentation-toolbar.collapsed {
-  min-height: 0;
-  height: 0;
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-}
-.presentation-toolbar.collapsed .presentation-brand,
-.presentation-toolbar.collapsed .presentation-tools > :not(.presentation-collapse) {
-  display: none;
-}
-.presentation-toolbar.collapsed .presentation-tools {
-  position: absolute;
-  top: 0;
-  right: 12px;
-}
-.presentation-toolbar.collapsed .presentation-collapse {
-  min-height: 28px;
-  color: #dcecef;
-  background: #1a3743;
-  border: 1px solid #2b4b57;
-  border-top: 0;
-  border-radius: 0 0 var(--ui-radius) var(--ui-radius);
 }
 .presentation-flow .node-copy {
   pointer-events: none;
@@ -2059,17 +2208,9 @@ h2 {
   cursor: not-allowed;
   opacity: 0.55;
 }
-.segmented button:last-child {
-  border-right: 0;
-}
 .align-row {
-  gap: 4px;
+  gap: 8px;
   overflow: visible;
-}
-.align-row button,
-.align-row button:last-child {
-  border-right: 1px solid #d5e1e3;
-  border-radius: var(--ui-radius);
 }
 .shape-context-menu button:hover {
   color: #075d73;
@@ -3373,6 +3514,9 @@ h2 {
   width: 100%;
   height: 100%;
 }
+.canvas-stage.export-transparent {
+  background-color: transparent !important;
+}
 .react-flow__pane {
   cursor: default;
 }
@@ -3594,10 +3738,6 @@ h2 {
   border-color: #64aabd;
   box-shadow: 0 0 0 2px #e5f4f6;
 }
-.field input[type="color"] {
-  padding: 2px;
-  height: 32px;
-}
 .color-surface .color-picker-handle {
   top: 0;
 }
@@ -3794,10 +3934,47 @@ body.panel-resizing * {
   user-select: none;
   -webkit-user-select: none;
 }
+.export-preview-section {
+  margin: 14px 0 4px;
+}
+.export-preview-dialog {
+  overflow: hidden;
+  border-radius: var(--ui-radius);
+}
 .export-preview img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+.export-preview-expand {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  z-index: 2;
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  color: #17677a;
+  background: #fff;
+  border: 1px solid #c8dbde;
+  border-radius: var(--ui-radius);
+  box-shadow: 0 2px 7px rgb(24 58 67 / 12%);
+  font-size: 10px;
+  font-weight: 700;
+}
+.export-preview-quality-note {
+  flex: 0 0 100%;
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--text-secondary);
+  background: var(--surface-hover);
+  border: 1px solid var(--control-border);
+  border-left: 3px solid var(--control-border-hover);
+  border-radius: var(--ui-radius);
+  font-size: 11px;
+  line-height: 1.45;
 }
 .export-margin input:focus {
   outline: none;
@@ -3850,6 +4027,23 @@ body.panel-resizing * {
 }
 .export-busy-card strong {
   font-size: 14px;
+}
+.export-preview-spinner,
+.export-spinner {
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 3px solid #cfe5e8;
+  border-top-color: #176b7d;
+  animation: export-spin 0.75s linear infinite;
+}
+.export-preview-spinner {
+  width: 16px;
+  height: 16px;
+  border-width: 2px;
+}
+.export-spinner {
+  width: 34px;
+  height: 34px;
 }
 @keyframes export-spin {
   to {
@@ -3930,52 +4124,37 @@ button.profile-circle {
 }
 
 @media (max-width: 700px) {
-  .presentation-brand strong {
-    max-width: 72vw;
-    font-size: 13px;
+  .presentation-project-name {
+    max-width: calc(100vw - 76px);
+    min-height: 34px;
+    padding-inline: 9px;
   }
-  .presentation-brand span {
-    display: none;
+  .presentation-project-name > strong {
+    font-size: 12px;
   }
-  .presentation-tools button {
-    width: 100%;
+  .presentation-close {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+  .presentation-toolbar {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    max-width: calc(100vw - 16px);
+    padding: 4px 6px;
+  }
+  .presentation-tools {
+    gap: 2px;
+  }
+  .presentation-tools > button.presentation-tool-button,
+  .presentation-tools > button.presentation-clear {
+    width: 38px;
+    min-width: 38px;
+    height: 42px;
     min-height: 42px;
-    padding-inline: 8px;
   }
-  .presentation-tools .presentation-divider {
-    display: none;
-  }
-  .presentation-tools .presentation-color,
-  .presentation-tools .presentation-thickness {
-    width: 100%;
-    min-height: 42px;
-    margin: 0;
-    padding-inline: 8px;
-  }
-  .presentation-tools .presentation-thickness {
-    grid-column: 1 / -1;
-  }
-  .presentation-tools .presentation-exit {
-    grid-column: 1 / -1;
-  }
-  .presentation-tools .presentation-collapse {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 40px;
-    min-height: 36px;
-  }
-  .presentation-toolbar.collapsed {
-    height: 0;
-    padding: 0;
-  }
-  .presentation-toolbar.collapsed .presentation-tools {
-    display: block;
-    width: auto;
-  }
-  .presentation-toolbar.collapsed .presentation-collapse {
-    top: 0;
-    right: 8px;
+  .presentation-thickness .presentation-size-slider {
+    width: 60px;
+    flex-basis: 60px;
   }
   .assistant-settings-title > span {
     text-align: right;
@@ -4003,6 +4182,9 @@ button:not(.profile-circle):not(.brand-mark-button) {
   font-style: var(--button-font-style);
   font-weight: var(--button-font-weight);
   transition: var(--control-transition);
+}
+button:not(.profile-circle):not(.brand-mark-button).ui-select {
+  font-weight: 400;
 }
 button:not(.profile-circle):not(.brand-mark-button):not(:disabled):hover {
   color: var(--button-hover-color);
@@ -4677,9 +4859,7 @@ button:not(.profile-circle):not(.brand-mark-button).font-picker-option.selected 
   display: inline-flex;
   flex: none;
   min-width: 210px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--ui-radius);
-  background: var(--surface-control);
+  gap: 8px;
 }
 .settings-theme-control button {
   color: var(--text-secondary);
@@ -5088,17 +5268,18 @@ button:not(.profile-circle):not(.brand-mark-button).font-picker-option.selected 
   ) {
   border-color: var(--border-subtle);
 }
-[data-theme="dark"] :is(.segmented, .align-row) {
-  border-color: var(--border-subtle);
-  background: var(--surface-control);
+[data-theme="dark"] .segmented {
+  background: transparent;
 }
 [data-theme="dark"] .segmented button {
   color: var(--text-secondary);
   border-color: var(--border-subtle);
+  background: var(--surface-panel);
 }
 [data-theme="dark"] .segmented button.active {
   color: var(--text-primary);
   background: var(--surface-hover);
+  border-color: var(--control-border-hover);
 }
 [data-theme="dark"] .canvas-stage {
   background-color: #171d20;
@@ -5115,10 +5296,6 @@ button:not(.profile-circle):not(.brand-mark-button).font-picker-option.selected 
 }
 [data-theme="dark"] .presentation-flow .react-flow__background pattern circle {
   fill: #48585d;
-}
-[data-theme="dark"] .presentation-minimap {
-  background: var(--surface-panel);
-  border-color: var(--border-subtle);
 }
 [data-theme="dark"] .react-flow__controls button {
   color: var(--text-primary);
@@ -5380,24 +5557,6 @@ textarea {
   font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.app-shell button.workspace-project-rename:not(.profile-circle):not(.brand-mark-button) {
-  display: grid;
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
-  place-items: center;
-  padding: 0;
-  color: var(--text-secondary);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--ui-radius) !important;
-  box-shadow: none;
-}
-.app-shell button.workspace-project-rename:not(.profile-circle):not(.brand-mark-button):not(:disabled):hover {
-  color: var(--button-hover-color);
-  background: var(--button-hover-background);
-  border-color: var(--button-hover-border);
 }
 .app-shell button.workspace-menu-trigger:not(.profile-circle):not(.brand-mark-button),
 .app-shell button.editor-quick-action:not(.profile-circle):not(.brand-mark-button) {
@@ -5680,36 +5839,28 @@ textarea {
   margin: 5px 7px;
   background: #e8eef0;
 }
-.app-shell button.workspace-menu-grid:not(.profile-circle):not(.brand-mark-button) {
-  gap: 11px;
+.workspace-menu-canvas-settings {
+  display: grid;
+  gap: 12px;
+  padding: 8px 8px 4px;
 }
-.workspace-menu-grid > span:nth-of-type(1) {
-  flex: 1 1 auto;
+.workspace-menu-canvas-setting {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
 }
-.workspace-menu-switch {
-  display: inline-flex;
-  width: 32px;
-  height: 18px;
-  flex: 0 0 32px;
-  align-items: center;
-  padding: 2px;
-  background: #c6d2d5;
-  border-radius: 999px;
-  transition: background 0.15s ease;
+.workspace-menu-setting-label {
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
-.workspace-menu-switch > span {
-  width: 14px;
-  height: 14px;
-  background: #fff;
-  border-radius: 50%;
-  box-shadow: 0 1px 3px rgb(22 45 51 / 25%);
-  transition: transform 0.15s ease;
-}
-.workspace-menu-grid[aria-checked="true"] .workspace-menu-switch {
-  background: #1b8194;
-}
-.workspace-menu-grid[aria-checked="true"] .workspace-menu-switch > span {
-  transform: translateX(14px);
+.workspace-grid-segmented > button {
+  min-width: 0;
+  padding-inline: 4px;
+  font-size: 10px;
+  white-space: nowrap;
 }
 .workspace-menu-rename {
   display: grid;
@@ -5815,12 +5966,6 @@ textarea {
 [data-theme="dark"] .workspace-menu-separator {
   background: var(--border-subtle);
 }
-[data-theme="dark"] .workspace-menu-switch {
-  background: #53686e;
-}
-[data-theme="dark"] .workspace-menu-grid[aria-checked="true"] .workspace-menu-switch {
-  background: #2c9ab0;
-}
 [data-theme="dark"] .app-shell .workspace-menu-rename .workspace-menu-rename-input {
   color: var(--text-primary);
   background: var(--surface-control);
@@ -5904,15 +6049,6 @@ textarea {
   color: var(--text-secondary);
   font-size: 10px;
   font-weight: 500;
-}
-.pencil-color-setting input[type="color"] {
-  width: 42px;
-  height: 32px;
-  padding: 3px;
-  background: var(--surface-control);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--ui-radius);
-  cursor: pointer;
 }
 .pencil-thickness-setting input[type="range"] {
   width: 100%;
@@ -6147,4 +6283,13 @@ textarea {
   .canvas-tool-divider {
     margin-inline: 2px;
   }
+}
+
+.presentation-toolbar button.presentation-panel-toggle:not(:disabled):hover,
+.presentation-toolbar button.presentation-panel-toggle:not(:disabled):active,
+.presentation-toolbar button.presentation-panel-toggle[aria-expanded="true"] {
+  color: var(--text-secondary);
+  background: var(--surface-panel);
+  border-color: transparent;
+  box-shadow: none;
 }

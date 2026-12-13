@@ -14,6 +14,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 
 import { Button } from "../../components/ui/Button";
+import { ColorPicker } from "../../components/ui/ColorPicker";
 import type { ShapeKind } from "../diagram/types";
 
 export type PencilStrokeStyle = "solid" | "dashed" | "dotted";
@@ -97,15 +98,15 @@ export function CanvasToolbar({
       </div>
       {activeTool === "pencil" && (
         <div className="pencil-tool-popover" role="group" aria-label="Pencil options">
-          <label className="pencil-setting pencil-color-setting">
+          <div className="pencil-setting pencil-color-setting">
             <span>Color</span>
-            <input
+            <ColorPicker
               aria-label="Pencil color"
-              type="color"
+              showOpacity={false}
               value={pencilSettings.color}
-              onChange={(event) => onPencilSettingsChange({ ...pencilSettings, color: event.currentTarget.value })}
+              onChange={(color) => onPencilSettingsChange({ ...pencilSettings, color })}
             />
-          </label>
+          </div>
           <label className="pencil-setting pencil-thickness-setting">
             <span>
               Thickness <output>{pencilSettings.thickness}px</output>

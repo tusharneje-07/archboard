@@ -3,6 +3,7 @@ import type { Connection, Edge, Node, Viewport } from "@xyflow/react";
 import {
   addEdge,
   Background,
+  BackgroundVariant,
   ReactFlow,
   reconnectEdge,
   SelectionMode,
@@ -115,7 +116,12 @@ import {
   writeInspectorTab,
 } from "../projects/projectStorage";
 import { useRenderedTheme } from "../themes/renderedColors";
-import { readCanvasGridPreference, writeCanvasGridPreference } from "./canvasPreferences";
+import {
+  readCanvasBackgroundColorPreference,
+  readCanvasGridStylePreference,
+  writeCanvasBackgroundColorPreference,
+  writeCanvasGridStylePreference,
+} from "./canvasPreferences";
 import { CanvasToolbar, canvasToolShortcuts } from "./CanvasToolbar";
 import type { CanvasTool, PencilSettings } from "./CanvasToolbar";
 import type { NodeUpdate } from "./InspectorPanels";
@@ -511,7 +517,8 @@ export function Editor({
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(project.name);
   const [tab, setTab] = useState<InspectorTab>(readInspectorTab);
-  const [grid, setGrid] = useState(readCanvasGridPreference);
+  const [canvasGridStyle, setCanvasGridStyle] = useState(readCanvasGridStylePreference);
+  const [canvasBackgroundColor, setCanvasBackgroundColor] = useState(readCanvasBackgroundColorPreference);
   const [snap] = useState(true);
   const [leftTab, setLeftTab] = useState<"layers" | "code">("layers");
   const [leftPanelOpen, setLeftPanelOpen] = useState(true);
@@ -763,6 +770,15 @@ export function Editor({
     },
     [setNodes, setEdges],
   );
+  const clearCanvasSelection = useCallback(() => {
+    setSelectedId("");
+    setNodes((items) =>
+      items.some((item) => item.selected) ? items.map((item) => ({ ...item, selected: false })) : items,
+    );
+    setEdges((items) =>
+      items.some((item) => item.selected) ? items.map((item) => ({ ...item, selected: false })) : items,
+    );
+  }, [setEdges, setNodes]);
   const selectLayer = useCallback(
     (id: string, options: { toggle: boolean; range: boolean; order: Array<string> }) => {
       const selectedNow = new Set([
@@ -1808,104 +1824,6 @@ export function Editor({
       ),
     );
   };
-  const distributeSelected = (axis: "horizontal" | "vertical") => {
-    const items = selectedLayoutNodes();
-    if (items.length < 3) {
-      return;
-    }
-    const boxes = items
-      .map((node) => ({
-        node,
-        position: absolutePosition(node),
-        width: Number(node.style?.width ?? node.data.width ?? 170),
-        height: Number(node.style?.height ?? node.data.height ?? 76),
-      }))
-      .sort((a, b) => (axis === "horizontal" ? a.position.x - b.position.x : a.position.y - b.position.y));
-    const [first] = boxes;
-    const last = boxes.at(-1);
-    if (!first || !last) {
-      return;
-    }
-    const totalSize = boxes.reduce((sum, box) => sum + (axis === "horizontal" ? box.width : box.height), 0);
-    const start = axis === "horizontal" ? first.position.x : first.position.y;
-    const end = axis === "horizontal" ? last.position.x + last.width : last.position.y + last.height;
-    const gap = (end - start - totalSize) / (boxes.length - 1);
-    let cursor = start;
-    applyLayoutPositions(
-      new Map(
-        boxes.map((box) => {
-          const position = {
-            x: axis === "horizontal" ? cursor : box.position.x,
-            y: axis === "vertical" ? cursor : box.position.y,
-          };
-          cursor += (axis === "horizontal" ? box.width : box.height) + gap;
-          return [box.node.id, position] as const;
-        }),
-      ),
-    );
-  };
-  const tidySelected = () => {
-    const items = selectedLayoutNodes();
-    if (items.length < 2) {
-      return;
-    }
-    const boxes = items
-      .map((node) => ({
-        node,
-        position: absolutePosition(node),
-        width: Number(node.style?.width ?? node.data.width ?? 170),
-        height: Number(node.style?.height ?? node.data.height ?? 76),
-      }))
-      .sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
-    const columns = Math.max(1, Math.ceil(Math.sqrt(boxes.length)));
-    const cellWidth = Math.max(...boxes.map((box) => box.width));
-    const cellHeight = Math.max(...boxes.map((box) => box.height));
-    const gap = 32;
-    const left = Math.min(...boxes.map((box) => box.position.x));
-    const top = Math.min(...boxes.map((box) => box.position.y));
-    applyLayoutPositions(
-      new Map(
-        boxes.map((box, index) => [
-          box.node.id,
-          {
-            x: left + (index % columns) * (cellWidth + gap),
-            y: top + Math.floor(index / columns) * (cellHeight + gap),
-          },
-        ]),
-      ),
-    );
-  };
-  const autoLayoutSelected = () => {
-    const items = selectedLayoutNodes();
-    if (items.length < 2) {
-      return;
-    }
-    const ids = new Set(items.map((node) => node.id));
-    const ranks = new Map(items.map((node) => [node.id, 0]));
-    for (let pass = 0; pass < items.length; pass++) {
-      for (const edge of edges) {
-        if (ids.has(edge.source) && ids.has(edge.target)) {
-          ranks.set(edge.target, Math.max(ranks.get(edge.target) ?? 0, (ranks.get(edge.source) ?? 0) + 1));
-        }
-      }
-    }
-    const groups = new Map<number, Array<Node<NodeData>>>();
-    for (const node of items) {
-      const rank = ranks.get(node.id) ?? 0;
-      groups.set(rank, [...(groups.get(rank) ?? []), node]);
-    }
-    const left = Math.min(...items.map((node) => absolutePosition(node).x));
-    const top = Math.min(...items.map((node) => absolutePosition(node).y));
-    const positions = new Map<string, { x: number; y: number }>();
-    [...groups.entries()]
-      .sort(([a], [b]) => a - b)
-      .forEach(([rank, group]) => {
-        group.forEach((node, index) => {
-          positions.set(node.id, { x: left + rank * 260, y: top + index * 150 });
-        });
-      });
-    applyLayoutPositions(positions);
-  };
   const handleNodeDragStop = (_event: MouseEvent | TouchEvent, node: Node<NodeData>) => {
     if (node.data.kind === "container") {
       return;
@@ -1963,6 +1881,7 @@ export function Editor({
       const margin = clampExportMargin(exportMargin);
       const width = bounds.maxX - bounds.minX + margin * 2;
       const height = bounds.maxY - bounds.minY + margin * 2;
+      const previewPixelRatio = 192 / 96;
       const element = canvas.current;
       if (!previewOriginalRef.current) {
         previewOriginalRef.current = {
@@ -1975,6 +1894,10 @@ export function Editor({
       }
       document.documentElement.setAttribute("data-export-rendering", "true");
       element.classList.add("exporting");
+      const transparentPreview = exportTransparent && (exportFormat === "png" || exportFormat === "svg");
+      if (transparentPreview) {
+        element.classList.add("export-transparent");
+      }
       element.style.setProperty("width", `${width}px`);
       element.style.setProperty("height", `${height}px`);
       element.style.setProperty("flex", "0 0 auto");
@@ -1986,13 +1909,13 @@ export function Editor({
             .then(({ toPng }) => {
               const options: NonNullable<Parameters<typeof toPng>[1]> = {
                 skipFonts: true,
-                pixelRatio: 1,
+                pixelRatio: previewPixelRatio,
                 width,
                 height,
                 style: { width: `${width}px`, height: `${height}px`, flex: "0 0 auto", overflow: "visible" },
               };
-              if (!(exportTransparent && (exportFormat === "png" || exportFormat === "svg"))) {
-                options.backgroundColor = "#f8fafc";
+              if (!transparentPreview) {
+                options.backgroundColor = canvasBackgroundColor ?? "#f8fafc";
               }
               return toPng(element, options);
             })
@@ -2010,7 +1933,7 @@ export function Editor({
             .finally(() => {
               const original = previewOriginalRef.current;
               if (original) {
-                element.classList.remove("exporting");
+                element.classList.remove("exporting", "export-transparent");
                 element.style.setProperty("width", original.width);
                 element.style.setProperty("height", original.height);
                 element.style.setProperty("flex", original.flex);
@@ -2029,7 +1952,7 @@ export function Editor({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [exportOpen, exportTransparent, exportMargin, exportFormat, reactFlow, getExportBounds]);
+  }, [exportOpen, exportTransparent, exportMargin, exportFormat, canvasBackgroundColor, reactFlow, getExportBounds]);
   useEffect(() => {
     if (exportOpen) {
       return;
@@ -2037,7 +1960,7 @@ export function Editor({
     const original = previewOriginalRef.current;
     previewOriginalRef.current = null;
     if (original && canvas.current) {
-      canvas.current.classList.remove("exporting");
+      canvas.current.classList.remove("exporting", "export-transparent");
       canvas.current.style.setProperty("width", original.width);
       canvas.current.style.setProperty("height", original.height);
       canvas.current.style.setProperty("flex", original.flex);
@@ -2098,6 +2021,7 @@ export function Editor({
     } = {},
   ) => {
     if (format === "json") {
+      clearCanvasSelection();
       exportJson();
       setExportOpen(false);
       return null;
@@ -2106,6 +2030,7 @@ export function Editor({
     if (!canvasElement || exportBusyRef.current) {
       return null;
     }
+    clearCanvasSelection();
     const includedNodeIds = overrides.nodeIds ? new Set(overrides.nodeIds) : undefined;
     const includedEdgeIds = includedNodeIds
       ? new Set(
@@ -2184,10 +2109,13 @@ export function Editor({
     const transparent = overrides.transparent ?? exportTransparent;
     const quality = overrides.quality ?? exportQuality;
     const dpi = overrides.dpi ?? exportDpi;
-    const backgroundColor = transparent ? undefined : "#f8fafc";
+    const backgroundColor = transparent ? undefined : (canvasBackgroundColor ?? "#f8fafc");
     try {
       document.documentElement.setAttribute("data-export-rendering", "true");
       canvasElement.classList.add("exporting");
+      if (transparent) {
+        canvasElement.classList.add("export-transparent");
+      }
       canvasElement.style.setProperty("width", `${exportWidth}px`);
       canvasElement.style.setProperty("height", `${exportHeight}px`);
       canvasElement.style.setProperty("flex", "0 0 auto");
@@ -2249,7 +2177,7 @@ export function Editor({
       return data;
     } finally {
       document.documentElement.removeAttribute("data-export-rendering");
-      canvasElement.classList.remove("exporting");
+      canvasElement.classList.remove("exporting", "export-transparent");
       canvasElement.style.setProperty("width", originalWidth);
       canvasElement.style.setProperty("height", originalHeight);
       canvasElement.style.setProperty("flex", originalFlex);
@@ -2571,6 +2499,7 @@ export function Editor({
     }
   };
   const openExportShare = (tab: "export" | "share" = "export") => {
+    clearCanvasSelection();
     setExportPreviewOpen(false);
     setExportPreviewZoom(100);
     setExportPreview("");
@@ -2597,12 +2526,16 @@ export function Editor({
                 setEditingName(false);
               },
             }}
-            grid={{
-              enabled: grid,
-              toggle: () => {
-                const nextGrid = !grid;
-                setGrid(nextGrid);
-                writeCanvasGridPreference(nextGrid);
+            canvas={{
+              gridStyle: canvasGridStyle,
+              onGridStyleChange: (style) => {
+                setCanvasGridStyle(style);
+                writeCanvasGridStylePreference(style);
+              },
+              backgroundColor: canvasBackgroundColor ?? (renderedTheme === "dark" ? "#171d20" : "#f7fafb"),
+              onBackgroundColorChange: (color) => {
+                setCanvasBackgroundColor(color);
+                writeCanvasBackgroundColorPreference(color);
               },
             }}
             actions={{
@@ -2842,6 +2775,7 @@ export function Editor({
         <section className="canvas-shell relative flex [min-width:0] flex-1 flex-col [background:#f7fafb]">
           <div
             className={`canvas-stage relative flex-1 [min-height:0]${activeTool === "hand" ? " tool-hand" : activeTool === "select" ? "" : " tool-draw"}${assistantShapePicking ? " assistant-shape-picking" : ""}`}
+            style={canvasBackgroundColor ? { backgroundColor: canvasBackgroundColor } : undefined}
             ref={canvas}
             onPointerDownCapture={onDrawingPointerDown}
             onPointerMoveCapture={onDrawingPointerMove}
@@ -2915,29 +2849,6 @@ export function Editor({
                 </Button>
                 <Button variant="bare" type="button" onClick={() => alignSelected("bottom")} title="Align bottom">
                   <AlignVerticalJustifyEnd size={14} />
-                </Button>
-                <span className="selection-divider [margin:0_3px] [height:18px] [width:1px] [background:#dbe7e9]" />
-                <Button
-                  variant="bare"
-                  type="button"
-                  onClick={() => distributeSelected("horizontal")}
-                  title="Distribute horizontal spacing"
-                >
-                  H Space
-                </Button>
-                <Button
-                  variant="bare"
-                  type="button"
-                  onClick={() => distributeSelected("vertical")}
-                  title="Distribute vertical spacing"
-                >
-                  V Space
-                </Button>
-                <Button variant="bare" type="button" onClick={tidySelected} title="Tidy up selected shapes">
-                  Tidy
-                </Button>
-                <Button variant="bare" type="button" onClick={autoLayoutSelected} title="Auto layout selected shapes">
-                  Auto
                 </Button>
               </div>
             )}
@@ -3085,7 +2996,12 @@ export function Editor({
               fitView
               defaultEdgeOptions={{ type: "smart" }}
             >
-              {grid && <Background gap={20} size={2} color="#b8cbd0" />}
+              {canvasGridStyle === "dots" && (
+                <Background variant={BackgroundVariant.Dots} gap={20} size={2} color="#b8cbd0" />
+              )}
+              {canvasGridStyle === "squares" && (
+                <Background variant={BackgroundVariant.Lines} gap={20} color="#b8cbd0" />
+              )}
               <ReferenceImageLayer
                 reference={referenceImage}
                 visible={referenceVisible}
@@ -3370,7 +3286,7 @@ export function Editor({
         <>
           <div className="export-backdrop fixed [inset:0] [z-index:100] grid [place-items:center] [background:rgba(20,_48,_57,_0.28)]">
             <section
-              className="export-dialog [max-height:calc(100vh_-_28px)] [width:min(420px,_calc(100vw_-_28px))] [overflow-y:auto] p-5 [box-shadow:0_18px_50px_rgba(19,_57,_67,_0.2)] [background:#fff] [border:1px_solid_#cbdcde] max-[520px]:p-4"
+              className="export-dialog [max-height:calc(100vh_-_28px)] [width:min(420px,_calc(100vw_-_28px))] [overflow-y:auto] [border-radius:var(--ui-radius)] p-5 [box-shadow:0_18px_50px_rgba(19,_57,_67,_0.2)] [background:#fff] [border:1px_solid_#cbdcde] max-[520px]:p-4"
               role="dialog"
               aria-modal="true"
               aria-labelledby="export-title"
@@ -3418,40 +3334,41 @@ export function Editor({
               {exportTab === "export" ? (
                 <>
                   {exportFormat !== "json" && (
-                    <div className="export-preview relative [margin:14px_0_4px] grid [height:150px] [place-items:center] overflow-hidden [background:#f4f8f9] [border:1px_solid_#d5e2e4]">
-                      {exportPreviewLoading || (!exportPreview && !exportPreviewFailed) ? (
-                        <div
-                          className="export-preview-loading flex items-center gap-2 [font-size:10px] [letter-spacing:0.02em] [color:#71878e]"
-                          role="status"
-                          aria-live="polite"
-                        >
-                          <span
-                            className="export-preview-spinner [height:16px] [width:16px] [animation:export-spin_0.75s_linear_infinite] [border-radius:50%] [border-top-color:#176b7d] [border:2px_solid_#cfe5e8]"
-                            aria-hidden="true"
-                          />
-                          <span>Rendering preview…</span>
-                        </div>
-                      ) : exportPreviewFailed ? (
-                        <div className="export-preview-loading export-preview-failed flex items-center gap-2 [font-size:10px] [letter-spacing:0.02em] [color:#9a641f] [color:#71878e]">
-                          Preview unavailable
-                        </div>
-                      ) : (
-                        <>
-                          <img src={exportPreview} alt="Diagram export preview" />
-                          <Button
-                            variant="bare"
-                            className="export-preview-expand absolute [right:7px] [bottom:7px] inline-flex cursor-pointer items-center [gap:5px] [border-radius:var(--ui-radius)] [padding:5px_8px] [font-size:10px] font-bold [color:#17677a] [box-shadow:0_2px_7px_rgb(24_58_67_/_12%)] [background:rgb(255_255_255_/_94%)] [border:1px_solid_#c8dbde] hover:[border-color:#9fc6cd] hover:[color:#0c5d70] hover:[background:#fff]"
-                            type="button"
-                            title="View the full export image"
-                            onClick={() => {
-                              setExportPreviewZoom(100);
-                              setExportPreviewOpen(true);
-                            }}
+                    <div className="export-preview-section">
+                      <div className="export-preview relative grid [height:150px] [place-items:center] overflow-hidden [background:#f4f8f9] [border:1px_solid_#d5e2e4]">
+                        {exportPreviewLoading || (!exportPreview && !exportPreviewFailed) ? (
+                          <div
+                            className="export-preview-loading flex items-center gap-2 [font-size:10px] [letter-spacing:0.02em] [color:#71878e]"
+                            role="status"
+                            aria-live="polite"
                           >
-                            <Maximize2 size={13} /> Full preview
-                          </Button>
-                        </>
-                      )}
+                            <span className="export-preview-spinner" aria-hidden="true" />
+                            <span>Rendering preview…</span>
+                          </div>
+                        ) : exportPreviewFailed ? (
+                          <div className="export-preview-loading export-preview-failed flex items-center gap-2 [font-size:10px] [letter-spacing:0.02em] [color:#9a641f] [color:#71878e]">
+                            Preview unavailable
+                          </div>
+                        ) : (
+                          <>
+                            <img src={exportPreview} alt="Diagram export preview" />
+                            <Button
+                              variant="bare"
+                              className="export-preview-expand"
+                              type="button"
+                              title="View the full export image"
+                              aria-label="Open full preview"
+                              aria-haspopup="dialog"
+                              onClick={() => {
+                                setExportPreviewZoom(100);
+                                setExportPreviewOpen(true);
+                              }}
+                            >
+                              <Maximize2 size={13} aria-hidden="true" /> Full preview
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   )}
                   <div className="export-options grid [gap:15px] [padding:18px_0_10px]">
@@ -3789,6 +3706,9 @@ export function Editor({
                       <X size={16} />
                     </Button>
                   </div>
+                  <p className="export-preview-quality-note">
+                    This low-quality preview loads faster; downloaded exports use your selected resolution.
+                  </p>
                 </header>
                 <div className="export-preview-viewer [min-height:0] flex-1 overflow-auto [background-color:#f4f8f9] [background-image:linear-gradient(45deg,_#e7eef0_25%,_transparent_25%),_linear-gradient(-45deg,_#e7eef0_25%,_transparent_25%),_linear-gradient(45deg,_transparent_75%,_#e7eef0_75%),_linear-gradient(-45deg,_transparent_75%,_#e7eef0_75%)] [background-size:18px_18px] [background-position:0_0,_0_9px,_9px_-9px,_-9px_0] p-4.5 max-[520px]:p-3">
                   <img
@@ -4013,7 +3933,7 @@ export function Editor({
           aria-live="polite"
         >
           <div className="export-busy-card grid [min-width:230px] [justify-items:center] [gap:9px] [border-radius:var(--ui-radius)] [padding:26px_32px] text-center [color:#1d3f4c] [box-shadow:0_24px_70px_rgb(15_48_58_/_28%)] [background:#fff] [border:1px_solid_#d7e3e5]">
-            <span className="export-spinner mb-0.5 [height:34px] [width:34px] [animation:export-spin_0.75s_linear_infinite] [border-radius:50%] [border-top-color:#176b7d] [border:3px_solid_#cfe5e8]" />
+            <span className="export-spinner mb-0.5" />
             <strong>Exporting image</strong>
             <span>Rendering your diagram...</span>
           </div>

@@ -52,20 +52,12 @@ export function Select({
     if (optionValue === undefined) {
       return [];
     }
-    return [
-      <SelectPrimitive.Item
-        key={optionValue}
-        value={optionValue}
-        disabled={child.props.disabled}
-        className="ui-select-item"
-      >
-        <SelectPrimitive.ItemText>{child.props.children}</SelectPrimitive.ItemText>
-      </SelectPrimitive.Item>,
-    ];
+    return [{ value: optionValue, label: optionLabel, disabled: child.props.disabled }];
   });
 
   return (
     <SelectPrimitive.Root
+      items={options.map(({ value: optionValue, label }) => ({ value: optionValue, label }))}
       {...(value === undefined ? {} : { value: String(value) })}
       {...(defaultValue === undefined ? {} : { defaultValue: String(defaultValue) })}
       onValueChange={(nextValue) => {
@@ -90,7 +82,18 @@ export function Select({
       <SelectPrimitive.Portal>
         <SelectPrimitive.Positioner sideOffset={4} className="ui-select-positioner">
           <SelectPrimitive.Popup className="ui-select-popup">
-            <SelectPrimitive.List>{options}</SelectPrimitive.List>
+            <SelectPrimitive.List>
+              {options.map(({ value: optionValue, label, disabled }) => (
+                <SelectPrimitive.Item
+                  key={optionValue}
+                  value={optionValue}
+                  disabled={disabled}
+                  className="ui-select-item"
+                >
+                  <SelectPrimitive.ItemText>{label}</SelectPrimitive.ItemText>
+                </SelectPrimitive.Item>
+              ))}
+            </SelectPrimitive.List>
           </SelectPrimitive.Popup>
         </SelectPrimitive.Positioner>
       </SelectPrimitive.Portal>

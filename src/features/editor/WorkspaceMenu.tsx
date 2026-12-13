@@ -1,21 +1,13 @@
-import {
-  Check,
-  Copy,
-  Download,
-  Grid3X3,
-  Home,
-  Image as ImageIcon,
-  Menu,
-  Pencil,
-  Presentation,
-  Upload,
-  X,
-} from "lucide-react";
+import { Check, Copy, Download, Home, Image as ImageIcon, Menu, Pencil, Presentation, Upload, X } from "lucide-react";
 import type { RefCallback } from "react";
 import { useEffect, useRef, useState } from "react";
 
+import { Button } from "../../components/ui/Button";
+import { ColorPicker } from "../../components/ui/ColorPicker";
+import { Segmented } from "../../components/ui/Segmented";
 import { Text } from "../../components/ui/Text";
-import { isDomNode } from "../../lib/dom";
+import { isDomNode, isElement } from "../../lib/dom";
+import type { CanvasGridStyle } from "./canvasPreferences";
 
 type MenuAction = {
   run: () => void;
@@ -35,7 +27,12 @@ type RenameControls = {
 type WorkspaceMenuProps = {
   projectName: string;
   rename: RenameControls;
-  grid: { enabled: boolean; toggle: () => void };
+  canvas: {
+    gridStyle: CanvasGridStyle;
+    onGridStyleChange: (style: CanvasGridStyle) => void;
+    backgroundColor: string;
+    onBackgroundColorChange: (color: string) => void;
+  };
   actions: {
     home: MenuAction;
     importDiagram: MenuAction;
@@ -48,7 +45,14 @@ type WorkspaceMenuProps = {
   exportBusy: boolean;
 };
 
-export function WorkspaceMenu({ projectName, rename, grid, actions, copyImageState, exportBusy }: WorkspaceMenuProps) {
+export function WorkspaceMenu({
+  projectName,
+  rename,
+  canvas,
+  actions,
+  copyImageState,
+  exportBusy,
+}: WorkspaceMenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuId = "workspace-actions-menu";
@@ -59,7 +63,9 @@ export function WorkspaceMenu({ projectName, rename, grid, actions, copyImageSta
     }
 
     const closeOnOutsidePointer = (event: PointerEvent) => {
-      if (isDomNode(event.target) && !rootRef.current?.contains(event.target)) {
+      const isColorPopover =
+        isDomNode(event.target) && isElement(event.target) && event.target.closest(".color-popover");
+      if (isDomNode(event.target) && !rootRef.current?.contains(event.target) && !isColorPopover) {
         setOpen(false);
         if (rename.editing) {
           rename.cancel();
@@ -96,31 +102,34 @@ export function WorkspaceMenu({ projectName, rename, grid, actions, copyImageSta
           className="workspace-menu-trigger"
           type="button"
           aria-label={open ? "Close project menu" : "Open project menu"}
-          aria-haspopup="menu"
+          aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={menuId}
           onClick={() => setOpen((current) => !current)}
         >
           {open ? <X size={20} strokeWidth={1.8} /> : <Menu size={20} strokeWidth={1.8} />}
         </button>
-        <div className="workspace-project-title">
+        <Button
+          className="workspace-project-title"
+          type="button"
+          aria-label={`Rename project ${projectName}`}
+          title="Rename project"
+          onClick={() => {
+            setOpen(true);
+            rename.start();
+          }}
+        >
           <span title={projectName}>{projectName}</span>
-          <button
-            className="workspace-project-rename"
-            type="button"
-            aria-label={`Rename project ${projectName}`}
-            title="Rename project"
-            onClick={() => {
-              setOpen(true);
-              rename.start();
-            }}
-          >
-            <Pencil size={16} strokeWidth={1.8} />
-          </button>
-        </div>
+          <Pencil size={16} strokeWidth={1.8} />
+        </Button>
       </div>
       {open && (
-        <div className="workspace-menu-popover" id={menuId} role="menu" aria-label="Project actions">
+        <div
+          className="workspace-menu-popover"
+          id={menuId}
+          role="dialog"
+          aria-label="Project actions and canvas settings"
+        >
           <div className="workspace-menu-heading">
             <span>Project</span>
             <strong title={projectName}>{projectName}</strong>
@@ -166,14 +175,9 @@ export function WorkspaceMenu({ projectName, rename, grid, actions, copyImageSta
             </form>
           ) : (
             <div className="workspace-menu-items">
-              <button className="workspace-menu-item" type="button" role="menuitem" onClick={rename.start}>
-                <Pencil size={17} />
-                <span>Rename</span>
-              </button>
               <button
                 className="workspace-menu-item"
                 type="button"
-                role="menuitem"
                 disabled={actions.home.disabled}
                 onClick={() => runAction(actions.home)}
               >
@@ -183,7 +187,6 @@ export function WorkspaceMenu({ projectName, rename, grid, actions, copyImageSta
               <button
                 className="workspace-menu-item"
                 type="button"
-                role="menuitem"
                 disabled={actions.importDiagram.disabled}
                 onClick={() => runAction(actions.importDiagram)}
               >
@@ -196,7 +199,6 @@ export function WorkspaceMenu({ projectName, rename, grid, actions, copyImageSta
               <button
                 className="workspace-menu-item"
                 type="button"
-                role="menuitem"
                 disabled={copyImageState.busy || exportBusy || actions.copyImage.disabled}
                 onClick={() => runAction(actions.copyImage)}
               >
@@ -206,7 +208,6 @@ export function WorkspaceMenu({ projectName, rename, grid, actions, copyImageSta
               <button
                 className="workspace-menu-item"
                 type="button"
-                role="menuitem"
                 disabled={actions.presentation.disabled}
                 onClick={() => runAction(actions.presentation)}
               >
@@ -216,7 +217,6 @@ export function WorkspaceMenu({ projectName, rename, grid, actions, copyImageSta
               <button
                 className="workspace-menu-item"
                 type="button"
-                role="menuitem"
                 disabled={exportBusy || actions.quickPng.disabled}
                 onClick={() => runAction(actions.quickPng)}
               >
@@ -226,7 +226,6 @@ export function WorkspaceMenu({ projectName, rename, grid, actions, copyImageSta
               <button
                 className="workspace-menu-item workspace-menu-item-primary"
                 type="button"
-                role="menuitem"
                 disabled={exportBusy || actions.exportShare.disabled}
                 onClick={() => runAction(actions.exportShare)}
               >
@@ -236,19 +235,50 @@ export function WorkspaceMenu({ projectName, rename, grid, actions, copyImageSta
 
               <div className="workspace-menu-separator" />
 
-              <button
-                className="workspace-menu-item workspace-menu-grid"
-                type="button"
-                role="menuitemcheckbox"
-                aria-checked={grid.enabled}
-                onClick={grid.toggle}
-              >
-                <Grid3X3 size={17} />
-                <span>Dot grid</span>
-                <span className="workspace-menu-switch" aria-hidden="true">
-                  <span />
-                </span>
-              </button>
+              <div className="workspace-menu-canvas-settings">
+                <div className="workspace-menu-canvas-setting">
+                  <span className="workspace-menu-setting-label">Grid style</span>
+                  <Segmented label="Canvas grid style" className="segmented workspace-grid-segmented flex">
+                    <Button
+                      variant="bare"
+                      type="button"
+                      className={canvas.gridStyle === "plain" ? "active" : ""}
+                      aria-pressed={canvas.gridStyle === "plain"}
+                      onClick={() => canvas.onGridStyleChange("plain")}
+                    >
+                      Plain
+                    </Button>
+                    <Button
+                      variant="bare"
+                      type="button"
+                      className={canvas.gridStyle === "dots" ? "active" : ""}
+                      aria-pressed={canvas.gridStyle === "dots"}
+                      onClick={() => canvas.onGridStyleChange("dots")}
+                    >
+                      Dots
+                    </Button>
+                    <Button
+                      variant="bare"
+                      type="button"
+                      className={canvas.gridStyle === "squares" ? "active" : ""}
+                      aria-pressed={canvas.gridStyle === "squares"}
+                      onClick={() => canvas.onGridStyleChange("squares")}
+                    >
+                      Squares
+                    </Button>
+                  </Segmented>
+                </div>
+                <div className="workspace-menu-canvas-setting">
+                  <span className="workspace-menu-setting-label">Canvas background</span>
+                  <ColorPicker
+                    aria-label="Canvas background color"
+                    value={canvas.backgroundColor}
+                    showValue
+                    showOpacity={false}
+                    onChange={canvas.onBackgroundColorChange}
+                  />
+                </div>
+              </div>
             </div>
           )}
         </div>
