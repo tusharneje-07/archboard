@@ -3318,6 +3318,29 @@ h2 {
   overflow: hidden;
   background: var(--surface-panel);
 }
+:is(.assistant-panel, .assistant-settings-scroll) > [role="status"] {
+  color: #294650;
+  font-family: "Google Sans", sans-serif;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.35;
+}
+:is(.assistant-panel, .assistant-settings-scroll) > [role="status"] > p {
+  color: #687d85;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 1.5;
+}
+:is(.assistant-panel, .assistant-settings-scroll) > [role="status"] > a {
+  color: #294650;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1.35;
+  text-decoration: none;
+}
 .assistant-popup .assistant-footer-note {
   margin: 0;
   flex: 0 0 auto;
@@ -3909,6 +3932,42 @@ h2 {
 }
 .export-dialog-head h2 {
   margin: 0;
+}
+.trial-feature-prompt {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 9px 11px;
+  margin-top: 18px;
+  padding: 15px;
+  color: var(--text-primary);
+  background: var(--surface-control);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--ui-radius);
+}
+.trial-feature-prompt-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  color: var(--button-hover-color);
+  background: var(--surface-hover);
+  border-radius: var(--ui-radius);
+}
+.trial-feature-prompt-copy strong {
+  font-size: 12px;
+  font-weight: 650;
+}
+.trial-feature-prompt-copy p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.trial-feature-prompt > button {
+  grid-column: 2;
+  justify-self: start;
+  min-height: 32px;
 }
 .export-actions button.primary {
   display: flex;
@@ -5995,8 +6054,31 @@ textarea {
   border-radius: var(--ui-radius) !important;
   box-shadow: none;
 }
+.app-shell button.editor-sign-in-action:not(.profile-circle):not(.brand-mark-button) {
+  display: inline-flex;
+  min-width: auto;
+  height: 38px;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 11px;
+  color: #176b7d;
+  background: #eaf6f7;
+  border: 1px solid #d7eaed;
+  border-radius: var(--ui-radius) !important;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
 .app-shell button.workspace-menu-trigger:not(.profile-circle):not(.brand-mark-button):not(:disabled):hover,
 .app-shell button.editor-quick-action:not(.profile-circle):not(.brand-mark-button):not(:disabled):hover {
+  color: #0f596a;
+  background: #dff0f2;
+  border-color: #afd6dc;
+}
+.app-shell button.editor-sign-in-action:not(.profile-circle):not(.brand-mark-button):not(:disabled):hover {
   color: #0f596a;
   background: #dff0f2;
   border-color: #afd6dc;

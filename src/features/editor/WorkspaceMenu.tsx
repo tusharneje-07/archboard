@@ -1,4 +1,4 @@
-import { Check, Copy, Download, Home, Image as ImageIcon, Menu, Pencil, Presentation, Upload, X } from "lucide-react";
+import { Check, Copy, Download, Image as ImageIcon, Menu, Pencil, Presentation, Upload, X } from "lucide-react";
 import type { RefCallback } from "react";
 import { useEffect, useRef, useState } from "react";
 
@@ -34,7 +34,7 @@ type WorkspaceMenuProps = {
     onBackgroundColorChange: (color: string) => void;
   };
   actions: {
-    home: MenuAction;
+    downloadSkill: MenuAction;
     importDiagram: MenuAction;
     copyImage: MenuAction;
     presentation: MenuAction;
@@ -156,11 +156,11 @@ export function WorkspaceMenu({
             <button
               className="workspace-menu-item"
               type="button"
-              disabled={actions.home.disabled}
-              onClick={() => runAction(actions.home)}
+              disabled={actions.downloadSkill.disabled}
+              onClick={() => runAction(actions.downloadSkill)}
             >
-              <Home size={17} />
-              <span>Home</span>
+              <Download size={17} />
+              <span>Download Skill</span>
             </button>
             <button
               className="workspace-menu-item"

@@ -12,7 +12,9 @@ import {
   clearProjectStorage,
   closeActiveProject,
   compressProject,
+  copyTrialProjectToUser,
   decompressProject,
+  ensureTrialProject,
   findProjectIdByRouteHash,
   navigate,
   openProject,
@@ -23,6 +25,7 @@ import {
   readWorkspaces,
   remoteProjectSummary,
   setProjectStorageScope,
+  TRIAL_PROJECT_ID,
   writeProjectSummaries,
 } from "../features/projects/projectStorage";
 import type { ProjectSummary } from "../features/projects/types";
@@ -65,6 +68,7 @@ const routeLoadingFallback = (
     <span>Loading…</span>
   </div>
 );
+const trialProjectReturnTo = `/project/${TRIAL_PROJECT_ID}?trial=1`;
 function App() {
   const { isLoading, isDev, user, signIn, signOut, getAccessToken } = useAppAuth();
   const [themePreference, setThemePreference] = useState(readThemePreference);
@@ -106,16 +110,21 @@ function App() {
       }
     }
     const currentPath = window.location.pathname;
+    const isTrialWorkspace = currentPath === "/" && !isDev && !user?.id;
     const returnTo =
       currentPath === "/callback" || currentPath === "/login"
         ? "/"
-        : `${currentPath}${window.location.search}${window.location.hash}`;
+        : isTrialWorkspace
+          ? trialProjectReturnTo
+          : `${currentPath}${window.location.search}${window.location.hash}`;
     sessionStorage.setItem("archboard-post-auth-return", returnTo);
     if (profileHash) {
       sessionStorage.setItem("archboard-profile-hash", profileHash);
+    } else {
+      sessionStorage.removeItem("archboard-profile-hash");
     }
     void signIn({ state: { returnTo } });
-  }, [profileHash, signIn]);
+  }, [isDev, profileHash, signIn, user?.id]);
   const redirectProfileId = path.match(/^\/([a-f0-9]{32})\/?$/)?.[1];
   const isAuthRoute = path === "/auth";
   const isRootRoute = path === "/";
@@ -124,6 +133,11 @@ function App() {
   const showAuthTimeout = isLoading && authTimedOut;
 
   const presentationId = path.match(/^\/present\/([^/]+)\/?$/)?.[1];
+  const localPresentationProject = useMemo(
+    () => (presentationId ? readProject(presentationId) : null),
+    [presentationId],
+  );
+  const isLocalTrialPresentation = presentationId === TRIAL_PROJECT_ID && Boolean(localPresentationProject);
   const [remotePresentation, setRemotePresentation] = useState<{
     id: string;
     project: Project | null;
@@ -133,7 +147,7 @@ function App() {
     status: "authenticated" | "unauthenticated";
   } | null>(null);
   const presentationAuthStatus: "authenticated" | "checking" | "idle" | "unauthenticated" =
-    !presentationId || isDev
+    !presentationId || isDev || isLocalTrialPresentation
       ? "idle"
       : isLoading
         ? "checking"
@@ -263,7 +277,7 @@ function App() {
     };
   }, [isLoading, user, isDev, getAccessToken]);
   useEffect(() => {
-    if (!presentationId || isDev || isLoading || user) {
+    if (!presentationId || isDev || isLoading || user || isLocalTrialPresentation) {
       return;
     }
     let cancelled = false;
@@ -284,9 +298,10 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [presentationId, isLoading, isDev, user, getAccessToken]);
+  }, [presentationId, isLoading, isDev, user, isLocalTrialPresentation, getAccessToken]);
   useEffect(() => {
-    const hasPresentationAuth = isDev || Boolean(user) || presentationAuthStatus === "authenticated";
+    const hasPresentationAuth =
+      isDev || Boolean(user) || isLocalTrialPresentation || presentationAuthStatus === "authenticated";
     if (!presentationId || isLoading || !hasPresentationAuth) {
       return;
     }
@@ -314,7 +329,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [presentationId, isLoading, isDev, user, presentationAuthStatus, getAccessToken]);
+  }, [presentationId, isLoading, isDev, user, isLocalTrialPresentation, presentationAuthStatus, getAccessToken]);
   useEffect(() => {
     const onPopState = () => {
       setPath(window.location.pathname);
@@ -340,19 +355,32 @@ function App() {
     ? profileHash && hashedProjectRoute[1] === profileHash && routeProjectHash
       ? resolvedRouteProjectId
       : null
-    : legacyProjectId;
+    : (legacyProjectId ?? (!isLoading && !isDev && !user && isRootRoute ? TRIAL_PROJECT_ID : null));
+  const isTrialImportRoute =
+    path === `/project/${TRIAL_PROJECT_ID}` && new URLSearchParams(window.location.search).get("trial") === "1";
   const isViewRoute = /^\/view-archboard-dig\/?$/.test(path);
   const viewProject = useMemo(() => (isViewRoute ? readViewProject(hash) : null), [isViewRoute, hash]);
-  const localPresentationProject = useMemo(
-    () => (presentationId ? readProject(presentationId) : null),
-    [presentationId],
-  );
   const refreshProjects = useCallback(() => setProjects(readProjectSummaries(false)), []);
   const livePresentationId = path.match(/^\/live\/presentation\/([^/]+)\/?$/)?.[1] ?? null;
   const profileId = !hashedProjectRoute ? path.match(/^\/([a-f0-9]{32})\/?$/)?.[1] : undefined;
   const isAuth = path === "/auth" || path === "/login";
   const isRoot = path === "/";
   const isProfilePage = path === "/profile";
+  useEffect(() => {
+    const userId = user?.id;
+    if (isLoading || isDev || !userId || !isTrialImportRoute) {
+      return;
+    }
+    if (copyTrialProjectToUser(userId)) {
+      window.history.replaceState({}, "", path);
+    }
+  }, [isDev, isLoading, isTrialImportRoute, path, user?.id]);
+  useEffect(() => {
+    if (isLoading || isDev || user || !isRoot) {
+      return;
+    }
+    ensureTrialProject();
+  }, [isDev, isLoading, isRoot, user]);
   const isHome =
     (profileId !== null && profileId !== undefined) ||
     (!projectId &&
@@ -443,8 +471,10 @@ function App() {
   if (presentationId) {
     const project =
       localPresentationProject ?? (remotePresentation?.id === presentationId ? remotePresentation.project : null);
-    const hasPresentationAuth = isDev || Boolean(user) || presentationAuthStatus === "authenticated";
-    const presentationAuthChecking = isLoading || (!isDev && !user && presentationAuthStatus !== "unauthenticated");
+    const hasPresentationAuth =
+      isDev || Boolean(user) || isLocalTrialPresentation || presentationAuthStatus === "authenticated";
+    const presentationAuthChecking =
+      !isLocalTrialPresentation && (isLoading || (!isDev && !user && presentationAuthStatus !== "unauthenticated"));
     const remotePresentationLoading =
       hasPresentationAuth && !localPresentationProject && remotePresentation?.id !== presentationId;
     if (presentationAuthChecking || remotePresentationLoading) {
@@ -516,8 +546,8 @@ function App() {
       </div>
     );
   }
-  if (!user && !isDev) {
-    if (isRoot || isAuth || isHome || isProfilePage) {
+  if (!user && !isDev && !isRoot) {
+    if (isAuth || isHome || isProfilePage) {
       return (
         <Suspense fallback={routeLoadingFallback}>
           <PremiumAuthScreen onStart={startAuth} />
@@ -611,6 +641,13 @@ function App() {
         </div>
       );
     }
+    if (!isDev && !user && isRoot) {
+      return (
+        <div className="auth-loading grid [height:100vh] [width:100%] [place-items:center] text-center [font-size:16px] [color:#55727a] [background:#f5f7f7]">
+          <span>Preparing your trial workspace…</span>
+        </div>
+      );
+    }
     return null;
   }
   return (
@@ -618,9 +655,10 @@ function App() {
       <EditorRoute
         key={loadedProject.id}
         project={loadedProject}
-        profileHash={profileHash}
         getAccessToken={getAccessToken}
         syncProjectToRemote={syncProjectToRemote}
+        isTrial={!user && !isDev}
+        onSignIn={startAuth}
       />
     </Suspense>
   );

@@ -113,10 +113,15 @@ export function readExportSettings(): ExportSettings {
   }
 }
 export async function downloadSkillFile() {
-  const response = await fetch("/SKILL.md");
-  const content = response.ok
-    ? await response.text()
-    : "Use Archboard's nodes and edges JSON format to draft an importable architecture diagram.";
+  let content = "Use Archboard's nodes and edges JSON format to draft an importable architecture diagram.";
+  try {
+    const response = await fetch("/SKILL.md");
+    if (response.ok) {
+      content = await response.text();
+    }
+  } catch {
+    /* Keep a useful skill download available when the hosted file cannot be fetched. */
+  }
   const href = URL.createObjectURL(new Blob([content], { type: "text/markdown" }));
   const anchor = document.createElement("a");
   anchor.href = href;
@@ -407,6 +412,7 @@ export function decompressProject(summary: ProjectSummary): Project | null {
   }
 }
 export const sampleProjectName = "Client-Server Architecture";
+export const TRIAL_PROJECT_ID = "trial-project";
 /** True for starter diagrams from earlier releases that the user never rearranged. */
 /** Swaps untouched starter diagrams from earlier releases for the current sample, so existing installs see it too. */
 export function readProject(id: string): Project | null {
@@ -483,6 +489,43 @@ export function createProjectRecord() {
   };
   storeProjectRecords([project]);
   return project.id;
+}
+export function ensureTrialProject(): Project | null {
+  const existing = readProject(TRIAL_PROJECT_ID);
+  if (existing) {
+    return existing;
+  }
+
+  const now = Date.now();
+  const project: Project = {
+    id: TRIAL_PROJECT_ID,
+    name: "Untitled architecture",
+    nodes: [],
+    edges: [],
+    createdAt: now,
+    updatedAt: now,
+  };
+  const summaries = readProjectSummaries(false);
+  return writeProjectSummaries([compressProject(project), ...summaries]) ? project : null;
+}
+export function copyTrialProjectToUser(userId: string): Project | null {
+  setProjectStorageScope(null);
+  let trialProject: Project | null;
+  try {
+    trialProject = readProject(TRIAL_PROJECT_ID);
+  } finally {
+    setProjectStorageScope(userId);
+  }
+  if (!trialProject) {
+    return null;
+  }
+
+  const existing = readProject(TRIAL_PROJECT_ID);
+  if (existing) {
+    return existing;
+  }
+  const summaries = readProjectSummaries(false);
+  return writeProjectSummaries([compressProject(trialProject), ...summaries]) ? trialProject : null;
 }
 export function duplicateProjectRecord(id: string) {
   const source = readProject(id);

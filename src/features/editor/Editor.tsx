@@ -29,6 +29,7 @@ import {
   FileJson,
   Hand,
   Link2,
+  LogIn,
   Maximize2,
   Minimize2,
   Minus,
@@ -103,8 +104,8 @@ import type {
 } from "../projects/projectStorage";
 import {
   clampExportMargin,
-  closeActiveProject,
   escapeHtmlAttribute,
+  downloadSkillFile,
   exportSettingsKey,
   navigate,
   readActiveProject,
@@ -129,6 +130,7 @@ import type { CanvasTool, PencilSettings } from "./CanvasToolbar";
 import type { NodeUpdate } from "./InspectorPanels";
 import { AppearancePanel, ConnectorPanel, Field, Layers, TextPanel, ThemePanel } from "./InspectorPanels";
 import { InvertedCanvasCursor } from "./InvertedCanvasCursor";
+import { TrialFeaturePrompt } from "./TrialFeaturePrompt";
 import { WorkspaceMenu } from "./WorkspaceMenu";
 
 const safeMermaidId = (id: string, index: number) => {
@@ -426,17 +428,15 @@ function DrawingPreviewOverlay({ overlayRef }: { overlayRef: RefObject<DrawingPr
   );
 }
 
-export function Editor({
-  project,
-  profileHash,
-  getAccessToken,
-  syncProjectToRemote,
-}: {
+type EditorProps = {
   project: Project;
-  profileHash: string;
   getAccessToken: () => Promise<string | null>;
   syncProjectToRemote: (project: Project) => Promise<void>;
-}) {
+  isTrial: boolean;
+  onSignIn: () => void;
+};
+
+export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, onSignIn }: EditorProps) {
   const renderedTheme = useRenderedTheme();
   const documentTitleInputRef = useInitialFocus<HTMLInputElement>();
   const setEditingNodeId = useDiagram((s) => s.setEditingNodeId);
@@ -698,6 +698,9 @@ export function Editor({
   const liveKey = project.id;
   const liveShareLoading = liveLoadedKey !== liveKey;
   useEffect(() => {
+    if (isTrial) {
+      return;
+    }
     let active = true;
     void getProjectShares(getAccessToken, project.id)
       .then((result) => {
@@ -718,7 +721,7 @@ export function Editor({
     return () => {
       active = false;
     };
-  }, [getAccessToken, project.id, shareFormat, shareKey]);
+  }, [getAccessToken, isTrial, project.id, shareFormat, shareKey]);
   useCanvasWheelNavigation(reactFlow, canvas, 0.5, 2);
   const codeEditorRef = useRef<Parameters<OnMount>[0] | null>(null);
   const codeDecorationRef = useRef<Array<string>>([]);
@@ -768,6 +771,9 @@ export function Editor({
     );
   }, [exportFormat, exportTransparent, exportQuality, exportDpi, exportMargin]);
   useEffect(() => {
+    if (isTrial) {
+      return;
+    }
     let active = true;
     void getLiveShareSettings(getAccessToken, project.id)
       .then((settings) => {
@@ -791,7 +797,7 @@ export function Editor({
     return () => {
       active = false;
     };
-  }, [getAccessToken, liveKey, project.id]);
+  }, [getAccessToken, isTrial, liveKey, project.id]);
   const liveShareUrl = liveShareEnabled && liveSharePath ? `${window.location.origin}${liveSharePath}` : "";
   const liveShareIframe = liveShareUrl
     ? `<iframe src="${liveShareUrl}" title="${escapeHtmlAttribute(`${project.name} — Archboard presentation`)}" width="960" height="600" loading="lazy" allowfullscreen style="border:0;width:100%;height:600px"></iframe>`
@@ -819,10 +825,6 @@ export function Editor({
       setNameDraft(project.name);
     }
     setEditingName(false);
-  };
-  const goHome = () => {
-    closeActiveProject();
-    navigate(profileHash ? `/${profileHash}` : "/");
   };
   const applyLayerSelection = useCallback(
     (ids: Array<string>, primary: string) => {
@@ -2264,7 +2266,7 @@ export function Editor({
     }
   };
   const updateLiveShare = async (enabled: boolean, tools: boolean) => {
-    if (liveShareBusy || liveShareLoading) {
+    if (isTrial || liveShareBusy || liveShareLoading) {
       return;
     }
     setLiveShareEnabled(enabled);
@@ -2305,7 +2307,7 @@ export function Editor({
   };
 
   const publishShare = async () => {
-    if (shareBusy || exportBusyRef.current) {
+    if (isTrial || shareBusy || exportBusyRef.current) {
       return;
     }
     const sourceRevision = diagramRevision();
@@ -2336,6 +2338,7 @@ export function Editor({
   };
   const stopSharing = async () => {
     if (
+      isTrial ||
       shareBusy ||
       shareDeleteBusy ||
       !shareUrl ||
@@ -2587,7 +2590,7 @@ export function Editor({
               },
             }}
             actions={{
-              home: { run: goHome },
+              downloadSkill: { run: () => void downloadSkillFile() },
               importDiagram: { run: openImportDialog },
               copyImage: { run: () => void copyPngToClipboard() },
               presentation: {
@@ -3231,6 +3234,11 @@ export function Editor({
           >
             <Share2 size={16} />
           </Button>
+          {isTrial && (
+            <Button variant="secondary" type="button" className="editor-sign-in-action" onClick={onSignIn}>
+              <LogIn size={15} aria-hidden="true" /> Sign in
+            </Button>
+          )}
         </div>
       </div>
       {assistantPopupOpen && (
@@ -3567,79 +3575,97 @@ export function Editor({
                   </div>
                 </>
               ) : exportTab === "link" ? (
-                <div className="share-panel pt-4.5">
-                  <Field label="Image format">
-                    <Select
-                      value={shareFormat}
-                      disabled={shareLoading || Boolean(shareUrl) || shareBusy || shareDeleteBusy}
-                      title={shareUrl ? "Delete the current public URL before changing format" : undefined}
-                      onChange={(event) => {
-                        setShareFormat(z.enum(["png", "svg"]).parse(event.target.value));
-                        setShareUrl("");
-                        setShareError("");
-                      }}
-                    >
-                      <option value="png">PNG</option>
-                      <option value="svg">SVG</option>
-                    </Select>
-                  </Field>
-                  <p className="helper [margin:-5px_0_0] [font-size:10px] [line-height:1.55] [color:#91a0a4]">
-                    Create a public, read-only image URL for this project.
-                  </p>
-                  {sharedImageStale && (
-                    <div
-                      className="share-stale-banner share-dialog-stale [margin:14px_0_0] mt-4 grid [gap:7px] [border-radius:var(--ui-radius)] [padding:10px_11px] [font-size:10px] [line-height:1.45] [color:#714b22] [background:#fff8e9] [border:1px_solid_#ecd39e]"
-                      role="status"
-                    >
-                      <strong>Shared image is stale.</strong>
-                      <span>Your public image no longer matches this canvas.</span>
-                      <Button
-                        variant="bare"
-                        type="button"
-                        disabled={shareBusy || shareDeleteBusy || exportBusy}
-                        onClick={() => void publishShare()}
+                isTrial ? (
+                  <TrialFeaturePrompt feature="Link sharing" onSignIn={onSignIn} />
+                ) : (
+                  <div className="share-panel pt-4.5">
+                    <Field label="Image format">
+                      <Select
+                        value={shareFormat}
+                        disabled={shareLoading || Boolean(shareUrl) || shareBusy || shareDeleteBusy}
+                        title={shareUrl ? "Delete the current public URL before changing format" : undefined}
+                        onChange={(event) => {
+                          setShareFormat(z.enum(["png", "svg"]).parse(event.target.value));
+                          setShareUrl("");
+                          setShareError("");
+                        }}
                       >
-                        {shareBusy ? "Publishing…" : "Update public URL"}
-                      </Button>
-                    </div>
-                  )}
-                  {shareUrl && (
-                    <div className="share-url [margin:14px_0] grid gap-2.5 [padding:11px] [background:#f3f8f8] [border:1px_solid_#d5e2e4]">
-                      <code>
-                        {window.location.origin}
-                        {shareUrl}
-                      </code>
-                      <div className="share-url-actions flex flex-wrap [gap:7px] max-[520px]:grid max-[520px]:[grid-template-columns:1fr]">
+                        <option value="png">PNG</option>
+                        <option value="svg">SVG</option>
+                      </Select>
+                    </Field>
+                    <p className="helper [margin:-5px_0_0] [font-size:10px] [line-height:1.55] [color:#91a0a4]">
+                      Create a public, read-only image URL for this project.
+                    </p>
+                    {sharedImageStale && (
+                      <div
+                        className="share-stale-banner share-dialog-stale [margin:14px_0_0] mt-4 grid [gap:7px] [border-radius:var(--ui-radius)] [padding:10px_11px] [font-size:10px] [line-height:1.45] [color:#714b22] [background:#fff8e9] [border:1px_solid_#ecd39e]"
+                        role="status"
+                      >
+                        <strong>Shared image is stale.</strong>
+                        <span>Your public image no longer matches this canvas.</span>
                         <Button
                           variant="bare"
                           type="button"
-                          onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}${shareUrl}`)}
+                          disabled={shareBusy || shareDeleteBusy || exportBusy}
+                          onClick={() => void publishShare()}
                         >
-                          <Copy size={14} /> Copy public URL
-                        </Button>
-                        <Button
-                          variant="bare"
-                          type="button"
-                          className="share-delete-button"
-                          disabled={shareBusy || shareDeleteBusy}
-                          onClick={() => void stopSharing()}
-                        >
-                          {shareDeleteBusy ? "Stopping…" : "Delete public URL"}
+                          {shareBusy ? "Publishing…" : "Update public URL"}
                         </Button>
                       </div>
-                    </div>
-                  )}
-                  {shareError && <p className="code-error">{shareError}</p>}
-                  <div className="export-actions flex justify-end gap-2 [padding-top:15px] [border-top:1px_solid_#e5ecec]">
-                    <Button variant="bare" type="button" onClick={() => setExportOpen(false)}>
-                      Cancel
-                    </Button>
-                    {shareLoading ? (
-                      <span className="share-active-status" role="status">
-                        Checking public URL…
-                      </span>
-                    ) : shareUrl ? (
-                      sharedImageStale ? (
+                    )}
+                    {shareUrl && (
+                      <div className="share-url [margin:14px_0] grid gap-2.5 [padding:11px] [background:#f3f8f8] [border:1px_solid_#d5e2e4]">
+                        <code>
+                          {window.location.origin}
+                          {shareUrl}
+                        </code>
+                        <div className="share-url-actions flex flex-wrap [gap:7px] max-[520px]:grid max-[520px]:[grid-template-columns:1fr]">
+                          <Button
+                            variant="bare"
+                            type="button"
+                            onClick={() => void navigator.clipboard?.writeText(`${window.location.origin}${shareUrl}`)}
+                          >
+                            <Copy size={14} /> Copy public URL
+                          </Button>
+                          <Button
+                            variant="bare"
+                            type="button"
+                            className="share-delete-button"
+                            disabled={shareBusy || shareDeleteBusy}
+                            onClick={() => void stopSharing()}
+                          >
+                            {shareDeleteBusy ? "Stopping…" : "Delete public URL"}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                    {shareError && <p className="code-error">{shareError}</p>}
+                    <div className="export-actions flex justify-end gap-2 [padding-top:15px] [border-top:1px_solid_#e5ecec]">
+                      <Button variant="bare" type="button" onClick={() => setExportOpen(false)}>
+                        Cancel
+                      </Button>
+                      {shareLoading ? (
+                        <span className="share-active-status" role="status">
+                          Checking public URL…
+                        </span>
+                      ) : shareUrl ? (
+                        sharedImageStale ? (
+                          <Button
+                            variant="bare"
+                            type="button"
+                            className="primary"
+                            disabled={shareBusy || shareDeleteBusy || exportBusy}
+                            onClick={() => void publishShare()}
+                          >
+                            {shareBusy ? "Publishing…" : "Update public URL"}
+                          </Button>
+                        ) : (
+                          <span className="share-active-status" role="status">
+                            Public URL active
+                          </span>
+                        )
+                      ) : (
                         <Button
                           variant="bare"
                           type="button"
@@ -3647,26 +3673,14 @@ export function Editor({
                           disabled={shareBusy || shareDeleteBusy || exportBusy}
                           onClick={() => void publishShare()}
                         >
-                          {shareBusy ? "Publishing…" : "Update public URL"}
+                          {shareBusy ? "Publishing…" : "Create public URL"}
                         </Button>
-                      ) : (
-                        <span className="share-active-status" role="status">
-                          Public URL active
-                        </span>
-                      )
-                    ) : (
-                      <Button
-                        variant="bare"
-                        type="button"
-                        className="primary"
-                        disabled={shareBusy || shareDeleteBusy || exportBusy}
-                        onClick={() => void publishShare()}
-                      >
-                        {shareBusy ? "Publishing…" : "Create public URL"}
-                      </Button>
-                    )}
+                      )}
+                    </div>
                   </div>
-                </div>
+                )
+              ) : isTrial ? (
+                <TrialFeaturePrompt feature="Share" onSignIn={onSignIn} />
               ) : (
                 <div className="live-share-panel pt-4.5">
                   <p className="helper [margin:-5px_0_0] [font-size:10px] [line-height:1.55] [color:#91a0a4]">
