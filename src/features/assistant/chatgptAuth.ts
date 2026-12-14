@@ -1,4 +1,7 @@
 import { z } from "zod";
+
+import { CHATGPT_PLAN_DISABLED_MESSAGE, CHATGPT_PLAN_USAGE_ENABLED } from "./assistant.constants";
+
 const credentialKey = "archboard-chatgpt-plan-credential";
 const registrationKey = "archboard-chatgpt-plan-registration";
 const hostIdKey = "archboard-chatgpt-plan-host-id";
@@ -35,6 +38,12 @@ const tokenSchema = z.looseObject({
   refresh_token: z.unknown(),
   expires_in: z.unknown(),
 });
+
+function assertChatGPTPlanUsageAvailable() {
+  if (!CHATGPT_PLAN_USAGE_ENABLED) {
+    throw new Error(CHATGPT_PLAN_DISABLED_MESSAGE);
+  }
+}
 
 const encodeBase64Url = (value: Uint8Array) => {
   let binary = "";
@@ -157,6 +166,7 @@ function registrationHostId() {
 }
 
 export async function beginChatGPTSignIn(redirectUri = defaultChatGPTSignInRedirect) {
+  assertChatGPTPlanUsageAvailable();
   if (!crypto.subtle || !globalThis.isSecureContext) {
     throw new Error("Sign in with ChatGPT requires HTTPS or localhost.");
   }
@@ -193,6 +203,7 @@ export async function beginChatGPTSignIn(redirectUri = defaultChatGPTSignInRedir
 }
 
 export async function completeChatGPTSignIn(callbackUrl: string) {
+  assertChatGPTPlanUsageAvailable();
   const pending = readPending();
   if (!pending) {
     throw new Error("This sign-in attempt expired. Start again from Settings → Assistant.");
@@ -266,6 +277,7 @@ export async function completeChatGPTSignIn(callbackUrl: string) {
 }
 
 export async function chatGPTAccessToken() {
+  assertChatGPTPlanUsageAvailable();
   const credential = readCredential();
   if (!credential) {
     return "";
@@ -301,11 +313,17 @@ export async function chatGPTAccessToken() {
 }
 
 export function chatGPTConnection() {
+  if (!CHATGPT_PLAN_USAGE_ENABLED) {
+    return { connected: false, email: "" };
+  }
   const credential = readCredential();
   return { connected: Boolean(credential), email: credential?.email ?? "" };
 }
 
 export function openAIAuthMethod(): "api_key" | "chatgpt" {
+  if (!CHATGPT_PLAN_USAGE_ENABLED) {
+    return "api_key";
+  }
   try {
     return localStorage.getItem(authMethodKey) === "chatgpt" ? "chatgpt" : "api_key";
   } catch {
@@ -314,6 +332,9 @@ export function openAIAuthMethod(): "api_key" | "chatgpt" {
 }
 
 export function chooseOpenAIAuthMethod(method: "api_key" | "chatgpt") {
+  if (method === "chatgpt" && !CHATGPT_PLAN_USAGE_ENABLED) {
+    return false;
+  }
   try {
     localStorage.setItem(authMethodKey, method);
     return true;

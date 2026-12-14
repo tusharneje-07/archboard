@@ -8,6 +8,7 @@ import { Text } from "../../components/ui/Text";
 import { useLatestValue } from "../../components/useLatestValue";
 import { isError, isRecord } from "../../lib/validation";
 import type { AssistantProvider } from "../projects/projectStorage";
+import { ARCHBOARD_GITHUB_URL, CHATGPT_PLAN_DISABLED_MESSAGE, CHATGPT_PLAN_USAGE_ENABLED } from "./assistant.constants";
 import type { AssistantApiConfigurationSummary, AssistantApiFormat } from "./assistantAgent";
 import { loadAssistantModule } from "./assistantLoader";
 
@@ -723,19 +724,33 @@ export function AssistantSettings({
                       <div>
                         <strong>ChatGPT account</strong>
                         <span>
-                          {chatGPTConnected
-                            ? `Connected${chatGPTEmail ? ` as ${chatGPTEmail}` : ""}`
-                            : "Use your ChatGPT plan without an API key"}
+                          {!CHATGPT_PLAN_USAGE_ENABLED
+                            ? "Available when running Archboard locally"
+                            : chatGPTConnected
+                              ? `Connected${chatGPTEmail ? ` as ${chatGPTEmail}` : ""}`
+                              : "Use your ChatGPT plan without an API key"}
                         </span>
                       </div>
                       <span
                         className={`assistant-key-status inline-flex items-center [gap:5px] [font-size:10px] font-semibold [color:#8a6a39] ${chatGPTConnected ? "saved [font-size:11px] [color:#9aa8ac]" : ""}`}
                       >
                         <i />
-                        {chatGPTConnected ? "Connected" : "Not connected"}
+                        {!CHATGPT_PLAN_USAGE_ENABLED ? "Local only" : chatGPTConnected ? "Connected" : "Not connected"}
                       </span>
                     </div>
-                    {chatGPTConnected ? (
+                    {!CHATGPT_PLAN_USAGE_ENABLED ? (
+                      <div className="grid [gap:8px] [font-size:10px] [line-height:1.5] [color:var(--text-secondary)]">
+                        <p className="[margin:0]">{CHATGPT_PLAN_DISABLED_MESSAGE}</p>
+                        <a
+                          className="font-bold [color:var(--button-hover-color)] [text-underline-offset:2px] [text-decoration:underline]"
+                          href={ARCHBOARD_GITHUB_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          Open GitHub to run Archboard locally ↗
+                        </a>
+                      </div>
+                    ) : chatGPTConnected ? (
                       <div className="assistant-chatgpt-actions flex flex-wrap items-center [gap:7px]">
                         <Button
                           variant="bare"
