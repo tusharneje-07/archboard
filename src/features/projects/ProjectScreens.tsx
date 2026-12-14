@@ -34,6 +34,7 @@ import { Text } from "../../components/ui/Text";
 import { isDomNode, isElement, isHtmlElement } from "../../lib/dom";
 import { isError, metadataSchema } from "../../lib/validation";
 import { ARCHBOARD_VERSION } from "../../version";
+import { ASSISTANT_OPERATIONS_ENABLED } from "../assistant/assistant.constants";
 import { AssistantSettings } from "../assistant/AssistantSettings";
 import { normalizeDiagramEdges, normalizeDiagramNodes, useInitialFocus } from "../diagram/editorModel";
 import type { Project } from "../diagram/types";
@@ -339,6 +340,9 @@ export function ProfileScreen({
     };
   }, []);
   const forgetAssistantHistory = async () => {
+    if (!ASSISTANT_OPERATIONS_ENABLED) {
+      return;
+    }
     if (
       !window.confirm("Delete saved assistant conversations for every project? API keys and provider settings stay.")
     ) {
@@ -528,7 +532,11 @@ export function ProfileScreen({
             <header>
               <div>
                 <h2 id="profile-settings-heading">Assistant</h2>
-                <p>Choose OpenAI or Claude, or add a custom API endpoint. Select one active assistant configuration.</p>
+                {ASSISTANT_OPERATIONS_ENABLED && (
+                  <p>
+                    Choose OpenAI or Claude, or add a custom API endpoint. Select one active assistant configuration.
+                  </p>
+                )}
               </div>
             </header>
             <AssistantSettings

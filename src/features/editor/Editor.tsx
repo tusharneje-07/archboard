@@ -63,6 +63,7 @@ import { useLatestValue } from "../../components/useLatestValue";
 import { isDomNode, isElement } from "../../lib/dom";
 import type { Metadata } from "../../lib/validation";
 import { isError, isRecord } from "../../lib/validation";
+import { ASSISTANT_OPERATIONS_ENABLED } from "../assistant/assistant.constants";
 import type { AssistantShapeMention } from "../assistant/AssistantChat";
 import { AssistantPanel } from "../assistant/AssistantPanel";
 import { useAssistantChat } from "../assistant/useAssistantChat";
@@ -3311,9 +3312,11 @@ export function Editor({
                     assistant.stopAssistantRequest("Stopped. Your prompt remains in the durable conversation.")
                   }
                 />
-                <p className="assistant-footer-note">
-                  Enter to send · Shift+Enter for a new line · Images up to 8 MB, text files up to 1 MB
-                </p>
+                {ASSISTANT_OPERATIONS_ENABLED && (
+                  <p className="assistant-footer-note">
+                    Enter to send · Shift+Enter for a new line · Images up to 8 MB, text files up to 1 MB
+                  </p>
+                )}
               </section>
               <Button
                 variant="bare"
@@ -3349,7 +3352,7 @@ export function Editor({
           if (!nextOpen) {
             setAssistantShapePicking(false);
           }
-          if (nextOpen) {
+          if (nextOpen && ASSISTANT_OPERATIONS_ENABLED) {
             void assistant.initializeAssistant().catch((error: unknown) => {
               logger.warn("Assistant initialization failed:", error);
             });

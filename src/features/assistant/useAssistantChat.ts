@@ -5,6 +5,7 @@ import type { Metadata } from "../../lib/validation";
 import { isError } from "../../lib/validation";
 import type { AssistantProvider } from "../projects/projectStorage";
 import { assistantContentParts, assistantTextParts, defaultAssistantModel } from "../projects/projectStorage";
+import { ASSISTANT_DISABLED_MESSAGE, ASSISTANT_OPERATIONS_ENABLED } from "./assistant.constants";
 import type { ChatAttachment, ChatMessage, ChatPart } from "./AssistantChat";
 import { loadAssistantModule } from "./assistantLoader";
 
@@ -74,6 +75,9 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
     [stopAssistantRequest],
   );
   const initializeAssistant = async () => {
+    if (!ASSISTANT_OPERATIONS_ENABLED) {
+      throw new Error(ASSISTANT_DISABLED_MESSAGE);
+    }
     if (assistantRef.current) {
       return assistantRef.current;
     }
@@ -248,6 +252,10 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
     }
   };
   const sendChatMessage = async (rawText = chatInput, includedAttachments = chatAttachments) => {
+    if (!ASSISTANT_OPERATIONS_ENABLED) {
+      setChatError(ASSISTANT_DISABLED_MESSAGE);
+      return;
+    }
     const prompt = rawText.trim();
     if ((!prompt && includedAttachments.length === 0) || chatBusy) {
       return;

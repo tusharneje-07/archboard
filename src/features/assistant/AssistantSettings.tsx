@@ -8,13 +8,25 @@ import { Text } from "../../components/ui/Text";
 import { useLatestValue } from "../../components/useLatestValue";
 import { isError, isRecord } from "../../lib/validation";
 import type { AssistantProvider } from "../projects/projectStorage";
-import { ARCHBOARD_GITHUB_URL, CHATGPT_PLAN_DISABLED_MESSAGE, CHATGPT_PLAN_USAGE_ENABLED } from "./assistant.constants";
+import { ASSISTANT_OPERATIONS_ENABLED } from "./assistant.constants";
 import type { AssistantApiConfigurationSummary, AssistantApiFormat } from "./assistantAgent";
 import { loadAssistantModule } from "./assistantLoader";
+import { AssistantUnavailableNotice } from "./AssistantUnavailableNotice";
 
 type AssistantModule = Awaited<ReturnType<typeof loadAssistantModule>>;
 type SelectableProvider = "openai" | `custom-${string}`;
 type Selection = { provider: SelectableProvider; model: string };
+type AssistantSettingsProps = {
+  activeProvider?: AssistantProvider;
+  activeModel?: string;
+  onChange?: (selection: Selection) => void;
+  onDone?: () => void;
+  onForget?: () => void | Promise<void>;
+  notice?: string;
+  spend?: () => Promise<number | null>;
+  error?: string;
+  className?: string;
+};
 type ModelsByProvider = { openai: Array<string> } & Partial<Record<`custom-${string}`, Array<string>>>;
 type BuiltinProvider = "openai";
 type ApiConfigurationDraft = {
@@ -97,7 +109,25 @@ async function discoverChatGPTCallbackHelper() {
   return candidates.find(Boolean) ?? "";
 }
 
-export function AssistantSettings({
+export function AssistantSettings(props: AssistantSettingsProps) {
+  const { className = "" } = props;
+  if (ASSISTANT_OPERATIONS_ENABLED) {
+    return <AssistantSettingsContent {...props} />;
+  }
+
+  return (
+    <section
+      className={`assistant-settings flex [min-height:0] flex-1 flex-col [background:#f7fafb]${className ? ` ${className}` : ""}`}
+      aria-label="Assistant settings"
+    >
+      <div className="assistant-settings-scroll flex-1 [overflow-y:auto] [padding:14px_14px_18px] max-[700px]:[padding:12px_10px_18px]">
+        <AssistantUnavailableNotice />
+      </div>
+    </section>
+  );
+}
+
+function AssistantSettingsContent({
   activeProvider,
   activeModel,
   onChange,
@@ -107,17 +137,7 @@ export function AssistantSettings({
   spend,
   error: externalError,
   className = "",
-}: {
-  activeProvider?: AssistantProvider;
-  activeModel?: string;
-  onChange?: (selection: Selection) => void;
-  onDone?: () => void;
-  onForget?: () => void | Promise<void>;
-  notice?: string;
-  spend?: () => Promise<number | null>;
-  error?: string;
-  className?: string;
-}) {
+}: AssistantSettingsProps) {
   const moduleRef = useRef<AssistantModule | null>(null);
   const [models, setModels] = useState<ModelsByProvider>(emptyModels);
   const [modelByProvider, setModelByProvider] = useState<Record<string, string>>({});
@@ -724,33 +744,19 @@ export function AssistantSettings({
                       <div>
                         <strong>ChatGPT account</strong>
                         <span>
-                          {!CHATGPT_PLAN_USAGE_ENABLED
-                            ? "Available when running Archboard locally"
-                            : chatGPTConnected
-                              ? `Connected${chatGPTEmail ? ` as ${chatGPTEmail}` : ""}`
-                              : "Use your ChatGPT plan without an API key"}
+                          {chatGPTConnected
+                            ? `Connected${chatGPTEmail ? ` as ${chatGPTEmail}` : ""}`
+                            : "Use your ChatGPT plan without an API key"}
                         </span>
                       </div>
                       <span
                         className={`assistant-key-status inline-flex items-center [gap:5px] [font-size:10px] font-semibold [color:#8a6a39] ${chatGPTConnected ? "saved [font-size:11px] [color:#9aa8ac]" : ""}`}
                       >
                         <i />
-                        {!CHATGPT_PLAN_USAGE_ENABLED ? "Local only" : chatGPTConnected ? "Connected" : "Not connected"}
+                        {chatGPTConnected ? "Connected" : "Not connected"}
                       </span>
                     </div>
-                    {!CHATGPT_PLAN_USAGE_ENABLED ? (
-                      <div className="grid [gap:8px] [font-size:10px] [line-height:1.5] [color:var(--text-secondary)]">
-                        <p className="[margin:0]">{CHATGPT_PLAN_DISABLED_MESSAGE}</p>
-                        <a
-                          className="font-bold [color:var(--button-hover-color)] [text-underline-offset:2px] [text-decoration:underline]"
-                          href={ARCHBOARD_GITHUB_URL}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Open GitHub to run Archboard locally ↗
-                        </a>
-                      </div>
-                    ) : chatGPTConnected ? (
+                    {chatGPTConnected ? (
                       <div className="assistant-chatgpt-actions flex flex-wrap items-center [gap:7px]">
                         <Button
                           variant="bare"

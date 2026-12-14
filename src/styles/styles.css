@@ -4078,7 +4078,6 @@ body.panel-resizing * {
   color: var(--text-secondary);
   background: var(--surface-hover);
   border: 1px solid var(--control-border);
-  border-left: 3px solid var(--control-border-hover);
   border-radius: var(--ui-radius);
   font-size: 11px;
   line-height: 1.45;

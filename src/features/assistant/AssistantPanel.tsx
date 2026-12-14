@@ -1,5 +1,7 @@
+import { ASSISTANT_OPERATIONS_ENABLED } from "./assistant.constants";
 import type { AssistantShapeMention, ChatAttachment, ChatMessage } from "./AssistantChat";
 import { AssistantChat } from "./AssistantChat";
+import { AssistantUnavailableNotice } from "./AssistantUnavailableNotice";
 
 export type AssistantPanelProps = {
   messages: Array<ChatMessage>;
@@ -19,5 +21,9 @@ export type AssistantPanelProps = {
 };
 
 export function AssistantPanel(props: AssistantPanelProps) {
+  if (!ASSISTANT_OPERATIONS_ENABLED) {
+    return <AssistantUnavailableNotice className="[align-content:center]" />;
+  }
+
   return <AssistantChat {...props} />;
 }
