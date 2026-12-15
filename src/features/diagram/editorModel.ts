@@ -259,13 +259,15 @@ export function normalizeDiagramNodes(input: Array<unknown>): Array<Node<NodeDat
       kind,
       label: typeof sourceData.label === "string" ? sourceData.label : baseData(kind).label,
     });
+    const normalizedData =
+      kind === "image" && data.imageUrl === IMAGE_UPLOAD_PLACEHOLDER_URL ? { ...data, imageUrl: "" } : data;
     return normalizeDiamondNode(
       normalizeNodeDimensions({
         ...raw,
         id: raw.id,
         position: { ...position, x: position.x, y: position.y },
         type: typeof raw.type === "string" ? raw.type : "shape",
-        data,
+        data: normalizedData,
       }),
     );
   });
@@ -343,6 +345,8 @@ const themeColors = [
 ] satisfies Array<[string, string, string, string]>;
 export const themes: Array<Theme> = themeColors.map(([name, fill, border, text]) => ({ name, fill, border, text }));
 
+export const IMAGE_UPLOAD_PLACEHOLDER_URL = "https://placehold.co/640x360/e8f7f8/176b7d?text=Upload%20Image";
+
 export const baseData = (kind: ShapeKind, label?: string): NodeData => ({
   kind,
   label:
@@ -378,7 +382,7 @@ export const baseData = (kind: ShapeKind, label?: string): NodeData => ({
   lineHeight: 1.35,
   layout: kind === "container" ? "grid" : "free",
   connectionPoints: 4,
-  imageUrl: "https://placehold.co/640x360/e8f7f8/176b7d?text=Upload%20Image",
+  imageUrl: "",
   imagePosition: "center",
   imageFit: "contain",
   imageSize: 100,

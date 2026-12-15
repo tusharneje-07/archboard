@@ -33,10 +33,12 @@ import { layerShapeIcons } from "../diagram/diagramShapes";
 import {
   connectionPointCount,
   connectionPointOptions,
+  IMAGE_UPLOAD_PLACEHOLDER_URL,
   isOption,
   themes,
   useInitialFocus,
 } from "../diagram/editorModel";
+import { imageUploadFromFile } from "../diagram/imageUpload";
 import type { EdgeData, NodeData, Theme } from "../diagram/types";
 import { useRenderedTheme } from "../themes/renderedColors";
 import { FontPicker } from "./FontPicker";
@@ -398,54 +400,12 @@ export const TextPanel = memo(function TextPanel({ data, update }: { data: NodeD
   );
   const uploadImage = async (file: File) => {
     setUploadError("");
-    const validType =
-      ["image/svg+xml", "image/png", "image/jpeg", "image/webp"].includes(file.type) ||
-      /\.(svg|png|jpe?g|webp)$/i.test(file.name);
-    if (!validType) {
-      setUploadError("Use an SVG, PNG, JPG, or WebP image.");
+    const result = await imageUploadFromFile(file);
+    if (!result.ok) {
+      setUploadError(result.error);
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setUploadError("Images must be smaller than 5 MB.");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result ?? "");
-      if (file.type === "image/svg+xml" || /\.svg$/i.test(file.name)) {
-        const rawSvg = result.replace(/^data:image\/svg\+xml(?:;charset=[^;,]+)?;base64,/, "");
-        const svgText =
-          result.startsWith("data:") && result.includes("base64,")
-            ? atob(rawSvg)
-            : result.replace(/^data:image\/svg\+xml(?:;charset=[^;,]+)?,/, "");
-        const safeSvg = DOMPurify.sanitize(svgText, { USE_PROFILES: { svg: true, svgFilters: true } });
-        if (!/<svg[\s>]/i.test(safeSvg)) {
-          setUploadError("That SVG could not be validated.");
-          return;
-        }
-        update(
-          {
-            imageUrl: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(safeSvg)}`,
-            imageSource: "upload",
-            imageAssetId: `upload:${file.name}:${file.size}:${file.lastModified}`,
-            imageAssetName: file.name,
-          },
-          ["imageAssetSource"],
-        );
-      } else {
-        update(
-          {
-            imageUrl: result,
-            imageSource: "upload",
-            imageAssetId: `upload:${file.name}:${file.size}:${file.lastModified}`,
-            imageAssetName: file.name,
-          },
-          ["imageAssetSource"],
-        );
-      }
-    };
-    reader.onerror = () => setUploadError("The image could not be read.");
-    reader.readAsDataURL(file);
+    update(result.image, ["imageAssetSource"]);
   };
   return (
     <div className="inspector-content grid [min-width:0] [scrollbar-width:none] gap-3.5 [overflow-x:hidden] [overflow-y:auto] pb-2.5">
@@ -456,7 +416,13 @@ export const TextPanel = memo(function TextPanel({ data, update }: { data: NodeD
           <Field label="Image URL">
             <Text
               type="url"
-              value={data.imageSource === "upload" || data.imageSource === "store" ? "" : (data.imageUrl ?? "")}
+              value={
+                data.imageSource === "upload" ||
+                data.imageSource === "store" ||
+                data.imageUrl === IMAGE_UPLOAD_PLACEHOLDER_URL
+                  ? ""
+                  : (data.imageUrl ?? "")
+              }
               placeholder="https://example.com/image.png"
               onChange={(event) => update({ imageUrl: event.target.value, imageSource: "url" }, imageAssetKeys)}
             />
@@ -482,7 +448,7 @@ export const TextPanel = memo(function TextPanel({ data, update }: { data: NodeD
               <Grid3X3 size={14} /> Browse from Store
             </Button>
           </div>
-          {data.imageUrl && (
+          {data.imageUrl && data.imageUrl !== IMAGE_UPLOAD_PLACEHOLDER_URL && (
             <div className="image-source-preview flex [min-width:0] items-center gap-2 [border-radius:var(--ui-radius)] [padding:7px] [background:#f7fafb] [border:1px_solid_#dce7e8]">
               <img src={data.imageUrl} alt={data.imageAssetName ?? "Selected image"} />
               <span>{data.imageAssetName ?? (data.imageSource === "store" ? "Store icon" : "Remote image")}</span>

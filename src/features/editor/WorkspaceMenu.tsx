@@ -1,4 +1,4 @@
-import { Check, Copy, Download, Image as ImageIcon, Menu, Pencil, Presentation, Upload, X } from "lucide-react";
+import { Check, Copy, Download, House, Image as ImageIcon, Menu, Pencil, Presentation, Upload, X } from "lucide-react";
 import type { RefCallback } from "react";
 import { useEffect, useRef, useState } from "react";
 
@@ -27,6 +27,7 @@ type RenameControls = {
 
 type WorkspaceMenuProps = {
   projectName: string;
+  isTrial: boolean;
   rename: RenameControls;
   canvas: {
     gridStyle: CanvasGridStyle;
@@ -35,6 +36,7 @@ type WorkspaceMenuProps = {
     onBackgroundColorChange: (color: string) => void;
   };
   actions: {
+    home: MenuAction;
     downloadSkill: MenuAction;
     importDiagram: MenuAction;
     copyImage: MenuAction;
@@ -48,6 +50,7 @@ type WorkspaceMenuProps = {
 
 export function WorkspaceMenu({
   projectName,
+  isTrial,
   rename,
   canvas,
   actions,
@@ -155,6 +158,12 @@ export function WorkspaceMenu({
           </div>
 
           <div className="workspace-menu-items">
+            {!isTrial && (
+              <button className="workspace-menu-item" type="button" onClick={() => runAction(actions.home)}>
+                <House size={17} />
+                <span>Home</span>
+              </button>
+            )}
             <button
               className="workspace-menu-item"
               type="button"

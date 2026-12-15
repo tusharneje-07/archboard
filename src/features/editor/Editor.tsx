@@ -28,6 +28,7 @@ import {
   Download,
   FileJson,
   Hand,
+  ImagePlus,
   Link2,
   LogIn,
   Maximize2,
@@ -85,6 +86,14 @@ import {
   useCanvasWheelNavigation,
   useInitialFocus,
 } from "../diagram/editorModel";
+import {
+  extractSvgMarkup,
+  imageUploadFromFile,
+  imageUploadFromSvg,
+  withUploadedImage,
+  withoutImageContent,
+} from "../diagram/imageUpload";
+import type { UploadedImage } from "../diagram/imageUpload";
 import { lineConnectorData, lineNodePatch } from "../diagram/lineData";
 import type { EdgeData, NodeData, Project, ShapeKind } from "../diagram/types";
 import type { ShareFormat } from "../projects/project-api";
@@ -139,6 +148,7 @@ const safeMermaidId = (id: string, index: number) => {
   const clean = id.replaceAll(/[^A-Za-z0-9_]/g, "_");
   return /^[_A-Za-z]/.test(clean) ? clean : `node_${index}_${clean || index}`;
 };
+const ARCHBOARD_SHAPES_CLIPBOARD_TYPE = "application/x-archboard-shapes";
 
 const cleanMermaidText = (text: string) =>
   text
@@ -1297,10 +1307,6 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       const typing =
         ("isContentEditable" in target && target.isContentEditable === true) ||
         ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
-      const selection = window.getSelection();
-      const editingText =
-        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
-        ("isContentEditable" in target && target.isContentEditable === true && !!selection && !selection.isCollapsed);
       if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
         const key = e.key.toLowerCase();
         if (key === "escape") {
@@ -1313,25 +1319,6 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
           }
         }
       }
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !editingText) {
-        const key = e.key.toLowerCase();
-        if (key === "c") {
-          if (copySelectedShapes()) {
-            e.preventDefault();
-          }
-        } else if (key === "x") {
-          const copied = copySelectedShapes();
-          if (copied) {
-            e.preventDefault();
-            deleteShapes(copied);
-          }
-        } else if (key === "v") {
-          if (clipboard.current?.nodes.length) {
-            e.preventDefault();
-            pasteShapes();
-          }
-        }
-      }
       if (e.key === "Delete" || e.key === "Backspace") {
         if (typing) {
           return;
@@ -1340,9 +1327,56 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
         deleteSelected();
       }
     };
+    const onCopy = (event: ClipboardEvent) => {
+      const target = event.target;
+      if (
+        isDomNode(target) &&
+        isElement(target) &&
+        target.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        return;
+      }
+      const copied = copySelectedShapes();
+      if (!copied || !event.clipboardData) {
+        return;
+      }
+      try {
+        event.clipboardData.setData(ARCHBOARD_SHAPES_CLIPBOARD_TYPE, "1");
+      } catch {
+        return;
+      }
+      event.preventDefault();
+    };
+    const onCut = (event: ClipboardEvent) => {
+      const target = event.target;
+      if (
+        isDomNode(target) &&
+        isElement(target) &&
+        target.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        return;
+      }
+      const copied = copySelectedShapes();
+      if (!copied || !event.clipboardData) {
+        return;
+      }
+      try {
+        event.clipboardData.setData(ARCHBOARD_SHAPES_CLIPBOARD_TYPE, "1");
+      } catch {
+        return;
+      }
+      event.preventDefault();
+      deleteShapes(copied);
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [redoDiagram, undoDiagram, copySelectedShapes, deleteSelected, deleteShapes, pasteShapes]);
+    window.addEventListener("copy", onCopy);
+    window.addEventListener("cut", onCut);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("copy", onCopy);
+      window.removeEventListener("cut", onCut);
+    };
+  }, [redoDiagram, undoDiagram, copySelectedShapes, deleteSelected, deleteShapes]);
   const selected = nodes.find((n) => n.id === selectedId);
   const selectedEdge = edges.find((e) => e.id === selectedId);
   const inspectorPopupVisible = Boolean(selected || selectedEdge);
@@ -1643,9 +1677,98 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
         return frame ? arrangeFrame(frame.id, next) : next;
       });
       setSelectedId(id);
+      return id;
     },
     [setNodes, snapshot, frameAt, absolutePosition, arrangeFrame],
   );
+  const pasteImageIntoDiagram = useCallback(
+    (image: UploadedImage) => {
+      const selectedImage =
+        nodes.find((node) => node.id === selectedId && node.data.kind === "image") ??
+        nodes.find((node) => node.selected && node.data.kind === "image");
+      if (selectedImage) {
+        snapshot();
+        setNodes((items) =>
+          items.map((item) =>
+            item.id === selectedImage.id && item.data.kind === "image"
+              ? { ...item, data: withUploadedImage(item.data, image) }
+              : item,
+          ),
+        );
+        setSelectedId(selectedImage.id);
+        setContextMenu(null);
+        return;
+      }
+
+      const bounds = canvas.current?.getBoundingClientRect();
+      const center = bounds
+        ? reactFlow.screenToFlowPosition({ x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 })
+        : reactFlow.screenToFlowPosition({ x: 0, y: 0 });
+      const imageNodeId = addShape("image", { x: center.x - 150, y: center.y - 90 });
+      setNodes((items) =>
+        items.map((item) =>
+          item.id === imageNodeId && item.data.kind === "image"
+            ? { ...item, data: withUploadedImage(item.data, image) }
+            : item,
+        ),
+      );
+      setContextMenu(null);
+    },
+    [addShape, nodes, reactFlow, selectedId, setNodes, snapshot],
+  );
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target;
+      if (
+        isDomNode(target) &&
+        isElement(target) &&
+        target.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        return;
+      }
+      const clipboardData = event.clipboardData;
+      if (!clipboardData) {
+        return;
+      }
+
+      const imageItem = Array.from(clipboardData.items).find(
+        (item) => item.kind === "file" && item.type.toLowerCase().startsWith("image/"),
+      );
+      const imageFile =
+        imageItem?.getAsFile() ??
+        Array.from(clipboardData.files).find((file) => file.type.toLowerCase().startsWith("image/"));
+      if (imageFile) {
+        event.preventDefault();
+        void imageUploadFromFile(imageFile).then((result) => {
+          if (result.ok) {
+            pasteImageIntoDiagram(result.image);
+          }
+        });
+        return;
+      }
+
+      const svgMarkup = ["image/svg+xml", "text/plain", "text/html"]
+        .map((type) => extractSvgMarkup(clipboardData.getData(type)))
+        .find((value) => value !== undefined);
+      if (svgMarkup) {
+        event.preventDefault();
+        const result = imageUploadFromSvg(svgMarkup);
+        if (result.ok) {
+          pasteImageIntoDiagram(result.image);
+        }
+        return;
+      }
+
+      const clipboardTypes = Array.from(clipboardData.types);
+      const isShapePaste = clipboardTypes.includes(ARCHBOARD_SHAPES_CLIPBOARD_TYPE) || clipboardTypes.length === 0;
+      if (isShapePaste && clipboard.current?.nodes.length) {
+        event.preventDefault();
+        pasteShapes();
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [pasteImageIntoDiagram, pasteShapes]);
   const createShapeFromDrag = useCallback(
     (gesture: DrawingGesture, end: CanvasPoint, screenEnd: CanvasPoint, constrain: boolean) => {
       if (Math.hypot(screenEnd.x - gesture.screenStart.x, screenEnd.y - gesture.screenStart.y) < 4) {
@@ -2365,6 +2488,20 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     setEdges((items) => withSelection(items, null));
     setSelectedId(id);
   };
+  const changeImage = (id: string) => {
+    const imageNode = nodes.find((node) => node.id === id && node.data.kind === "image");
+    if (!imageNode) {
+      return;
+    }
+    snapshot();
+    setNodes((items) =>
+      items.map((item) =>
+        item.id === id && item.data.kind === "image" ? { ...item, data: withoutImageContent(item.data) } : item,
+      ),
+    );
+    setSelectedId(id);
+    setContextMenu(null);
+  };
   const showNodeInCode = (id: string) => {
     setCodeDraftOverride(null);
     setCodeHighlightId(id);
@@ -2567,6 +2704,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
         <div className="workspace-menu-dock">
           <WorkspaceMenu
             projectName={nameDraft}
+            isTrial={isTrial}
             rename={{
               editing: editingName,
               value: nameDraft,
@@ -2593,6 +2731,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
               },
             }}
             actions={{
+              home: { run: () => navigate("/") },
               downloadSkill: { run: () => void downloadSkillFile() },
               importDiagram: { run: openImportDialog },
               copyImage: { run: () => void copyPngToClipboard() },
@@ -3072,6 +3211,11 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                 <Button variant="bare" type="button" onClick={() => showNodeInCode(contextMenu.nodeId)}>
                   <FileJson size={14} /> Show in Code Pane
                 </Button>
+                {nodes.some((node) => node.id === contextMenu.nodeId && node.data.kind === "image") && (
+                  <Button variant="bare" type="button" onClick={() => changeImage(contextMenu.nodeId)}>
+                    <ImagePlus size={14} /> Change Image
+                  </Button>
+                )}
                 {contextMenu.nodeIds.length === 1 && (
                   <Button
                     variant="bare"

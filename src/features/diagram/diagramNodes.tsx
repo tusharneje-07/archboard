@@ -8,15 +8,26 @@ import {
   useReactFlow,
   useUpdateNodeInternals,
 } from "@xyflow/react";
+import { ImagePlus } from "lucide-react";
 import { Fragment, memo, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
+import type { DragEvent as ReactDragEvent } from "react";
 
 import { RichLabel } from "../../components/richText";
 import { Button } from "../../components/ui/Button";
 import { Textarea } from "../../components/ui/Textarea";
+import { isDomNode } from "../../lib/dom";
 import { useDiagram } from "../projects/projectStorage";
 import { renderedColor, useRenderedTheme } from "../themes/renderedColors";
-import { absoluteNodePosition, connectionPointCount, connectionPointStyle, connectionPointsFor } from "./editorModel";
+import {
+  absoluteNodePosition,
+  connectionPointCount,
+  connectionPointStyle,
+  connectionPointsFor,
+  IMAGE_UPLOAD_PLACEHOLDER_URL,
+} from "./editorModel";
+import { imageUploadFromFile, withUploadedImage } from "./imageUpload";
+import { ImageUploadArea } from "./ImageUploadArea";
 import type { ConnectionSide, EdgeData, NodeData } from "./types";
 
 const connectionSidePosition = (side: ConnectionSide) =>
@@ -201,8 +212,18 @@ export const NodeLabelEditor = memo(function NodeLabelEditor({
   );
 });
 
-export const ShapeNode = memo(function ShapeNode({ id, data, selected }: NodeProps<Node<NodeData>>) {
+export const ShapeNode = memo(function ShapeNode({
+  id,
+  data,
+  selected,
+  selectable,
+  draggable,
+}: NodeProps<Node<NodeData>>) {
   const theme = useRenderedTheme();
+  const imageEditable = theme !== "export" && (selectable || draggable);
+  const imageUrl = data.imageUrl === IMAGE_UPLOAD_PLACEHOLDER_URL ? "" : (data.imageUrl ?? "");
+  const [imageUploadError, setImageUploadError] = useState("");
+  const [imageDragActive, setImageDragActive] = useState(false);
   const canvasColor = theme === "dark" ? "#171d20" : "#f7fafb";
   const fill = data.fill;
   const border = theme === "export" ? data.border : renderedColor(data.border, canvasColor, 1.7);
@@ -239,6 +260,53 @@ export const ShapeNode = memo(function ShapeNode({ id, data, selected }: NodePro
     const nextNodes = nodes.map((n) => (n.id === id ? { ...n, data: { ...n.data, label: value } } : n));
     reactFlow.setNodes(nextNodes);
     setDiagram(nextNodes, edges);
+  };
+  const uploadImageFile = async (file: File) => {
+    const result = await imageUploadFromFile(file);
+    if (!result.ok) {
+      setImageUploadError(result.error);
+      return;
+    }
+    const currentNodes = reactFlow.getNodes();
+    const currentNode = currentNodes.find((node) => node.id === id);
+    if (!currentNode || currentNode.data.kind !== "image") {
+      return;
+    }
+    const nextNodes = currentNodes.map((node) =>
+      node.id === id ? { ...node, data: withUploadedImage(node.data, result.image) } : node,
+    );
+    setImageUploadError("");
+    useDiagram.getState().snapshot();
+    reactFlow.setNodes(nextNodes);
+    useDiagram.getState().setDiagram(nextNodes, reactFlow.getEdges());
+  };
+  const handleImageDragOver = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (!Array.from(event.dataTransfer.types).includes("Files")) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = "copy";
+    setImageDragActive(true);
+  };
+  const handleImageDragLeave = (event: ReactDragEvent<HTMLDivElement>) => {
+    const relatedTarget = event.relatedTarget;
+    if (isDomNode(relatedTarget) && event.currentTarget.contains(relatedTarget)) {
+      return;
+    }
+    setImageDragActive(false);
+  };
+  const handleImageDrop = (event: ReactDragEvent<HTMLDivElement>) => {
+    if (!Array.from(event.dataTransfer.types).includes("Files")) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    setImageDragActive(false);
+    const file = event.dataTransfer.files[0];
+    if (file) {
+      void uploadImageFile(file);
+    }
   };
   const onLineControlPointerDown = (event: ReactPointerEvent<HTMLButtonElement>, control: LineControl) => {
     event.preventDefault();
@@ -519,7 +587,7 @@ export const ShapeNode = memo(function ShapeNode({ id, data, selected }: NodePro
       )}
       {data.kind === "image" && (
         <div
-          className="image-media relative [min-height:0] [min-width:0] overflow-hidden"
+          className={`image-media relative [min-height:0] [min-width:0] overflow-hidden${imageDragActive ? " is-drag-active" : ""}`}
           style={{
             flex: `0 0 ${data.imageSize ?? 100}%`,
             width: imageCentered ? `${data.imageSize ?? 100}%` : undefined,
@@ -527,17 +595,37 @@ export const ShapeNode = memo(function ShapeNode({ id, data, selected }: NodePro
             minHeight: imageHorizontal ? undefined : 0,
             borderRadius: data.imageRadius ?? 4,
           }}
+          onDragOver={imageEditable ? handleImageDragOver : undefined}
+          onDragLeave={imageEditable ? handleImageDragLeave : undefined}
+          onDrop={imageEditable ? handleImageDrop : undefined}
         >
-          <img
-            src={data.imageUrl}
-            alt={data.label}
-            draggable={false}
-            style={{
-              objectFit: data.imageFit ?? "contain",
-              opacity: (data.imageOpacity ?? 100) / 100,
-              borderRadius: data.imageRadius ?? 4,
-            }}
-          />
+          {imageUrl ? (
+            <img
+              src={imageUrl}
+              alt={data.label}
+              draggable={false}
+              style={{
+                objectFit: data.imageFit ?? "contain",
+                opacity: (data.imageOpacity ?? 100) / 100,
+                borderRadius: data.imageRadius ?? 4,
+              }}
+            />
+          ) : !imageEditable ? (
+            <span className="image-empty-export">No Image is Uploaded</span>
+          ) : (
+            <ImageUploadArea error={imageUploadError} onUpload={(file) => void uploadImageFile(file)} />
+          )}
+          {imageDragActive && imageUrl && (
+            <div className="image-drop-overlay" aria-hidden="true">
+              <ImagePlus size={24} />
+              <strong>Drop to replace image</strong>
+            </div>
+          )}
+          {imageUploadError && imageUrl && (
+            <span className="image-upload-error" role="alert">
+              {imageUploadError}
+            </span>
+          )}
         </div>
       )}
       {selected && data.kind !== "line" && (
@@ -656,11 +744,17 @@ export const SmartEdge = memo(function SmartEdge({
     x: lineTarget.x + targetOutward.x * curveDistance,
     y: lineTarget.y + targetOutward.y * curveDistance,
   };
+  const verticalSource = [Position.Top, Position.Bottom].includes(sourcePosition);
   const verticalTarget = [Position.Top, Position.Bottom].includes(targetPosition);
   const midY = lineSource.y + (lineTarget.y - lineSource.y) / 2;
-  const orthogonalPoints = verticalTarget
-    ? [lineSource, { x: lineSource.x, y: midY }, { x: lineTarget.x, y: midY }, lineTarget]
-    : [lineSource, { x: midX, y: lineSource.y }, { x: midX, y: lineTarget.y }, lineTarget];
+  const orthogonalPoints =
+    verticalSource !== verticalTarget
+      ? verticalSource
+        ? [lineSource, { x: lineSource.x, y: lineTarget.y }, lineTarget]
+        : [lineSource, { x: lineTarget.x, y: lineSource.y }, lineTarget]
+      : verticalTarget
+        ? [lineSource, { x: lineSource.x, y: midY }, { x: lineTarget.x, y: midY }, lineTarget]
+        : [lineSource, { x: midX, y: lineSource.y }, { x: midX, y: lineTarget.y }, lineTarget];
   const explicitWaypoints = data?.waypoints?.length ? data.waypoints : undefined;
   const routePoints = explicitWaypoints
     ? [lineSource, ...explicitWaypoints, lineTarget]
