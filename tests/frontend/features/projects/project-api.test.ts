@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { logger } from "../../../scripts/logger.mjs";
-import { listRemoteProjects } from "./project-api";
+import { logger } from "../../../../scripts/logger.mjs";
+import { listRemoteProjects } from "../../../../src/features/projects/project-api";
 
 afterEach(() => {
   vi.unstubAllGlobals();

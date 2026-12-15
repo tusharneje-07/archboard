@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { baseData } from "./editorModel";
-import { lineConnectorData, lineNodePatch } from "./lineData";
+import { baseData } from "../../../../src/features/diagram/editorModel";
+import { lineConnectorData, lineNodePatch } from "../../../../src/features/diagram/lineData";
 
 describe("line connector inspector mapping", () => {
   it("preserves zero, false, and empty labels and omits unspecified fields", () => {

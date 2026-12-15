@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { initialEdges, initialNodes } from "../diagram/editorModel";
-import type { Project } from "../diagram/types";
-import { compressProject, decompressProject, readWorkspaces, scopedStorageKey, workspacesKey } from "./projectStorage";
+import { initialEdges, initialNodes } from "../../../../src/features/diagram/editorModel";
+import type { Project } from "../../../../src/features/diagram/types";
+import {
+  compressProject,
+  decompressProject,
+  readWorkspaces,
+  scopedStorageKey,
+  workspacesKey,
+} from "../../../../src/features/projects/projectStorage";
 
 beforeEach(() => {
   const values = new Map<string, string>();

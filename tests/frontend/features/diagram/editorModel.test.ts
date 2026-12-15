@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { collectDescendantNodeIds } from "./editorModel";
+import { collectDescendantNodeIds } from "../../../../src/features/diagram/editorModel";
 
 describe("collectDescendantNodeIds", () => {
   it("includes nested children when exporting a frame", () => {

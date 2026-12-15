@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { baseData, normalizeDiagramEdges, normalizeDiagramNodes } from "./editorModel";
+import { baseData, normalizeDiagramEdges, normalizeDiagramNodes } from "../../../../src/features/diagram/editorModel";
 
 describe("diagram import compatibility", () => {
   it("preserves fonts, image metadata, custom fields, and frame relationships", () => {

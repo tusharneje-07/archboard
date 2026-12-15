@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { Diagram } from "./diagram";
-import { applyDiagramPatch, readDiagram } from "./diagram";
+import type { Diagram } from "../../../../src/features/diagram/diagram";
+import { applyDiagramPatch, readDiagram } from "../../../../src/features/diagram/diagram";
 
 function exampleDiagram(): Diagram {
   return {

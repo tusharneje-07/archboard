@@ -1,12 +1,12 @@
 import { expect, it } from "vite-plus/test";
 
-import type { GoogleFont } from "./googleFonts";
+import type { GoogleFont } from "../../../src/lib/googleFonts";
 import {
   customGoogleFontFamilies,
   filterGoogleFonts,
   googleFontsStylesheetUrl,
   visibleGoogleFonts,
-} from "./googleFonts";
+} from "../../../src/lib/googleFonts";
 
 const fonts: Array<GoogleFont> = [
   {

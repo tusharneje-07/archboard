@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { huffmanCompress, huffmanDecompress } from "./huffman";
+import { huffmanCompress, huffmanDecompress } from "../../../../src/features/diagram/huffman";
 
 it("round-trips legacy diagram JSON through Huffman compression", () => {
   const text = JSON.stringify({

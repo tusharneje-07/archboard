@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { renderedPaint } from "./renderedColors";
+import { renderedPaint } from "../../../../src/features/themes/renderedColors";
 
 describe("renderedPaint", () => {
   it("adapts low-contrast solid colors without changing the source string", () => {
