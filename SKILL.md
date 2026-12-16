@@ -1,9 +1,11 @@
 ---
 name: archboard-diagram
-description: Generate valid Archboard architecture diagram JSON and render it through the Archboard MCP tool.
+description: Generate valid Archboard architecture diagrams with clear layouts, useful service icons, image annotations, and the Archboard JSON contract.
 ---
 
 # Archboard Diagram JSON Skill
+
+**Version:** 0.0.2v (Latest)
 
 Use this skill when generating an architecture diagram that will be imported into Archboard.
 
@@ -183,17 +185,16 @@ When an image has no label, use `imagePosition: "center"` to center it in the no
 
 ### Image and icon policy
 
-Images are optional visual aids, not a requirement for architecture diagrams. Do not add images merely to make a diagram look richer.
+- Use distinct, relevant icons for recognizable products, platforms, databases, and services when a reliable image URL is available. These visuals help readers identify technologies at a glance.
+- Agents may use a direct HTTPS URL to an SVG or PNG image, including a linked SVG icon. Put the direct image asset URL in `imageUrl`; use a known icon provider such as Simple Icons when it has the matching technology.
+- Choose an icon that matches the component. Do not reuse one generic icon across unrelated components.
+- Keep a clear text label on every image node so the diagram stays understandable if the image cannot load. Use a normal shape for concepts without a meaningful, reliable icon.
+- Do not guess asset URLs. If the source or file URL is uncertain, use a labeled shape instead.
+- Match image placement and size to the text. Use `left` or `right` for an icon beside a label, `top` or `bottom` for an icon above or below it, and `center` for a standalone image.
 
-- Add an image only when the user explicitly requests images, logos, icons, thumbnails, or visual assets.
-- Add an image when an icon is part of the stated diagram requirement, for example "show the AWS logo" or "use service icons".
-- Do not add images for ordinary components when the user has not requested them. A well-styled shape with a clear label is preferred.
-- Never replace a required component label with an icon alone. Keep the label unless the user explicitly wants an icon-only node.
-- Prefer a stable HTTPS SVG or PNG URL. Archboard renders `imageUrl` with a normal image element.
-- Do not invent a URL that is likely to be unavailable. Use a known provider URL or omit the image.
-- If a remote image is unavailable, the diagram must still communicate its meaning through `label`, `kind`, color, and shape.
+An **image annotation** is an image paired with text in one node. Archboard's image shape supports this directly: set `kind: "image"`, put the annotation in `label`, set `imageUrl` to the direct SVG or PNG URL, and choose `imagePosition` to place the image relative to the text. Keep the image modest in size so the text remains readable.
 
-Examples of optional icon URLs:
+Example image annotation with an icon and label:
 
 ```json
 {
@@ -205,7 +206,9 @@ Examples of optional icon URLs:
   "imageSize": 30,
   "imageOpacity": 100,
   "imageRadius": 4,
-  "imageSource": "url"
+  "imageSource": "url",
+  "imageAssetSource": "simple-icons",
+  "imageAssetName": "React"
 }
 ```
 
@@ -219,11 +222,13 @@ Examples of optional icon URLs:
   "imageSize": 55,
   "imageOpacity": 100,
   "imageRadius": 4,
-  "imageSource": "url"
+  "imageSource": "url",
+  "imageAssetSource": "simple-icons",
+  "imageAssetName": "PostgreSQL"
 }
 ```
 
-Use `imagePosition: "left"` or `"right"` when the label must sit beside the asset. Use `"top"` or `"bottom"` when the asset belongs above or below the label. Use `"center"` for an icon-only or image-dominant node. Keep the image allocation modest so the label remains readable.
+`imageUrl` can point directly to an SVG, PNG, or other browser-renderable image. Keep the text label present even when using `imagePosition: "center"`; image annotations should make a diagram easier to scan without hiding the component name.
 
 ## Frames and Hierarchy
 
@@ -574,7 +579,7 @@ Use node dimensions that match the text. For ordinary components, start around `
 8. Select `straight`, `orthogonal`, or `free` only after checking the open corridor and possible collisions.
 9. Select `single`, `double`, or `none` based on the meaning of the relationship.
 10. Add labels only for information that improves comprehension; estimate each label's rectangle and check collisions.
-11. Add images only when explicitly requested or when an icon is a stated requirement. Otherwise use normal shapes.
+11. Add distinct, relevant icons for recognizable technologies when reliable public SVG or PNG URLs are available; use image annotations with readable labels. Use normal shapes when no suitable asset exists.
 12. Validate JSON syntax, IDs, parent relationships, handles, route choice, label clearance, and arrow direction.
 13. Return only the final `{ "nodes": [], "edges": [] }` JSON object.
 
@@ -615,5 +620,5 @@ Reject and repair the JSON if any ordinary parent-to-child edge is curved, uses 
 - Every labeled edge has enough empty space for the estimated label rectangle.
 - No label overlaps a node, Frame title, other label, or arrowhead.
 - Long labels are shortened or split with `\n`; explanatory prose is moved to a text node.
-- Images and icons are absent unless requested or explicitly required; image nodes retain readable labels.
+- Image nodes use a relevant direct asset URL where available and retain readable text labels as image annotations.
 - JSON has no comments, trailing commas, undefined values, or duplicate IDs.

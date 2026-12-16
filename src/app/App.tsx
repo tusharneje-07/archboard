@@ -62,12 +62,16 @@ const ProfileScreen = lazy(() =>
 const PremiumAuthScreen = lazy(() =>
   import("../features/projects/ProjectScreens").then((module) => ({ default: module.PremiumAuthScreen })),
 );
+const SkillLibraryPage = lazy(() =>
+  import("../features/skills/SkillLibraryPage").then((module) => ({ default: module.SkillLibraryPage })),
+);
 
 const routeLoadingFallback = (
   <div className="auth-loading grid [height:100vh] [width:100%] [place-items:center] text-center [font-size:16px] [color:#55727a] [background:#f5f7f7]">
     <span>Loading…</span>
   </div>
 );
+const PRESENTATION_PROJECT_LOAD_TIMEOUT_MS = 12_000;
 const trialProjectReturnTo = `/project/${TRIAL_PROJECT_ID}?trial=1`;
 function App() {
   const { isLoading, isDev, user, signIn, signOut, getAccessToken } = useAppAuth();
@@ -128,16 +132,17 @@ function App() {
   const redirectProfileId = path.match(/^\/([a-f0-9]{32})\/?$/)?.[1];
   const isAuthRoute = path === "/auth";
   const isRootRoute = path === "/";
+  const isSkillPage = path === "/skill" || path === "/skill/";
   const [remoteError, setRemoteError] = useState("");
   const [authTimedOut, setAuthTimedOut] = useState(false);
   const showAuthTimeout = isLoading && authTimedOut;
 
   const presentationId = path.match(/^\/present\/([^/]+)\/?$/)?.[1];
-  const localPresentationProject = useMemo(
-    () => (presentationId ? readProject(presentationId) : null),
-    [presentationId],
+  const [localPresentationProject, setLocalPresentationProject] = useState<Project | null>(() =>
+    presentationId ? readProject(presentationId) : null,
   );
-  const isLocalTrialPresentation = presentationId === TRIAL_PROJECT_ID && Boolean(localPresentationProject);
+  const isLocalTrialPresentation =
+    presentationId === TRIAL_PROJECT_ID && localPresentationProject?.id === TRIAL_PROJECT_ID;
   const [remotePresentation, setRemotePresentation] = useState<{
     id: string;
     project: Project | null;
@@ -146,6 +151,7 @@ function App() {
     key: string;
     status: "authenticated" | "unauthenticated";
   } | null>(null);
+  const [remotePresentationError, setRemotePresentationError] = useState<{ id: string; message: string } | null>(null);
   const presentationAuthStatus: "authenticated" | "checking" | "idle" | "unauthenticated" =
     !presentationId || isDev || isLocalTrialPresentation
       ? "idle"
@@ -231,6 +237,11 @@ function App() {
     }
   }, [isDev, user?.id, user]);
   /* oxlint-enable react/set-state-in-effect */
+  /* oxlint-disable react/set-state-in-effect -- Resolve a deep-linked project after the auth effect selects its storage scope. */
+  useEffect(() => {
+    setLocalPresentationProject(presentationId ? readProject(presentationId) : null);
+  }, [presentationId, isDev, user?.id]);
+  /* oxlint-enable react/set-state-in-effect */
   useEffect(() => {
     if (isLoading) {
       return;
@@ -310,26 +321,55 @@ function App() {
     }
 
     let cancelled = false;
-    void listRemoteProjects(getAccessToken)
+    let timeout: number | undefined;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeout = window.setTimeout(
+        () => reject(new Error("Loading this project took too long. Check your connection and try again.")),
+        PRESENTATION_PROJECT_LOAD_TIMEOUT_MS,
+      );
+    });
+    void Promise.race([listRemoteProjects(getAccessToken), timeoutPromise])
       .then((remote) => {
         if (cancelled) {
           return;
         }
         const summary = remote.projects.find((project) => project.id === presentationId);
+        setRemotePresentationError(null);
         setRemotePresentation({
           id: presentationId,
           project: summary ? decompressProject(remoteProjectSummary(summary)) : null,
         });
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!cancelled) {
           setRemotePresentation({ id: presentationId, project: null });
+          setRemotePresentationError({
+            id: presentationId,
+            message: error instanceof Error ? error.message : "Could not load this project.",
+          });
+        }
+      })
+      .finally(() => {
+        if (timeout !== undefined) {
+          window.clearTimeout(timeout);
         }
       });
     return () => {
       cancelled = true;
+      if (timeout !== undefined) {
+        window.clearTimeout(timeout);
+      }
     };
-  }, [presentationId, isLoading, isDev, user, isLocalTrialPresentation, presentationAuthStatus, getAccessToken]);
+  }, [
+    presentationId,
+    isLoading,
+    isDev,
+    user,
+    isLocalTrialPresentation,
+    localPresentationProject,
+    presentationAuthStatus,
+    getAccessToken,
+  ]);
   useEffect(() => {
     const onPopState = () => {
       setPath(window.location.pathname);
@@ -385,6 +425,7 @@ function App() {
     (profileId !== null && profileId !== undefined) ||
     (!projectId &&
       !presentationId &&
+      !isSkillPage &&
       !livePresentationId &&
       !hashedProjectRoute &&
       !isAuth &&
@@ -404,12 +445,16 @@ function App() {
       document.title = "Archboard | Profile";
       return;
     }
+    if (isSkillPage) {
+      document.title = "Archboard | Skills";
+      return;
+    }
     if (projectId) {
       const projectName =
         loadedProject?.name.trim() || projects.find((project) => project.id === projectId)?.name.trim() || "Project";
       document.title = `Archboard | ${projectName}`;
     }
-  }, [isAuth, isHome, isProfilePage, isRoot, loadedProject?.name, path, profileId, projectId, projects]);
+  }, [isAuth, isHome, isProfilePage, isRoot, isSkillPage, loadedProject?.name, path, profileId, projectId, projects]);
   /* oxlint-disable react/set-state-in-effect -- Opening and closing a project writes active-project storage and then displays that stored snapshot. */
   useEffect(() => {
     if (isHome) {
@@ -469,14 +514,15 @@ function App() {
     );
   }
   if (presentationId) {
+    const scopedLocalPresentation = localPresentationProject?.id === presentationId ? localPresentationProject : null;
     const project =
-      localPresentationProject ?? (remotePresentation?.id === presentationId ? remotePresentation.project : null);
+      scopedLocalPresentation ?? (remotePresentation?.id === presentationId ? remotePresentation.project : null);
     const hasPresentationAuth =
       isDev || Boolean(user) || isLocalTrialPresentation || presentationAuthStatus === "authenticated";
     const presentationAuthChecking =
       !isLocalTrialPresentation && (isLoading || (!isDev && !user && presentationAuthStatus !== "unauthenticated"));
     const remotePresentationLoading =
-      hasPresentationAuth && !localPresentationProject && remotePresentation?.id !== presentationId;
+      hasPresentationAuth && !scopedLocalPresentation && remotePresentation?.id !== presentationId;
     if (presentationAuthChecking || remotePresentationLoading) {
       return (
         <div className="auth-loading grid [height:100vh] [width:100%] [place-items:center] text-center [font-size:16px] [color:#55727a] [background:#f5f7f7]">
@@ -504,8 +550,17 @@ function App() {
       <Suspense fallback={routeLoadingFallback}>
         <PresentationRoute project={project} />
       </Suspense>
+    ) : remotePresentationError?.id === presentationId ? (
+      <div className="presentation-missing">{remotePresentationError.message}</div>
     ) : (
       <div className="presentation-missing">Project not found.</div>
+    );
+  }
+  if (isSkillPage) {
+    return (
+      <Suspense fallback={routeLoadingFallback}>
+        <SkillLibraryPage isDev={isDev} user={user} getAccessToken={getAccessToken} onSignIn={startAuth} />
+      </Suspense>
     );
   }
   if (isLoading) {

@@ -114,7 +114,6 @@ import type {
 import {
   clampExportMargin,
   escapeHtmlAttribute,
-  downloadSkillFile,
   exportSettingsKey,
   limitProjectName,
   MAX_PROJECT_NAME_LENGTH,
@@ -2732,7 +2731,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
             }}
             actions={{
               home: { run: () => navigate("/") },
-              downloadSkill: { run: () => void downloadSkillFile() },
+              downloadSkill: { run: () => navigate("/skill") },
               importDiagram: { run: openImportDialog },
               copyImage: { run: () => void copyPngToClipboard() },
               presentation: {

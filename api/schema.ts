@@ -54,6 +54,21 @@ const schemaStatements = [
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   )`,
   "CREATE INDEX IF NOT EXISTS idx_project_live_shares_share ON project_live_shares(share_id, enabled)",
+  `CREATE TABLE IF NOT EXISTS user_skills (
+    skill_id TEXT NOT NULL,
+    version TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    published_at INTEGER,
+    PRIMARY KEY(skill_id, version),
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  )`,
+  "CREATE INDEX IF NOT EXISTS idx_user_skills_owner ON user_skills(user_id, updated_at DESC)",
+  "CREATE INDEX IF NOT EXISTS idx_user_skills_published ON user_skills(published_at DESC) WHERE published_at IS NOT NULL",
 ];
 
 export async function ensureSchema(client: Connection) {

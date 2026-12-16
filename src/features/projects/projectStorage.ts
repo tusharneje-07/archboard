@@ -116,23 +116,6 @@ export function readExportSettings(): ExportSettings {
     return defaultExportSettings;
   }
 }
-export async function downloadSkillFile() {
-  let content = "Use Archboard's nodes and edges JSON format to draft an importable architecture diagram.";
-  try {
-    const response = await fetch("/SKILL.md");
-    if (response.ok) {
-      content = await response.text();
-    }
-  } catch {
-    /* Keep a useful skill download available when the hosted file cannot be fetched. */
-  }
-  const href = URL.createObjectURL(new Blob([content], { type: "text/markdown" }));
-  const anchor = document.createElement("a");
-  anchor.href = href;
-  anchor.download = "SKILL.md";
-  anchor.click();
-  URL.revokeObjectURL(href);
-}
 export const inspectorTabKey = "archboard-inspector-tab";
 export type AssistantProvider = "openai" | "anthropic" | `custom-${string}`;
 export const defaultAssistantModel = "gpt-4o-mini";

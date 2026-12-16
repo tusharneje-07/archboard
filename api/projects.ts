@@ -9,13 +9,13 @@ import { devUserEmail, devUserId, isDev, workosApiBaseUrl, workosClientId } from
 import { resolveWorkOSUserEmail } from "./workos-user.js";
 
 type HeaderValue = string | Array<string> | undefined;
-type ApiRequest = RequestStream & {
+export type ApiRequest = RequestStream & {
   method?: string | undefined;
   url?: string | undefined;
   headers: Record<string, HeaderValue>;
   body?: unknown;
 };
-type ApiResponse = {
+export type ApiResponse = {
   statusCode: number;
   setHeader: (name: string, value: string) => void;
   end: (body?: string | Buffer) => void;
@@ -114,7 +114,7 @@ async function readBody(req: ApiRequest): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
-async function authenticate(req: ApiRequest) {
+export async function authenticate(req: ApiRequest) {
   const config = await workosJwks();
   if (!config) {
     throw Object.assign(new Error("WorkOS client is not configured."), { status: 500 });

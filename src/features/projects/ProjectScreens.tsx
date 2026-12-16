@@ -49,7 +49,6 @@ import {
   createWorkspaceRecord,
   deleteProjectRecords,
   deleteWorkspaceRecord,
-  downloadSkillFile,
   duplicateProjectRecord,
   limitProjectName,
   MAX_PROJECT_NAME_LENGTH,
@@ -1128,8 +1127,8 @@ export function HomeScreen({
           </Button>
           <Button
             className="home-multi-import skill-button inline-flex items-center gap-2 [border-radius:var(--ui-radius)] [padding:10px_14px] [font-size:12px] font-bold whitespace-nowrap [color:#176b7d] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3] disabled:[cursor:wait] disabled:[opacity:0.7]"
-            onClick={() => void downloadSkillFile()}
-            title="Download SKILL"
+            onClick={() => navigate("/skill")}
+            title="Browse and download SKILL versions"
           >
             <FileJson size={16} /> Download SKILL
           </Button>
