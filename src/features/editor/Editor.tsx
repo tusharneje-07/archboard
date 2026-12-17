@@ -626,16 +626,19 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     setAssistantShapePicking(false);
   };
   const [assistantShapeMentions, setAssistantShapeMentions] = useState<Array<AssistantShapeMention>>([]);
-  const handleAssistantInputChange = useCallback((value: string) => {
-    assistantDraftRef.current = value;
-    setAssistantShapeMentions((mentions) => {
-      if (mentions.length === 0) {
-        return mentions;
-      }
-      const next = mentions.filter((mention) => value.includes(`#${mention.name}`));
-      return next.length === mentions.length ? mentions : next;
-    });
-  }, []);
+  const handleAssistantInputChange = useCallback(
+    (value: string) => {
+      assistantDraftRef.current = value;
+      setAssistantShapeMentions((mentions) => {
+        if (mentions.length === 0) {
+          return mentions;
+        }
+        const next = mentions.filter((mention) => value.includes(`#${mention.name}`));
+        return next.length === mentions.length ? mentions : next;
+      });
+    },
+    [setAssistantShapeMentions],
+  );
   const [exportOpen, setExportOpen] = useState(false);
   const [exportTab, setExportTab] = useState<"export" | "link" | "share">("export");
   const [exportBusy, setExportBusy] = useState(false);
@@ -1296,7 +1299,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     setEdges((items) => [...items.map((item) => ({ ...item, selected: false })), ...pastedEdges]);
     setSelectedId(pastedNodes[0]?.id ?? "");
     setContextMenu(null);
-  }, [snapshot, setNodes, setEdges, nodes]);
+  }, [snapshot, setNodes, setEdges, nodes, setContextMenu]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "z") {
@@ -1724,7 +1727,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       );
       setContextMenu(null);
     },
-    [addShape, nodes, reactFlow, selectedId, setNodes, snapshot],
+    [addShape, nodes, reactFlow, selectedId, setNodes, snapshot, setContextMenu],
   );
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
