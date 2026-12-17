@@ -4,6 +4,7 @@ import { z } from "zod";
 import { discoverySchema, errorStatus, isError, isRecord, metadataSchema } from "../src/lib/validation.js";
 import type { RequestStream } from "./_request-stream.js";
 import { requestChunks } from "./_request-stream.js";
+import { handleSkills } from "./_skills.js";
 import { execute, row, rows } from "./db.js";
 import { devUserEmail, devUserId, isDev, workosApiBaseUrl, workosClientId } from "./env.js";
 import { resolveWorkOSUserEmail } from "./workos-user.js";
@@ -236,6 +237,11 @@ function validateProject(value: unknown): ProjectRecord {
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  const requestUrl = new URL(req.url ?? "/api/projects", "http://localhost");
+  if (requestUrl.pathname === "/api/skills" || requestUrl.searchParams.get("resource") === "skills") {
+    return handleSkills(req, res, authenticate);
+  }
+
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");

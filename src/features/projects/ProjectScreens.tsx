@@ -13,12 +13,14 @@ import {
   FolderPlus,
   Loader2,
   LogOut,
+  Menu,
   Pencil,
   Palette,
   Plus,
   Trash2,
   Upload,
   UserRound,
+  Workflow,
   X,
 } from "lucide-react";
 import md5 from "md5";
@@ -586,11 +588,23 @@ export function HomeScreen({
   const moveNewInputRef = useInitialFocus<HTMLInputElement>();
   const dialogInputRef = useInitialFocus<HTMLInputElement>();
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const selectionPressTimer = useRef<number | null>(null);
+  const selectionPressOrigin = useRef({ x: 0, y: 0 });
+  const longPressProjectId = useRef<string | null>(null);
+  useEffect(
+    () => () => {
+      if (selectionPressTimer.current !== null) {
+        window.clearTimeout(selectionPressTimer.current);
+      }
+    },
+    [],
+  );
   const [workspaceState, setWorkspaceState] = useState<WorkspaceState>(readWorkspaces);
   const [openWorkspaceId, setOpenWorkspaceId] = useState("");
   const [homeMenu, setHomeMenu] = useState<{ x: number; y: number; projectId?: string; workspaceId?: string } | null>(
     null,
   );
+  const [homeActionsOpen, setHomeActionsOpen] = useState(false);
   const [moveDialog, setMoveDialog] = useState<{ projectIds: Array<string> } | null>(null);
   const [moveTarget, setMoveTarget] = useState("");
   const [moveNewName, setMoveNewName] = useState("");
@@ -698,6 +712,35 @@ export function HomeScreen({
       }
       return next;
     });
+  };
+  const cancelProjectSelectionPress = () => {
+    if (selectionPressTimer.current !== null) {
+      window.clearTimeout(selectionPressTimer.current);
+      selectionPressTimer.current = null;
+    }
+  };
+  const startProjectSelectionPress = (event: React.PointerEvent<HTMLElement>, projectId: string) => {
+    longPressProjectId.current = null;
+    if (
+      event.pointerType !== "touch" ||
+      !isDomNode(event.target) ||
+      !isElement(event.target) ||
+      event.target.closest("button")
+    ) {
+      return;
+    }
+    selectionPressOrigin.current = { x: event.clientX, y: event.clientY };
+    selectionPressTimer.current = window.setTimeout(() => {
+      toggleProjectSelection(projectId);
+      longPressProjectId.current = projectId;
+      selectionPressTimer.current = null;
+    }, 450);
+  };
+  const moveProjectSelectionPress = (event: React.PointerEvent<HTMLElement>) => {
+    const { x, y } = selectionPressOrigin.current;
+    if (Math.abs(event.clientX - x) > 10 || Math.abs(event.clientY - y) > 10) {
+      cancelProjectSelectionPress();
+    }
   };
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
   const selectAllProjects = () => setSelectedIds(new Set(projects.map((project) => project.id)));
@@ -997,19 +1040,36 @@ export function HomeScreen({
           : "";
   const renderProjectCard = (project: ProjectSummary) => {
     const selected = selectedIds.has(project.id);
+    const openProject = () =>
+      navigate(profileHash ? `/${profileHash}/projects/${projectRouteHash(project.id)}` : `/project/${project.id}`);
     return (
       <article
         className={`project-card relative overflow-hidden [border-radius:var(--ui-radius)] [box-shadow:0_5px_18px_rgb(27_62_72_/_4%)] [background:#fff] [border:1px_solid_#dce5e7] [transition:transform_0.15s,_border-color_0.15s,_box-shadow_0.15s] hover:[transform:translateY(-2px)] hover:[border-color:#9ec8cf] hover:[box-shadow:0_10px_24px_rgb(27_62_72_/_10%)] ${selected ? "selected" : ""}`}
         key={project.id}
         draggable
+        onPointerDown={(event) => startProjectSelectionPress(event, project.id)}
+        onPointerMove={moveProjectSelectionPress}
+        onPointerUp={cancelProjectSelectionPress}
+        onPointerCancel={cancelProjectSelectionPress}
+        onClick={(event) => {
+          if (isDomNode(event.target) && isElement(event.target) && event.target.closest("button")) {
+            return;
+          }
+          if (longPressProjectId.current === project.id) {
+            longPressProjectId.current = null;
+            return;
+          }
+          openProject();
+        }}
         onDragStart={(event) => startProjectDrag(event, project)}
         onDragEnd={finishProjectDrag}
-        onDoubleClick={() =>
-          navigate(profileHash ? `/${profileHash}/projects/${projectRouteHash(project.id)}` : `/project/${project.id}`)
-        }
+        onDoubleClick={openProject}
         onContextMenu={(event) => {
           event.preventDefault();
           event.stopPropagation();
+          if (longPressProjectId.current === project.id) {
+            return;
+          }
           setHomeMenu({ x: event.clientX, y: event.clientY, projectId: project.id });
         }}
       >
@@ -1047,7 +1107,12 @@ export function HomeScreen({
         </Button>
         <div className="project-card-body flex items-center justify-between gap-2.5 [padding:15px_16px]">
           <div>
-            <h2>{project.name}</h2>
+            <div className="project-card-title">
+              <span className="project-name-icon" aria-hidden="true">
+                <Workflow size={18} strokeWidth={1.8} />
+              </span>
+              <h2>{project.name}</h2>
+            </div>
             <p>
               {project.nodeCount} elements · {relativeUpdatedLabel(project.updatedAt)}
             </p>
@@ -1112,6 +1177,53 @@ export function HomeScreen({
       <header className="home-header flex [height:72px] items-center justify-between [padding:0_42px] [background:#fff] [border-bottom:1px_solid_#dce5e7]">
         <BrandMark />
         <div className="home-actions flex items-center gap-2">
+          <div className={`home-mobile-actions${homeActionsOpen ? " is-open" : ""}`}>
+            <Button
+              variant="bare"
+              type="button"
+              className="home-mobile-actions-trigger"
+              aria-label={homeActionsOpen ? "Close home actions" : "Open home actions"}
+              aria-expanded={homeActionsOpen}
+              onClick={() => setHomeActionsOpen((open) => !open)}
+            >
+              {homeActionsOpen ? <X size={19} /> : <Menu size={19} />}
+            </Button>
+            <div className="home-mobile-actions-menu" aria-label="Home actions">
+              <Button
+                onClick={() => {
+                  setHomeActionsOpen(false);
+                  importInput.current?.click();
+                }}
+              >
+                <Upload size={16} /> Import
+              </Button>
+              <Button
+                onClick={() => {
+                  setHomeActionsOpen(false);
+                  navigate("/skill");
+                }}
+              >
+                <FileJson size={16} /> Download SKILL
+              </Button>
+              <Button
+                onClick={() => {
+                  setHomeActionsOpen(false);
+                  navigate("/profile");
+                }}
+              >
+                <UserRound size={16} /> Profile
+              </Button>
+              <Button
+                onClick={() => {
+                  setHomeActionsOpen(false);
+                  setDraftName("");
+                  setDialog({ type: "workspace-create" });
+                }}
+              >
+                <FolderPlus size={16} /> New workspace
+              </Button>
+            </div>
+          </div>
           <Button
             className="home-multi-import inline-flex items-center gap-2 [border-radius:var(--ui-radius)] [padding:10px_14px] [font-size:12px] font-bold [color:#176b7d] [background:#edf7f8] [border:1px_solid_#b9dce1] hover:[background:#dff1f3] disabled:[cursor:wait] disabled:[opacity:0.7]"
             disabled={importing}
@@ -1148,7 +1260,7 @@ export function HomeScreen({
           >
             <Plus size={16} /> New project
           </Button>
-          <div className="profile-menu-wrap relative flex-none">
+          <div className="profile-menu-wrap home-desktop-profile relative flex-none">
             <Button
               variant="bare"
               type="button"
@@ -1311,7 +1423,9 @@ export function HomeScreen({
           </div>
         ) : null}
         {rootProjects.length > 0 && (
-          <div className="project-grid grid [grid-template-columns:repeat(auto-fill,_minmax(270px,_1fr))] gap-4.5">
+          <div
+            className={`project-grid grid [grid-template-columns:repeat(auto-fill,_minmax(270px,_1fr))] gap-4.5 ${selectedIds.size > 0 ? "is-selecting" : ""}`}
+          >
             {rootProjects.map(renderProjectCard)}
           </div>
         )}
@@ -1417,7 +1531,9 @@ export function HomeScreen({
                 </Button>
               )}
               {openWorkspaceProjects.length > 0 ? (
-                <div className="project-grid grid [grid-template-columns:repeat(auto-fill,_minmax(270px,_1fr))] gap-4.5">
+                <div
+                  className={`project-grid grid [grid-template-columns:repeat(auto-fill,_minmax(270px,_1fr))] gap-4.5 ${selectedIds.size > 0 ? "is-selecting" : ""}`}
+                >
                   {openWorkspaceProjects.map(renderProjectCard)}
                 </div>
               ) : (

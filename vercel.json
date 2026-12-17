@@ -33,6 +33,10 @@
       "destination": "/api/view-archboard-dig"
     },
     {
+      "source": "/api/skills",
+      "destination": "/api/projects?resource=skills"
+    },
+    {
       "source": "/api/projects",
       "destination": "/api/projects"
     },

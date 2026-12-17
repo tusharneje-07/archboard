@@ -448,6 +448,7 @@ type EditorProps = {
 };
 
 export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, onSignIn }: EditorProps) {
+  const hasCoarsePointer = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
   const renderedTheme = useRenderedTheme();
   const documentTitleInputRef = useInitialFocus<HTMLInputElement>();
   const setEditingNodeId = useDiagram((s) => s.setEditingNodeId);
@@ -610,6 +611,16 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
   const [rightWidth, setRightWidth] = useState(250);
   const [assistantPopupOpen, setAssistantPopupOpen] = useState(false);
   const [assistantShapePicking, setAssistantShapePicking] = useState(false);
+  const openAssistantPopup = () => {
+    setAssistantInitialInput(assistantDraftRef.current);
+    assistantPopupControls.prepareToOpen();
+    setAssistantPopupOpen(true);
+    if (ASSISTANT_OPERATIONS_ENABLED) {
+      void assistant.initializeAssistant().catch((error: unknown) => {
+        logger.warn("Assistant initialization failed:", error);
+      });
+    }
+  };
   const closeAssistantPopup = () => {
     setAssistantPopupOpen(false);
     setAssistantShapePicking(false);
@@ -2731,6 +2742,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
             }}
             actions={{
               home: { run: () => navigate("/") },
+              assistant: { run: openAssistantPopup },
               downloadSkill: { run: () => navigate("/skill") },
               importDiagram: { run: openImportDialog },
               copyImage: { run: () => void copyPngToClipboard() },
@@ -2739,6 +2751,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
               },
               quickPng: { run: () => void exportImage("png", { dpi: 300, transparent: true }) },
               exportShare: { run: () => openExportShare() },
+              share: { run: () => openExportShare("share") },
             }}
             copyImageState={{ busy: copyPngBusy, copied: copyPngDone }}
             exportBusy={exportBusy}
@@ -2969,7 +2982,9 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
               />
             </svg>
             <span className="left-panel-side-toggle-icon">
-              {leftPanelOpen ? <ChevronLeft size={17} /> : <ChevronRight size={17} />}
+              <span className="desktop-panel-toggle-icon">
+                {leftPanelOpen ? <ChevronLeft size={17} /> : <ChevronRight size={17} />}
+              </span>
             </span>
           </Button>
         </div>
@@ -3175,7 +3190,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                 setNodes((items) => items.map((item) => ({ ...item, selected: false })));
                 setEdges((items) => items.map((item) => ({ ...item, selected: false })));
               }}
-              panOnDrag={activeTool === "hand" ? true : [1]}
+              panOnDrag={activeTool === "hand" ? true : hasCoarsePointer ? false : [1]}
               panActivationKeyCode="Space"
               zoomOnScroll={false}
               selectionOnDrag={activeTool === "select"}
@@ -3538,20 +3553,12 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
         aria-expanded={assistantPopupOpen}
         aria-controls="assistant-popup"
         onClick={() => {
-          const nextOpen = !assistantPopupOpen;
-          if (nextOpen) {
-            setAssistantInitialInput(assistantDraftRef.current);
-            assistantPopupControls.prepareToOpen();
-          }
-          setAssistantPopupOpen(nextOpen);
-          if (!nextOpen) {
+          if (assistantPopupOpen) {
+            setAssistantPopupOpen(false);
             setAssistantShapePicking(false);
+            return;
           }
-          if (nextOpen && ASSISTANT_OPERATIONS_ENABLED) {
-            void assistant.initializeAssistant().catch((error: unknown) => {
-              logger.warn("Assistant initialization failed:", error);
-            });
-          }
+          openAssistantPopup();
         }}
       >
         <NounProjectAiIcon size={21} />

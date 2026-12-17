@@ -10,9 +10,10 @@ import {
   Pencil,
   Square,
   Type,
+  Wrench,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { memo } from "react";
+import { memo, useState } from "react";
 
 import { Button } from "../../components/ui/Button";
 import { ColorPicker } from "../../components/ui/ColorPicker";
@@ -76,26 +77,43 @@ export const CanvasToolbar = memo(function CanvasToolbar({
   pencilSettings,
   onPencilSettingsChange,
 }: CanvasToolbarProps) {
+  const [isCollapsed, setIsCollapsed] = useState(false);
   return (
     <>
-      <div className="canvas-tool-palette" role="toolbar" aria-label="Canvas tools">
-        {canvasTools.map(({ tool, label, shortcut, icon: Icon, separatorBefore }) => (
-          <div className="canvas-tool-slot" key={tool}>
-            {separatorBefore && <span className="canvas-tool-divider" aria-hidden="true" />}
-            <Button
-              variant="bare"
-              type="button"
-              className={`canvas-tool-button${activeTool === tool ? " active" : ""}`}
-              title={`${label} (${shortcut})`}
-              aria-label={`${label}, shortcut ${shortcut}`}
-              aria-pressed={activeTool === tool}
-              onClick={() => onSelectTool(tool)}
-            >
-              <Icon size={19} strokeWidth={1.8} />
-              <kbd>{shortcut}</kbd>
-            </Button>
-          </div>
-        ))}
+      <div
+        className={`canvas-tool-palette${isCollapsed ? " is-collapsed" : ""}`}
+        role="toolbar"
+        aria-label="Canvas tools"
+      >
+        <Button
+          variant="bare"
+          type="button"
+          className="canvas-tool-collapse"
+          aria-label={isCollapsed ? "Expand canvas toolbar" : "Collapse canvas toolbar"}
+          aria-expanded={!isCollapsed}
+          onClick={() => setIsCollapsed((collapsed) => !collapsed)}
+        >
+          <Wrench size={18} />
+        </Button>
+        <div className="canvas-tool-scroll" role="group" aria-label="Shape tools">
+          {canvasTools.map(({ tool, label, shortcut, icon: Icon, separatorBefore }) => (
+            <div className="canvas-tool-slot" key={tool}>
+              {separatorBefore && <span className="canvas-tool-divider" aria-hidden="true" />}
+              <Button
+                variant="bare"
+                type="button"
+                className={`canvas-tool-button${activeTool === tool ? " active" : ""}`}
+                title={`${label} (${shortcut})`}
+                aria-label={`${label}, shortcut ${shortcut}`}
+                aria-pressed={activeTool === tool}
+                onClick={() => onSelectTool(tool)}
+              >
+                <Icon size={19} strokeWidth={1.8} />
+                <kbd>{shortcut}</kbd>
+              </Button>
+            </div>
+          ))}
+        </div>
       </div>
       {activeTool === "pencil" && (
         <div className="pencil-tool-popover" role="group" aria-label="Pencil options">

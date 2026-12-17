@@ -6,8 +6,9 @@ import { errorStatus, isError } from "../src/lib/validation.js";
 import { requestChunks } from "./_request-stream.js";
 import { execute, row, rows } from "./db.js";
 import { isDev } from "./env.js";
-import { authenticate } from "./projects.js";
 import type { ApiRequest, ApiResponse } from "./projects.js";
+
+type Authenticator = (req: ApiRequest) => Promise<{ userId: string; email: string | null }>;
 
 const HOSTED_SKILL_LIMIT = 2;
 const SKILL_CONTENT_LIMIT_BYTES = 512 * 1024;
@@ -200,7 +201,7 @@ async function setSkillPublished(userId: string, input: z.infer<typeof publishSk
   return { status: 200, payload: { ok: true } };
 }
 
-export default async function handler(req: ApiRequest, res: ApiResponse) {
+export async function handleSkills(req: ApiRequest, res: ApiResponse, authenticate: Authenticator) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
