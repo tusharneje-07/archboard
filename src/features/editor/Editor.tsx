@@ -2746,6 +2746,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
             actions={{
               home: { run: () => navigate("/") },
               assistant: { run: openAssistantPopup },
+              signIn: { run: onSignIn },
               downloadSkill: { run: () => navigate("/skill") },
               importDiagram: { run: openImportDialog },
               copyImage: { run: () => void copyPngToClipboard() },

@@ -231,6 +231,7 @@ export function ProfileScreen({
   themePreference: ThemePreference;
   onThemeChange: (preference: ThemePreference) => void;
 }) {
+  const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
   const [authToken, setAuthToken] = useState("");
   const [loading, setLoading] = useState(!isDev);
   const [creating, setCreating] = useState(false);
@@ -376,31 +377,52 @@ export function ProfileScreen({
       <header className="profile-page-header settings-header">
         <BrandMark onClick={() => navigate(profileHash ? `/${profileHash}` : "/")} />
         <div className="profile-page-actions">
-          <Button className="profile-back-button" onClick={() => navigate(profileHash ? `/${profileHash}` : "/")}>
-            <ChevronRight size={15} style={{ transform: "rotate(180deg)" }} /> Workspace
+          <Button
+            className="profile-back-button"
+            aria-label="Back to workspace"
+            onClick={() => navigate(profileHash ? `/${profileHash}` : "/")}
+          >
+            <ChevronRight size={15} style={{ transform: "rotate(180deg)" }} /> <span>Workspace</span>
           </Button>
           {!isDev && (
-            <Button variant="destructive" onClick={() => void signOut()}>
-              <LogOut size={14} /> Sign out
+            <Button
+              className="settings-signout-button"
+              variant="destructive"
+              aria-label="Sign out"
+              onClick={() => void signOut()}
+            >
+              <LogOut size={14} /> <span>Sign out</span>
             </Button>
           )}
         </div>
       </header>
       <div className="settings-layout">
-        <nav className="settings-nav" aria-label="Profile settings">
+        <nav className={`settings-nav${settingsMenuOpen ? " is-open" : ""}`} aria-label="Profile settings">
+          <Button
+            className="settings-nav-trigger"
+            type="button"
+            aria-label={settingsMenuOpen ? "Close settings menu" : "Open settings menu"}
+            aria-expanded={settingsMenuOpen}
+            aria-controls="settings-nav-links"
+            onClick={() => setSettingsMenuOpen((open) => !open)}
+          >
+            {settingsMenuOpen ? <X size={20} /> : <Menu size={20} />}
+          </Button>
           <span className="settings-nav-label">Settings</span>
-          <a href="#account">
-            <UserRound size={15} /> Account
-          </a>
-          <a href="#appearance">
-            <Palette size={15} /> Appearance
-          </a>
-          <a href="#developer-access">
-            <Code2 size={15} /> Developer Access
-          </a>
-          <a href="#assistant-settings">
-            <Bot size={15} /> Assistant
-          </a>
+          <div className="settings-nav-links" id="settings-nav-links">
+            <a href="#account" onClick={() => setSettingsMenuOpen(false)}>
+              <UserRound size={15} /> Account
+            </a>
+            <a href="#appearance" onClick={() => setSettingsMenuOpen(false)}>
+              <Palette size={15} /> Appearance
+            </a>
+            <a href="#developer-access" onClick={() => setSettingsMenuOpen(false)}>
+              <Code2 size={15} /> Developer Access
+            </a>
+            <a href="#assistant-settings" onClick={() => setSettingsMenuOpen(false)}>
+              <Bot size={15} /> Assistant
+            </a>
+          </div>
         </nav>
         <section className="profile-page-content settings-content">
           <div className="profile-page-intro settings-intro">

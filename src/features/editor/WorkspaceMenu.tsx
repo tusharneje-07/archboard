@@ -5,6 +5,7 @@ import {
   Ellipsis,
   House,
   Image as ImageIcon,
+  LogIn,
   Menu,
   Pencil,
   Presentation,
@@ -53,6 +54,7 @@ type WorkspaceMenuProps = {
   actions: {
     home: MenuAction;
     assistant: MenuAction;
+    signIn: MenuAction;
     downloadSkill: MenuAction;
     importDiagram: MenuAction;
     copyImage: MenuAction;
@@ -184,6 +186,11 @@ export function WorkspaceMenu({
                 <div className="workspace-menu-assistant-mobile">
                   {actionItem(Sparkles, "Assistant", actions.assistant)}
                 </div>
+                {isTrial && (
+                  <div className="workspace-menu-sign-in-mobile">
+                    {actionItem(LogIn, "Sign in or sign up", actions.signIn)}
+                  </div>
+                )}
                 {actionItem(Download, "Download Skill", actions.downloadSkill)}
                 {actionItem(Upload, "Import diagram…", actions.importDiagram)}
                 <div className="workspace-menu-separator" />

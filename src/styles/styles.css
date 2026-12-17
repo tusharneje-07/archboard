@@ -4211,6 +4211,27 @@ h2 {
   line-height: 1.2;
   white-space: nowrap;
 }
+@media (max-width: 700px) {
+  .trial-feature-prompt {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 10px;
+    padding: 12px;
+  }
+  .trial-feature-prompt-copy {
+    min-width: 0;
+  }
+  .trial-feature-prompt-copy strong,
+  .trial-feature-prompt-copy p {
+    overflow-wrap: anywhere;
+  }
+  .trial-feature-prompt > button {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    width: 100%;
+    min-height: 44px;
+    white-space: normal;
+  }
+}
 .export-actions button.primary {
   display: flex;
   align-items: center;
@@ -5433,6 +5454,13 @@ button:not(.profile-circle):not(.brand-mark-button).font-picker-option.selected 
   display: grid;
   gap: 4px;
 }
+.settings-nav-trigger {
+  display: none;
+}
+.settings-nav-links {
+  display: grid;
+  gap: 4px;
+}
 .settings-nav-label {
   padding: 0 10px 9px;
   color: var(--text-secondary);
@@ -5806,23 +5834,121 @@ button:not(.profile-circle):not(.brand-mark-button).font-picker-option.selected 
 }
 @media (max-width: 760px) {
   .settings-header {
-    flex-wrap: wrap;
-    padding-block: 10px;
+    min-height: 58px;
+    flex-wrap: nowrap;
+    padding: 8px 14px;
   }
   .settings-header .brand-mark-button {
     min-width: 0;
   }
+  .settings-header .brand-mark-img {
+    width: min(160px, 40vw);
+    max-width: 100%;
+  }
   .settings-layout {
     grid-template-columns: 1fr;
-    gap: 18px;
-    padding: 20px 16px 44px;
+    min-width: 0;
+    gap: 12px;
+    padding: 20px 14px max(44px, env(safe-area-inset-bottom));
   }
   .settings-nav {
-    position: static;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    position: fixed;
+    top: calc(58px + 12px);
+    right: 14px;
+    z-index: 120;
+    display: block;
+  }
+  .settings-nav-trigger {
+    display: grid;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    place-items: center;
+    padding: 0;
+    color: var(--text-primary);
+    background: var(--surface-panel);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    box-shadow: 0 5px 18px rgb(24 47 54 / 12%);
   }
   .settings-nav-label {
-    grid-column: 1 / -1;
+    display: none;
+  }
+  .settings-nav-links {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    display: none;
+    width: min(250px, calc(100vw - 28px));
+    gap: 3px;
+    padding: 7px;
+    background: var(--surface-panel);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgb(24 47 54 / 18%);
+  }
+  .settings-nav.is-open .settings-nav-links {
+    display: grid;
+  }
+  .settings-nav a {
+    min-height: 44px;
+    padding-inline: 11px;
+    font-size: 13px;
+  }
+  .settings-content,
+  .settings-group,
+  .settings-row,
+  .settings-row-copy,
+  .settings-token-card,
+  .profile-settings-section,
+  .profile-assistant-settings {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .settings-intro {
+    padding-right: 52px;
+  }
+  .settings-intro h1 {
+    font-size: clamp(30px, 8vw, 38px);
+    letter-spacing: -1.2px;
+  }
+  .settings-group {
+    padding: 16px 14px;
+    overflow: hidden;
+    scroll-margin-top: 18px;
+  }
+  .settings-group > header {
+    gap: 10px;
+  }
+  .settings-group > header p,
+  .settings-intro p {
+    overflow-wrap: anywhere;
+  }
+  .settings-theme-control {
+    min-width: 0;
+    gap: 6px;
+  }
+  .settings-theme-control button.settings-theme-choice {
+    min-height: 52px;
+    padding-inline: 5px;
+  }
+  .settings-token-card .profile-token-heading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .settings-token-card .profile-token-value {
+    min-width: 0;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
+  .settings-token-card .profile-token-value code {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .settings-token-card .profile-token-actions {
+    max-width: 100%;
   }
   .settings-row {
     align-items: flex-start;
@@ -5831,6 +5957,27 @@ button:not(.profile-circle):not(.brand-mark-button).font-picker-option.selected 
   }
   .settings-theme-control {
     width: 100%;
+  }
+}
+@media (max-width: 380px) {
+  .settings-header {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+  .settings-header .brand-mark-img {
+    width: min(132px, 38vw);
+  }
+  .settings-page .profile-page-actions {
+    gap: 5px;
+  }
+  .settings-page .profile-page-actions button {
+    min-width: 40px;
+    min-height: 40px;
+    padding-inline: 9px;
+  }
+  .settings-page .profile-page-actions button[aria-label="Back to workspace"] span,
+  .settings-page .profile-page-actions .settings-signout-button span {
+    display: none;
   }
 }
 [data-theme="dark"] body {
@@ -7461,6 +7608,12 @@ textarea {
   }
   .workspace-menu-assistant-mobile {
     display: block;
+  }
+  .workspace-menu-sign-in-mobile {
+    display: block;
+  }
+  .workspace-menu-popover-project .workspace-menu-heading {
+    display: none;
   }
   .app-shell .assistant-launch-button {
     display: none !important;
