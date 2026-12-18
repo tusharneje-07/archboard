@@ -3629,6 +3629,84 @@ h2 {
   background: rgba(255, 255, 255, 0.93);
   border-bottom: 1px solid #dde6e8;
 }
+.canvas-navigation-controls {
+  position: absolute;
+  z-index: 12;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #29434c;
+}
+.canvas-navigation-group {
+  display: flex;
+  align-items: center;
+  height: 48px;
+  overflow: hidden;
+  border: 1px solid #d7e4e6;
+  border-radius: var(--ui-radius);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 8px 24px rgba(37, 73, 82, 0.14);
+}
+.canvas-zoom-value {
+  min-width: 72px;
+  padding: 0 12px;
+  text-align: center;
+  font-size: 15px;
+  color: #526a72;
+}
+.canvas-navigation-button {
+  width: 48px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: inherit;
+}
+.canvas-navigation-button:hover,
+.canvas-navigation-button.active {
+  color: #126f80;
+  background: #e9f6f8;
+}
+.canvas-history-buttons .canvas-navigation-button + .canvas-navigation-button {
+  color: #71858a;
+}
+.canvas-mini-map {
+  position: absolute;
+  z-index: 11;
+  left: 16px;
+  bottom: 76px;
+  width: 280px;
+  height: 190px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 8px;
+  box-sizing: border-box;
+  border-radius: var(--ui-radius);
+  background: #fff;
+  box-shadow: 0 10px 32px rgba(31, 57, 65, 0.18);
+}
+.canvas-mini-map-content.react-flow__minimap {
+  position: relative !important;
+  inset: auto !important;
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100%;
+  max-height: 100%;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  margin: auto;
+  align-self: center;
+  justify-self: center;
+}
+.canvas-mini-map-content .react-flow__minimap-mask {
+  pointer-events: all;
+  cursor: grab;
+}
 .zoom-value {
   min-width: 38px;
   text-align: center;

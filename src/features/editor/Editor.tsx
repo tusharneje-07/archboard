@@ -4,12 +4,14 @@ import {
   addEdge,
   Background,
   BackgroundVariant,
+  MiniMap,
   ReactFlow,
   reconnectEdge,
   SelectionMode,
   useEdgesState,
   useNodesState,
   useReactFlow,
+  useViewport,
   ViewportPortal,
 } from "@xyflow/react";
 import {
@@ -34,6 +36,7 @@ import {
   Maximize2,
   Minimize2,
   Minus,
+  Map as MapIcon,
   MousePointer2,
   PanelRight,
   Plus,
@@ -42,6 +45,8 @@ import {
   Share2,
   Settings2,
   Trash2,
+  Undo2,
+  Redo2,
   Upload,
   X,
 } from "lucide-react";
@@ -604,6 +609,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
   const [snap] = useState(true);
   const [leftTab, setLeftTab] = useState<"layers" | "code">("layers");
   const [leftPanelOpen, setLeftPanelOpen] = useState(false);
+  const [miniMapOpen, setMiniMapOpen] = useState(false);
   const [activeTool, setActiveTool] = useState<CanvasTool>("select");
   const [pencilSettings, setPencilSettings] = useState<PencilSettings>({
     color: "#176b7d",
@@ -698,6 +704,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
   const [codeHighlightId, setCodeHighlightId] = useState("");
   const [_codeEditorReady, setCodeEditorReady] = useState(0);
   const reactFlow = useReactFlow();
+  const viewport = useViewport();
   const canvas = useRef<HTMLDivElement>(null);
   const assistantPopupControls = useAssistantPopupControls(canvas);
   const drawingGesture = useRef<DrawingGesture | null>(null);
@@ -754,7 +761,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       active = false;
     };
   }, [getAccessToken, isTrial, project.id, shareFormat, shareKey]);
-  useCanvasWheelNavigation(reactFlow, canvas, 0.5, 2);
+  useCanvasWheelNavigation(reactFlow, canvas, 0.2, 5);
   const codeEditorRef = useRef<Parameters<OnMount>[0] | null>(null);
   const codeDecorationRef = useRef<Array<string>>([]);
   const selectionStart = useRef<{ x: number; y: number } | null>(null);
@@ -3027,6 +3034,62 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
               pencilSettings={pencilSettings}
               onPencilSettingsChange={setPencilSettings}
             />
+            <div className="canvas-navigation-controls" role="toolbar" aria-label="Canvas navigation">
+              <div className="canvas-navigation-group">
+                <span className="canvas-zoom-value" aria-label={`Zoom ${Math.round(viewport.zoom * 100)} percent`}>
+                  {Math.round(viewport.zoom * 100)}%
+                </span>
+                <Button
+                  variant="bare"
+                  type="button"
+                  className={`canvas-navigation-button${miniMapOpen ? " active" : ""}`}
+                  aria-label={miniMapOpen ? "Hide canvas preview" : "Show canvas preview"}
+                  aria-pressed={miniMapOpen}
+                  title={miniMapOpen ? "Hide canvas preview" : "Show canvas preview"}
+                  onClick={() => setMiniMapOpen((open) => !open)}
+                >
+                  <MapIcon size={19} strokeWidth={1.8} />
+                </Button>
+              </div>
+              <div className="canvas-navigation-group canvas-history-buttons">
+                <Button
+                  variant="bare"
+                  type="button"
+                  className="canvas-navigation-button"
+                  aria-label="Undo"
+                  title="Undo"
+                  onClick={undoDiagram}
+                >
+                  <Undo2 size={19} strokeWidth={1.8} />
+                </Button>
+                <Button
+                  variant="bare"
+                  type="button"
+                  className="canvas-navigation-button"
+                  aria-label="Redo"
+                  title="Redo"
+                  onClick={redoDiagram}
+                >
+                  <Redo2 size={19} strokeWidth={1.8} />
+                </Button>
+              </div>
+            </div>
+            {miniMapOpen && (
+              <div className="canvas-mini-map" aria-label="Canvas preview">
+                <MiniMap
+                  className="canvas-mini-map-content"
+                  pannable
+                  zoomable
+                  offsetScale={0}
+                  nodeStrokeWidth={1.5}
+                  nodeColor={(node) => (node.type === "image" ? "#b8d9e1" : "#8bb7c3")}
+                  nodeStrokeColor="#527b89"
+                  maskColor="transparent"
+                  bgColor="#f7fafb"
+                  ariaLabel="Diagram overview"
+                />
+              </div>
+            )}
             <DrawingPreviewOverlay overlayRef={drawingPreviewRef} />
             {selectedLayoutNodes.length >= 2 && (
               <div
@@ -3208,6 +3271,8 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
               panOnDrag={activeTool === "hand" ? true : hasCoarsePointer ? false : [1]}
               panActivationKeyCode="Space"
               zoomOnScroll={false}
+              minZoom={0.2}
+              maxZoom={5}
               selectionOnDrag={activeTool === "select"}
               selectionMode={SelectionMode.Partial}
               multiSelectionKeyCode={["Control", "Meta"]}
