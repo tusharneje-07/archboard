@@ -7656,6 +7656,10 @@ textarea {
   background: #f5f8f8;
 }
 @media (max-width: 700px) {
+  .canvas-navigation-controls,
+  .canvas-mini-map {
+    display: none;
+  }
   body:has(.app-shell) {
     min-width: 0;
     width: 100%;
