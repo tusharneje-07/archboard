@@ -586,9 +586,16 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
   const assistantDraftRef = useRef("");
   const assistantMentionRef = useRef<((name: string) => void) | null>(null);
   const [assistantInitialInput, setAssistantInitialInput] = useState("");
-  const [selectedId, setSelectedId] = useState(
+  const [selectedId, setSelectedIdState] = useState(
     () => project.nodes.find((node) => node.selected)?.id ?? project.edges.find((edge) => edge.selected)?.id ?? "",
   );
+  const [labelShapeConfigurationTarget, setLabelShapeConfigurationTarget] = useState("");
+  const labelShapeConfigurationOpen =
+    labelShapeConfigurationTarget !== "" && labelShapeConfigurationTarget === selectedId;
+  const setSelectedId = useCallback((id: string) => {
+    setLabelShapeConfigurationTarget("");
+    setSelectedIdState(id);
+  }, []);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState(project.name);
   const [tab, setTab] = useState<InspectorTab>(readInspectorTab);
@@ -866,7 +873,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
         ),
       );
     },
-    [setNodes, setEdges],
+    [setNodes, setEdges, setSelectedId],
   );
   const clearCanvasSelection = useCallback(() => {
     setSelectedId("");
@@ -876,7 +883,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     setEdges((items) =>
       items.some((item) => item.selected) ? items.map((item) => ({ ...item, selected: false })) : items,
     );
-  }, [setEdges, setNodes]);
+  }, [setEdges, setNodes, setSelectedId]);
   const selectLayer = useCallback(
     (id: string, options: { toggle: boolean; range: boolean; order: Array<string> }) => {
       const selectedNow = new Set([
@@ -1206,7 +1213,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       );
       setSelectedId("");
     },
-    [snapshot, setNodes, setEdges],
+    [snapshot, setNodes, setEdges, setSelectedId],
   );
   const deleteSelected = useCallback(() => {
     const selectedNodes = nodes.filter((n) => n.selected || n.id === selectedId).map((n) => n.id);
@@ -1299,7 +1306,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     setEdges((items) => [...items.map((item) => ({ ...item, selected: false })), ...pastedEdges]);
     setSelectedId(pastedNodes[0]?.id ?? "");
     setContextMenu(null);
-  }, [snapshot, setNodes, setEdges, nodes, setContextMenu]);
+  }, [snapshot, setNodes, setEdges, nodes, setContextMenu, setSelectedId]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === "z") {
@@ -1393,10 +1400,14 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
   const selected = nodes.find((n) => n.id === selectedId);
   const selectedEdge = edges.find((e) => e.id === selectedId);
   const inspectorPopupVisible = Boolean(selected || selectedEdge);
+  const setLabelShapeConfigurationOpen = useCallback(
+    (isOpen: boolean) => setLabelShapeConfigurationTarget(isOpen ? selectedId : ""),
+    [selectedId],
+  );
   const availableTabs: [InspectorTab, ...Array<InspectorTab>] = selectedEdge
     ? ["connector"]
     : selected?.data.kind === "line"
-      ? ["connector", "appearance", "themes"]
+      ? ["connector", "appearance"]
       : ["text", "appearance", "themes"];
   const activeTab = availableTabs.includes(tab) ? tab : availableTabs[0];
   useEffect(() => {
@@ -1692,7 +1703,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       setSelectedId(id);
       return id;
     },
-    [setNodes, snapshot, frameAt, absolutePosition, arrangeFrame],
+    [setNodes, snapshot, frameAt, absolutePosition, arrangeFrame, setSelectedId],
   );
   const pasteImageIntoDiagram = useCallback(
     (image: UploadedImage) => {
@@ -1727,7 +1738,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       );
       setContextMenu(null);
     },
-    [addShape, nodes, reactFlow, selectedId, setNodes, snapshot, setContextMenu],
+    [addShape, nodes, reactFlow, selectedId, setNodes, snapshot, setContextMenu, setSelectedId],
   );
   useEffect(() => {
     const onPaste = (event: ClipboardEvent) => {
@@ -3280,19 +3291,21 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                   </h2>
                 </div>
               </div>
-              <div className="inspector-tabs [margin:23px_0_16px] flex [gap:15px]">
-                {availableTabs.map((t) => (
-                  <Button
-                    variant="bare"
-                    type="button"
-                    className={activeTab === t ? "active" : ""}
-                    key={t}
-                    onClick={() => setTab(t)}
-                  >
-                    {selected?.data.kind === "line" && t === "connector" ? "Text" : t}
-                  </Button>
-                ))}
-              </div>
+              {!labelShapeConfigurationOpen && (
+                <div className="inspector-tabs [margin:23px_0_16px] flex [gap:15px]">
+                  {availableTabs.map((t) => (
+                    <Button
+                      variant="bare"
+                      type="button"
+                      className={activeTab === t ? "active" : ""}
+                      key={t}
+                      onClick={() => setTab(t)}
+                    >
+                      {selected?.data.kind === "line" && t === "connector" ? "Text" : t}
+                    </Button>
+                  ))}
+                </div>
+              )}
               <div
                 className="inspector-scroll [min-height:0] flex-1 [scrollbar-width:none] [overflow-x:hidden] [overflow-y:auto] pb-2.5"
                 ref={inspectorScrollRef}
@@ -3317,15 +3330,22 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                 )}
                 {selected?.data.kind === "line" && !selectedEdge && activeTab === "connector" && (
                   <ConnectorPanel
+                    key={selectedId}
                     data={lineConnectorData(selected.data)}
                     update={(patch) => updateSelected(lineNodePatch(patch))}
                     includeLabelColors={false}
                     includeAppearance={false}
                     includeRouting={false}
+                    onConfigurationOpenChange={setLabelShapeConfigurationOpen}
                   />
                 )}
                 {selectedEdge && activeTab === "connector" && (
-                  <ConnectorPanel data={required(selectedEdge.data, "Missing edge data")} update={updateEdge} />
+                  <ConnectorPanel
+                    key={selectedId}
+                    data={required(selectedEdge.data, "Missing edge data")}
+                    update={updateEdge}
+                    onConfigurationOpenChange={setLabelShapeConfigurationOpen}
+                  />
                 )}
               </div>
               <Button

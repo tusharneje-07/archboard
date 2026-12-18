@@ -1,3 +1,4 @@
+import { DEFAULT_LABEL_APPEARANCE } from "./labelShapes";
 import type { EdgeData, NodeData } from "./types";
 
 export function lineConnectorData(data: NodeData): EdgeData {
@@ -10,17 +11,27 @@ export function lineConnectorData(data: NodeData): EdgeData {
     dash: data.lineDash ?? 6,
     gap: data.lineGap ?? 5,
     label: data.label,
-
-    labelColor: data.textColor,
-    labelFill: data.fill,
-    labelBorder: data.border,
-    labelBorderWidth: data.borderWidth,
-    labelRadius: data.radius,
-    labelPadding: data.padding,
-    labelFontFamily: data.fontFamily,
-    labelFontSize: data.fontSize,
-    labelFontWeight: data.fontWeight,
-    labelAlign: data.align,
+    ...DEFAULT_LABEL_APPEARANCE,
+    labelShape: data.lineLabelShape ?? DEFAULT_LABEL_APPEARANCE.labelShape,
+    labelColor: data.lineLabelColor ?? DEFAULT_LABEL_APPEARANCE.labelColor,
+    labelFill: data.lineLabelFill ?? DEFAULT_LABEL_APPEARANCE.labelFill,
+    labelFillOpacity: data.lineLabelFillOpacity,
+    labelBorder: data.lineLabelBorder ?? DEFAULT_LABEL_APPEARANCE.labelBorder,
+    labelBorderOpacity: data.lineLabelBorderOpacity,
+    labelTextOpacity: data.lineLabelTextOpacity,
+    labelBorderWidth: data.lineLabelBorderWidth ?? DEFAULT_LABEL_APPEARANCE.labelBorderWidth,
+    labelBorderStyle: data.lineLabelBorderStyle ?? "solid",
+    labelRadius: data.lineLabelRadius ?? DEFAULT_LABEL_APPEARANCE.labelRadius,
+    labelPadding: data.lineLabelPadding ?? DEFAULT_LABEL_APPEARANCE.labelPadding,
+    labelWidth: data.lineLabelWidth,
+    labelHeight: data.lineLabelHeight,
+    labelFontFamily: data.lineLabelFontFamily ?? DEFAULT_LABEL_APPEARANCE.labelFontFamily,
+    labelFontSize: data.lineLabelFontSize ?? DEFAULT_LABEL_APPEARANCE.labelFontSize,
+    labelFontWeight: data.lineLabelFontWeight ?? DEFAULT_LABEL_APPEARANCE.labelFontWeight,
+    labelAlign: data.lineLabelAlign ?? DEFAULT_LABEL_APPEARANCE.labelAlign,
+    labelImageUrl: data.lineLabelImageUrl,
+    labelImageFit: data.lineLabelImageFit ?? DEFAULT_LABEL_APPEARANCE.labelImageFit,
+    labelImageOpacity: data.lineLabelImageOpacity,
   };
   if (data.lineLabelDirection !== undefined) {
     result.labelDirection = data.lineLabelDirection;
@@ -57,41 +68,71 @@ export function lineNodePatch(patch: Partial<EdgeData>): Partial<NodeData> {
   if (patch.label !== undefined) {
     result.label = patch.label;
   }
+  if (patch.labelShape !== undefined) {
+    result.lineLabelShape = patch.labelShape;
+  }
+  if (patch.labelFillOpacity !== undefined) {
+    result.lineLabelFillOpacity = patch.labelFillOpacity;
+  }
+  if (patch.labelBorderOpacity !== undefined) {
+    result.lineLabelBorderOpacity = patch.labelBorderOpacity;
+  }
+  if (patch.labelTextOpacity !== undefined) {
+    result.lineLabelTextOpacity = patch.labelTextOpacity;
+  }
+  if (patch.labelBorderStyle !== undefined) {
+    result.lineLabelBorderStyle = patch.labelBorderStyle;
+  }
+  if (patch.labelImageUrl !== undefined) {
+    result.lineLabelImageUrl = patch.labelImageUrl;
+  }
+  if (patch.labelImageFit !== undefined) {
+    result.lineLabelImageFit = patch.labelImageFit;
+  }
+  if (patch.labelImageOpacity !== undefined) {
+    result.lineLabelImageOpacity = patch.labelImageOpacity;
+  }
   if (patch.labelDirection) {
     result.lineLabelDirection = patch.labelDirection;
   }
   if (patch.labelHtml !== undefined) {
     result.lineLabelHtml = patch.labelHtml;
   }
-  if (patch.labelColor) {
-    result.textColor = patch.labelColor;
+  if (patch.labelColor !== undefined) {
+    result.lineLabelColor = patch.labelColor;
   }
-  if (patch.labelFill) {
-    result.fill = patch.labelFill;
+  if (patch.labelFill !== undefined) {
+    result.lineLabelFill = patch.labelFill;
   }
-  if (patch.labelBorder) {
-    result.border = patch.labelBorder;
+  if (patch.labelBorder !== undefined) {
+    result.lineLabelBorder = patch.labelBorder;
   }
   if (patch.labelBorderWidth !== undefined) {
-    result.borderWidth = patch.labelBorderWidth;
+    result.lineLabelBorderWidth = patch.labelBorderWidth;
   }
   if (patch.labelRadius !== undefined) {
-    result.radius = patch.labelRadius;
+    result.lineLabelRadius = patch.labelRadius;
   }
   if (patch.labelPadding !== undefined) {
-    result.padding = patch.labelPadding;
+    result.lineLabelPadding = patch.labelPadding;
   }
-  if (patch.labelFontFamily) {
-    result.fontFamily = patch.labelFontFamily;
+  if (patch.labelWidth !== undefined) {
+    result.lineLabelWidth = patch.labelWidth;
+  }
+  if (patch.labelHeight !== undefined) {
+    result.lineLabelHeight = patch.labelHeight;
+  }
+  if (patch.labelFontFamily !== undefined) {
+    result.lineLabelFontFamily = patch.labelFontFamily;
   }
   if (patch.labelFontSize !== undefined) {
-    result.fontSize = patch.labelFontSize;
+    result.lineLabelFontSize = patch.labelFontSize;
   }
   if (patch.labelFontWeight !== undefined) {
-    result.fontWeight = patch.labelFontWeight;
+    result.lineLabelFontWeight = patch.labelFontWeight;
   }
-  if (patch.labelAlign) {
-    result.align = patch.labelAlign;
+  if (patch.labelAlign !== undefined) {
+    result.lineLabelAlign = patch.labelAlign;
   }
   return result;
 }

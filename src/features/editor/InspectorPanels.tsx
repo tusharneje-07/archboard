@@ -12,12 +12,13 @@ import {
   Grid3X3,
   Group,
   Maximize2,
+  Settings2,
   Upload,
   Waypoints,
   X,
 } from "lucide-react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from "react";
-import { cloneElement, isValidElement, lazy, memo, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
+import { lazy, memo, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
 import { Button } from "../../components/ui/Button";
@@ -29,21 +30,27 @@ import { Slider } from "../../components/ui/Slider";
 import { Text } from "../../components/ui/Text";
 import { Textarea } from "../../components/ui/Textarea";
 import { isError } from "../../lib/validation";
+import { ColorGradientPicker, gradientValues } from "./ColorGradientPicker";
+import { Field } from "./InspectorField";
+export { ColorGradientPicker } from "./ColorGradientPicker";
+export { Field } from "./InspectorField";
+export { ThemePanel } from "./ThemePanel";
 import { layerShapeIcons } from "../diagram/diagramShapes";
 import {
   connectionPointCount,
   connectionPointOptions,
   IMAGE_UPLOAD_PLACEHOLDER_URL,
   isOption,
-  themes,
   useInitialFocus,
 } from "../diagram/editorModel";
 import { imageUploadFromFile } from "../diagram/imageUpload";
-import type { EdgeData, NodeData, Theme } from "../diagram/types";
+import { DEFAULT_LABEL_APPEARANCE } from "../diagram/labelShapes";
+import type { EdgeData, NodeData } from "../diagram/types";
 import { useRenderedTheme } from "../themes/renderedColors";
 import { FontPicker } from "./FontPicker";
 import type { StoreIcon } from "./iconStore";
 import { iconCategories, iconManifest, inferIconCategory } from "./iconStore";
+import { LabelShapeConfiguration } from "./LabelShapeConfiguration";
 
 const cleanLabel = (value?: string) =>
   (value ?? "")
@@ -52,19 +59,6 @@ const cleanLabel = (value?: string) =>
     .trim();
 
 const MonacoEditor = lazy(() => import("@monaco-editor/react"));
-
-export function Field({ label, children }: { label: string; children: ReactNode }) {
-  const labelId = useId();
-  const control = isValidElement<{ "aria-labelledby"?: string }>(children)
-    ? cloneElement(children, { "aria-labelledby": labelId })
-    : children;
-  return (
-    <div className="field grid [min-width:0] gap-1.5 [font-size:10px] [color:#788e95]">
-      <span id={labelId}>{label}</span>
-      {control}
-    </div>
-  );
-}
 
 type FontWeightOption = { label: string; value: number };
 
@@ -116,124 +110,6 @@ function TypographyPicker({
           </Select>
         </Field>
       </div>
-    </div>
-  );
-}
-const gradientPattern = /^linear-gradient\((\d+(?:\.\d+)?)deg,\s*(#[\da-f]{6})\s+0%,\s*(#[\da-f]{6})\s+100%\)$/i;
-
-function gradientValues(value: string): { angle: number; end: string; start: string } | null {
-  const match = gradientPattern.exec(value);
-  if (!match) {
-    return null;
-  }
-  const [, angle, start, end] = match;
-  if (!angle || !start || !end) {
-    return null;
-  }
-  return { angle: Number(angle), end, start };
-}
-
-function makeGradient(angle: number, start: string, end: string): string {
-  return `linear-gradient(${angle}deg, ${start.toUpperCase()} 0%, ${end.toUpperCase()} 100%)`;
-}
-
-export function ColorGradientPicker({
-  value,
-  opacity = 100,
-  onChange,
-}: {
-  value: string;
-  opacity?: number;
-  onChange: (color: string, opacity: number) => void;
-}) {
-  const gradient = gradientValues(value);
-  const [angle, setAngle] = useState(gradient?.angle ?? 90);
-  const [end, setEnd] = useState(gradient?.end ?? "#4285A5");
-  const angleControlId = useId();
-  const angleValue = gradient?.angle ?? angle;
-  const start = gradient?.start ?? (value === "transparent" ? "#FFFFFF" : value);
-  const endColor = gradient?.end ?? end;
-  const isGradient = gradient !== null;
-
-  const updateGradient = (nextAngle: number, nextStart: string, nextEnd: string) => {
-    setAngle(nextAngle);
-    setEnd(nextEnd);
-    onChange(makeGradient(nextAngle, nextStart, nextEnd), opacity);
-  };
-
-  return (
-    <div className="color-gradient-picker grid gap-2">
-      <Segmented label="Color or gradient" className="segmented flex">
-        <Button
-          variant="bare"
-          type="button"
-          className={`color-gradient-choice${!isGradient ? " active" : ""}`}
-          aria-pressed={!isGradient}
-          onClick={() => onChange(start, opacity)}
-        >
-          Color
-        </Button>
-        <Button
-          variant="bare"
-          type="button"
-          className={`color-gradient-choice${isGradient ? " active" : ""}`}
-          aria-pressed={isGradient}
-          onClick={() => updateGradient(angleValue, start, endColor)}
-        >
-          Gradient
-        </Button>
-      </Segmented>
-      {isGradient ? (
-        <>
-          <div
-            className="color-gradient-preview"
-            style={{ background: makeGradient(gradient.angle, gradient.start, gradient.end) }}
-            aria-hidden="true"
-          />
-          <div className="color-gradient-stops grid [grid-template-columns:repeat(2,_minmax(0,_1fr))] gap-2">
-            <Field label="Start color">
-              <ColorPicker
-                value={gradient.start}
-                showValue
-                onChange={(color) => updateGradient(gradient.angle, color, gradient.end)}
-              />
-            </Field>
-            <Field label="End color">
-              <ColorPicker
-                value={gradient.end}
-                showValue
-                onChange={(color) => updateGradient(gradient.angle, gradient.start, color)}
-              />
-            </Field>
-          </div>
-          <div className="color-gradient-angle">
-            <label htmlFor={angleControlId}>Angle</label>
-            <Slider
-              id={angleControlId}
-              min="0"
-              max="360"
-              step="1"
-              value={gradient.angle}
-              onChange={(event) => updateGradient(Number(event.target.value), gradient.start, gradient.end)}
-            />
-            <div className="color-gradient-angle-value">
-              <Text
-                aria-label="Gradient angle"
-                type="number"
-                min="0"
-                max="360"
-                value={gradient.angle}
-                onChange={(event) =>
-                  updateGradient(Math.max(0, Math.min(360, Number(event.target.value))), gradient.start, gradient.end)
-                }
-              />
-              <span aria-hidden="true">°</span>
-            </div>
-          </div>
-        </>
-      ) : (
-        <ColorPicker value={value} opacity={opacity} onChange={onChange} />
-      )}
     </div>
   );
 }
@@ -1248,44 +1124,30 @@ export const AppearancePanel = memo(function AppearancePanel({
     </div>
   );
 });
-export const ThemePanel = memo(function ThemePanel({ apply }: { apply: (theme: Theme) => void }) {
-  return (
-    <div className="theme-grid grid [grid-template-columns:repeat(2,_1fr)] gap-1.5 [overflow-y:auto] pb-2.5">
-      {themes.map((t) => (
-        <Button
-          variant="bare"
-          type="button"
-          className="theme-swatch flex items-center [gap:7px] [padding:6px_4px] text-left hover:[background:#f1f7f8]"
-          key={t.name}
-          onClick={() => apply(t)}
-        >
-          <span
-            className={t.fill === "transparent" ? "is-transparent" : ""}
-            style={{
-              background: t.fill === "transparent" ? undefined : t.fill,
-              borderColor: t.border,
-              color: t.text,
-            }}
-          />
-          <small>{t.name}</small>
-        </Button>
-      ))}
-    </div>
-  );
-});
 export const ConnectorPanel = memo(function ConnectorPanel({
   data,
   update,
   includeLabelColors = true,
   includeAppearance = true,
   includeRouting = true,
+  onConfigurationOpenChange,
 }: {
   data: EdgeData;
   update: (p: Partial<EdgeData>) => void;
   includeLabelColors?: boolean;
   includeAppearance?: boolean;
   includeRouting?: boolean;
+  onConfigurationOpenChange: (isOpen: boolean) => void;
 }) {
+  const [shapeConfigurationOpen, setShapeConfigurationOpen] = useState(false);
+  const closeShapeConfiguration = () => {
+    setShapeConfigurationOpen(false);
+    onConfigurationOpenChange(false);
+  };
+  if (shapeConfigurationOpen) {
+    return <LabelShapeConfiguration data={data} update={update} onBack={closeShapeConfiguration} />;
+  }
+
   return (
     <div className="inspector-content grid [min-width:0] [scrollbar-width:none] gap-3.5 [overflow-x:hidden] [overflow-y:auto] pb-2.5">
       <div className="section-label">Content format</div>
@@ -1316,6 +1178,39 @@ export const ConnectorPanel = memo(function ConnectorPanel({
           onChange={(e) => update({ label: e.target.value })}
         />
       </Field>
+      <Field label="Label shape">
+        <Select
+          value={data.labelShape ?? DEFAULT_LABEL_APPEARANCE.labelShape}
+          onChange={(event) => {
+            const labelShape = event.target.value;
+            if (isOption(labelShape, "connector", "rectangle", "diamond", "circle", "image")) {
+              update({
+                labelShape,
+                labelRadius: labelShape === "connector" ? DEFAULT_LABEL_APPEARANCE.labelRadius : 0,
+              });
+            }
+          }}
+        >
+          <option value="connector">Default · Connector label</option>
+          <option value="rectangle">Rectangle</option>
+          <option value="diamond">Diamond</option>
+          <option value="circle">Circle</option>
+          <option value="image">Image</option>
+        </Select>
+      </Field>
+      {(data.labelShape ?? "connector") !== "connector" && (
+        <Button
+          variant="bare"
+          type="button"
+          className="content-expand-button inline-flex [min-height:32px] [width:100%] cursor-pointer items-center justify-center gap-1.5 [border-radius:var(--ui-radius)] [padding:7px_10px] [font-size:11px] font-semibold [color:#176b7d] [background:#f1f9fa] [border:1px_solid_#c4dfe2] hover:[border-color:#7db8c2] hover:[background:#e4f2f3] active:[transform:translateY(0.5px)]"
+          onClick={() => {
+            setShapeConfigurationOpen(true);
+            onConfigurationOpenChange(true);
+          }}
+        >
+          <Settings2 size={14} /> Configure {data.labelShape ?? "label"} shape
+        </Button>
+      )}
       <p className="helper [margin:-5px_0_0] [font-size:10px] [line-height:1.55] [color:#91a0a4]">
         Supports line breaks and sanitized HTML such as &lt;strong&gt;, &lt;em&gt;, lists, links and inline formatting.
       </p>
@@ -1441,7 +1336,7 @@ export const ConnectorPanel = memo(function ConnectorPanel({
                 type="number"
                 min="0"
                 max="24"
-                value={data.labelRadius ?? 0}
+                value={data.labelRadius ?? DEFAULT_LABEL_APPEARANCE.labelRadius}
                 onChange={(event) => update({ labelRadius: Math.max(0, +event.target.value) })}
               />
             </Field>

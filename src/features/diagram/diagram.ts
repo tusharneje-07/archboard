@@ -277,6 +277,22 @@ export function lintDiagram(diagram: Diagram): Array<string> {
       "along",
       "vertical",
     ]);
+    checkEnum(errors, `node ${label}`, "data.lineLabelShape", node.data.lineLabelShape, [
+      "connector",
+      "rectangle",
+      "diamond",
+      "circle",
+      "image",
+    ]);
+    checkEnum(errors, `node ${label}`, "data.lineLabelImageFit", node.data.lineLabelImageFit, [
+      "cover",
+      "contain",
+      "fill",
+    ]);
+    checkEnum(errors, `node ${label}`, "data.lineLabelBorderStyle", node.data.lineLabelBorderStyle, [
+      "solid",
+      "dashed",
+    ]);
     if (
       node.data.connectionPoints !== undefined &&
       (!isNumber(node.data.connectionPoints) || ![4, 8, 12, 16].includes(node.data.connectionPoints))
@@ -383,6 +399,15 @@ export function lintDiagram(diagram: Diagram): Array<string> {
         "vertical",
       ]);
       checkEnum(errors, `edge ${label}`, "data.labelAlign", edge.data.labelAlign, ["left", "center", "right"]);
+      checkEnum(errors, `edge ${label}`, "data.labelShape", edge.data.labelShape, [
+        "connector",
+        "rectangle",
+        "diamond",
+        "circle",
+        "image",
+      ]);
+      checkEnum(errors, `edge ${label}`, "data.labelImageFit", edge.data.labelImageFit, ["cover", "contain", "fill"]);
+      checkEnum(errors, `edge ${label}`, "data.labelBorderStyle", edge.data.labelBorderStyle, ["solid", "dashed"]);
       if (edge.data.stroke !== undefined && typeof edge.data.stroke !== "string") {
         errors.push(`edge ${label}: data.stroke must be a string.`);
       }

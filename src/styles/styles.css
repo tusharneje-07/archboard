@@ -3776,9 +3776,16 @@ h2 {
   min-width: 60px;
   min-height: 24px;
 }
-.diagram-node.line .node-copy {
+.diagram-node.line .line-label-box {
   position: relative;
   z-index: 1;
+  width: max-content;
+  box-sizing: border-box;
+}
+.diagram-node.line .line-label-content {
+  position: relative;
+  z-index: 1;
+  width: max-content;
 }
 .image-media img {
   display: block;

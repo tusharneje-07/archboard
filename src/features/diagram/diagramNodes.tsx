@@ -28,6 +28,9 @@ import {
 } from "./editorModel";
 import { imageUploadFromFile, withUploadedImage } from "./imageUpload";
 import { ImageUploadArea } from "./ImageUploadArea";
+import { LabelShapeArtwork } from "./LabelShapeArtwork";
+import { DEFAULT_LABEL_APPEARANCE, labelSurfaceStyle, labelTextStyle } from "./labelShapes";
+import { lineConnectorData } from "./lineData";
 import type { ConnectionSide, EdgeData, NodeData } from "./types";
 
 const connectionSidePosition = (side: ConnectionSide) =>
@@ -397,6 +400,32 @@ export const ShapeNode = memo(function ShapeNode({
       justifyContent: textJustifyContent,
     });
   }
+  const lineLabelData = data.kind === "line" ? lineConnectorData(data) : null;
+  const lineLabelFillSource = lineLabelData?.labelFill ?? DEFAULT_LABEL_APPEARANCE.labelFill;
+  const lineLabelFill = rgba(lineLabelFillSource, lineLabelData?.labelFillOpacity ?? 100);
+  const lineLabelBorderSource =
+    lineLabelData === null || theme === "export"
+      ? (lineLabelData?.labelBorder ?? DEFAULT_LABEL_APPEARANCE.labelBorder)
+      : renderedColor(lineLabelData.labelBorder ?? DEFAULT_LABEL_APPEARANCE.labelBorder, canvasColor, 1.7);
+  const lineLabelBorder = rgba(lineLabelBorderSource, lineLabelData?.labelBorderOpacity ?? 100);
+  const lineLabelAppearance =
+    lineLabelData === null
+      ? null
+      : {
+          ...lineLabelData,
+          labelFill: lineLabelFill,
+          labelBorder: lineLabelBorder,
+          labelColor: rgba(
+            theme === "export"
+              ? (lineLabelData.labelColor ?? DEFAULT_LABEL_APPEARANCE.labelColor)
+              : renderedColor(
+                  lineLabelData.labelColor ?? DEFAULT_LABEL_APPEARANCE.labelColor,
+                  lineLabelFillSource,
+                  theme === "dark" ? 7 : 4.5,
+                ),
+            lineLabelData.labelTextOpacity ?? 100,
+          ),
+        };
   return (
     <div
       className={`diagram-node relative flex [height:100%] [width:100%] items-center justify-center overflow-visible [line-height:1.35] [transition:box-shadow_0.12s] ${data.kind} ${data.kind === "image" ? "image-node gap-2.5" : ""} ${selected ? "is-selected" : ""}`}
@@ -515,36 +544,27 @@ export const ShapeNode = memo(function ShapeNode({
             ))}
         </div>
       )}
-      {data.kind === "line" && data.label && (
-        <NodeLabelEditor
-          value={data.label}
-          html={data.lineLabelHtml ?? false}
-          editing={editing}
-          label={`Label for ${data.kind}`}
-          className="line-label-box node-copy [width:max-content] [max-width:90%] [overflow-wrap:anywhere] [box-shadow:0_1px_3px_rgb(34_76_87_/_8%)]"
-          style={{
-            background: rgba(fill, data.fillOpacity),
-            borderColor: rgba(border, data.borderOpacity),
-            borderWidth: data.borderWidth,
-            borderStyle: data.borderStyle,
-            borderRadius: data.radius,
-            color: rgba(textColor, data.textOpacity),
-            fontFamily: data.fontFamily,
-            fontSize: data.fontSize,
-            fontWeight: data.fontWeight,
-            textAlign: data.align,
-            padding: `${data.labelPadding ?? data.padding}px`,
-            lineHeight: data.lineHeight ?? 1.35,
-            whiteSpace: data.wrapMode === "nowrap" ? "nowrap" : "pre-wrap",
-            overflowWrap: data.wrapMode === "break-word" ? "anywhere" : "normal",
-          }}
-          onCommit={(value) => {
-            useDiagram.getState().snapshot();
-            updateLabel(value);
-            useDiagram.getState().setEditingNodeId(null);
-          }}
-          onCancel={() => useDiagram.getState().setEditingNodeId(null)}
-        />
+      {data.kind === "line" && data.label && lineLabelAppearance && (
+        <div
+          className="line-label-box node-copy [box-shadow:0_1px_3px_rgb(34_76_87_/_8%)]"
+          style={{ ...labelSurfaceStyle(lineLabelAppearance), maxWidth: "90%" }}
+        >
+          <LabelShapeArtwork {...lineLabelAppearance} />
+          <NodeLabelEditor
+            value={data.label}
+            html={data.lineLabelHtml ?? false}
+            editing={editing}
+            label={`Label for ${data.kind}`}
+            className="line-label-content"
+            style={{ ...labelTextStyle(lineLabelAppearance), maxWidth: "100%" }}
+            onCommit={(value) => {
+              useDiagram.getState().snapshot();
+              updateLabel(value);
+              useDiagram.getState().setEditingNodeId(null);
+            }}
+            onCancel={() => useDiagram.getState().setEditingNodeId(null)}
+          />
+        </div>
       )}
       {data.kind === "diamond" && (
         <svg
@@ -716,15 +736,26 @@ export const SmartEdge = memo(function SmartEdge({
   const canvasColor = theme === "dark" ? "#171d20" : "#f7fafb";
   const stroke =
     theme === "export" ? (data?.stroke ?? "#27576b") : renderedColor(data?.stroke ?? "#27576b", canvasColor, 2.5);
-  const labelFill = data?.labelFill ?? "#ffffff";
-  const labelBorder =
+  const labelFillSource = data?.labelFill ?? "#ffffff";
+  const labelFill = rgba(labelFillSource, data?.labelFillOpacity ?? 100);
+  const labelBorder = rgba(
     theme === "export"
       ? (data?.labelBorder ?? "#c9d9dd")
-      : renderedColor(data?.labelBorder ?? "#c9d9dd", canvasColor, 1.7);
-  const labelText =
+      : renderedColor(data?.labelBorder ?? "#c9d9dd", canvasColor, 1.7),
+    data?.labelBorderOpacity ?? 100,
+  );
+  const labelText = rgba(
     theme === "export"
       ? (data?.labelColor ?? "#42606b")
-      : renderedColor(data?.labelColor ?? "#42606b", labelFill, theme === "dark" ? 7 : 4.5);
+      : renderedColor(data?.labelColor ?? "#42606b", labelFillSource, theme === "dark" ? 7 : 4.5),
+    data?.labelTextOpacity ?? 100,
+  );
+  const labelAppearance = {
+    ...(data ?? {}),
+    labelFill,
+    labelBorder,
+    labelColor: labelText,
+  };
 
   const sourceOutward = outward(sourcePosition);
   const targetOutward = outward(targetPosition);
@@ -862,23 +893,10 @@ export const SmartEdge = memo(function SmartEdge({
             className="edge-label nodrag nopan"
             data-edge-id={id}
             style={{
+              ...labelSurfaceStyle(labelAppearance),
               transform: `translate(-50%, -50%) translate(${labelX}px,${labelY}px) rotate(${labelAngle}deg)`,
-              color: labelText,
-              background: labelFill,
-              borderColor: labelBorder,
-              borderWidth: data?.labelBorderWidth ?? 1,
-              borderRadius: data?.labelRadius ?? 0,
-              padding: `${data?.labelPadding ?? 3}px ${Math.max(4, (data?.labelPadding ?? 3) + 3)}px`,
-              fontFamily: data?.labelFontFamily ?? "Google Sans",
-              fontSize: data?.labelFontSize ?? 10,
-              lineHeight: data?.labelLineHeight ?? 1.25,
               height: "auto",
               minHeight: "auto",
-              whiteSpace: "pre-wrap",
-              overflowWrap: "normal",
-              overflow: "hidden",
-              fontWeight: data?.labelFontWeight ?? 400,
-              textAlign: data?.labelAlign ?? "center",
             }}
             onDoubleClick={() => {
               const label = prompt("Connector label", data.label);
@@ -893,15 +911,8 @@ export const SmartEdge = memo(function SmartEdge({
               }
             }}
           >
-            <span
-              className="edge-label-text inline-block [width:max-content] [max-width:none] [line-height:1.25] [overflow-wrap:normal] whitespace-pre-wrap"
-              style={{
-                display: "inline-block",
-                width: "max-content",
-                maxWidth: "none",
-                lineHeight: data.labelLineHeight ?? 1.25,
-              }}
-            >
+            <LabelShapeArtwork {...labelAppearance} />
+            <span className="edge-label-text" style={labelTextStyle(labelAppearance)}>
               {data.labelHtml ? <RichLabel html={data.label} /> : data.label}
             </span>
           </Button>
