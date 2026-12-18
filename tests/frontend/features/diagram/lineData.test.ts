@@ -10,7 +10,7 @@ describe("line connector inspector mapping", () => {
       lineDashed: false,
       label: "",
       lineLabelHtml: false,
-      radius: 0,
+      lineLabelRadius: 0,
     });
     expect(lineNodePatch({})).toEqual({});
   });
@@ -26,9 +26,9 @@ describe("line connector inspector mapping", () => {
     });
     expect(connector).not.toHaveProperty("labelDirection");
     expect(lineNodePatch(connector)).toMatchObject({
-      fontFamily: "DM Mono",
-      fontSize: 18,
-      fontWeight: 400,
+      lineLabelFontFamily: "DM Mono",
+      lineLabelFontSize: 18,
+      lineLabelFontWeight: 400,
       lineLabelHtml: false,
     });
   });
