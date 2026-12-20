@@ -9,6 +9,7 @@ export const skillVersionSchema = z.object({
   createdAt: z.number(),
   updatedAt: z.number(),
   publishedAt: z.number().nullable(),
+  publisherName: z.string().optional(),
 });
 
 export type SkillVersion = z.infer<typeof skillVersionSchema>;
