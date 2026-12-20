@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
+    "predev": "node scripts/sync-diagram-skill.mjs",
     "mcp:dev": "vpx scripts/mcp-local.ts",
     "chatgpt-helper": "node scripts/chatgpt-helper.mjs",
     "build": "pnpm run build:mcp-app && tsc -b && vp build",
+    "prebuild": "node scripts/sync-diagram-skill.mjs",
     "build:mcp-app": "node scripts/build-mcp-app.mjs",
     "lint": "vp lint",
     "lint:fix": "vp check --fix",

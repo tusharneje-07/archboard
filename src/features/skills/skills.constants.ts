@@ -6,13 +6,6 @@ export const SKILL_DOWNLOADS = [
     href: "/skills/archboard-diagram-0.0.2v.md",
     filename: "archboard-diagram-0.0.2v.md",
   },
-  {
-    version: "0.0.1v",
-    status: "Stable",
-    description: "The original Archboard diagram JSON contract and generation guidance.",
-    href: "/skills/archboard-diagram-0.0.1v.md",
-    filename: "archboard-diagram-0.0.1v.md",
-  },
 ] as const;
 
 export type SkillDownload = (typeof SKILL_DOWNLOADS)[number];

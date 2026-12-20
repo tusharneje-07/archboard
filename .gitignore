@@ -9,3 +9,5 @@ dev.db
 .logger.log
 .vitest/
 .vercel/
+/public/SKILL.md
+/public/skills/archboard-diagram-0.0.2v.md
