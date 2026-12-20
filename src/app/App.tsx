@@ -6,6 +6,7 @@ import { Button } from "../components/ui/Button";
 import { useAppAuth } from "../features/auth/useAppAuth";
 import type { Project } from "../features/diagram/types";
 import { BrandMark } from "../features/projects/BrandMark";
+import type { ProjectSaveOptions } from "../features/projects/latestProjectSave";
 import { listRemoteProjects, saveRemoteProject } from "../features/projects/project-api";
 import {
   clearLegacySharedProjectStorage,
@@ -170,14 +171,14 @@ function App() {
     void signOut();
   }, [signOut, user?.id]);
   const syncProjectToRemote = useCallback(
-    async (project: Project, signal: AbortSignal) => {
+    async (project: Project, signal: AbortSignal, options: ProjectSaveOptions) => {
       if (!user && !isDev) {
         return;
       }
       await saveRemoteProject(
         getAccessToken,
         { ...compressProject(project), workspaceId: readWorkspaces().membership[project.id] ?? null },
-        { signal },
+        { signal, ...options },
       );
     },
     [getAccessToken, user, isDev],

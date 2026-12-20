@@ -12,6 +12,13 @@ afterEach(() => {
 });
 
 describe("project request lifecycle", () => {
+  it("forwards the keepalive option to fetch", async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+    vi.stubGlobal("fetch", fetch);
+    await authenticatedProjectRequest(responseSchema, getToken, "/api/projects", { method: "POST", keepalive: true });
+    expect(fetch.mock.calls[0]?.[1]).toMatchObject({ keepalive: true, method: "POST" });
+  });
+
   it("does not start a fetch when the caller is already cancelled", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);

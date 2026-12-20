@@ -21,6 +21,25 @@ function deferred() {
 }
 
 describe("latest project save", () => {
+  it("lets a best-effort keepalive flush finish after the session closes", async () => {
+    const started = deferred();
+    const finish = deferred();
+    let signal: AbortSignal | undefined;
+    let keepalive = false;
+    const session = createLatestProjectSave<number>(async (_revision, uploadSignal, options) => {
+      signal = uploadSignal;
+      keepalive = options.keepalive === true;
+      started.complete();
+      await finish.promise;
+    }, vi.fn());
+    session.flushKeepalive(1);
+    await started.promise;
+    await session.close();
+    expect(keepalive).toBe(true);
+    expect(signal?.aborted).toBe(false);
+    finish.complete();
+  });
+
   it("interrupts the active upload before saving only the newest pending snapshot", async () => {
     const firstStarted = deferred();
     const lastSaved = deferred();

@@ -57,6 +57,7 @@ import type { RefObject } from "react";
 import { z } from "zod";
 
 import { NounProjectAiIcon } from "@/components/ui/NounProjectAiIcon";
+import type { ProjectSaveOptions } from "@/features/projects/latestProjectSave";
 import { useProjectPersistence } from "@/features/projects/useProjectPersistence";
 
 import { logger } from "../../../scripts/logger.mjs";
@@ -446,7 +447,7 @@ function DrawingPreviewOverlay({ overlayRef }: { overlayRef: RefObject<DrawingPr
 type EditorProps = {
   project: Project;
   getAccessToken: () => Promise<string | null>;
-  syncProjectToRemote: (project: Project, signal: AbortSignal) => Promise<void>;
+  syncProjectToRemote: (project: Project, signal: AbortSignal, options: ProjectSaveOptions) => Promise<void>;
   isTrial: boolean;
   onSignIn: () => void;
 };
