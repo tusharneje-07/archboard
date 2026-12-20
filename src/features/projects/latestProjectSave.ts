@@ -84,6 +84,9 @@ export function createLatestProjectSave<T>(
   const worker = Effect.runFork(
     Effect.gen(function* () {
       const job = yield* Queue.take(queue);
+      if (job.revision !== revision) {
+        return;
+      }
       if (active) {
         yield* Fiber.interrupt(active);
       }

@@ -21,6 +21,27 @@ function deferred() {
 }
 
 describe("latest project save", () => {
+  it("does not let a stale queued publication abort the keepalive flush", async () => {
+    vi.useFakeTimers();
+    const finish = deferred();
+    let keepaliveSignal: AbortSignal | undefined;
+    const session = createLatestProjectSave<number>(async (_revision, signal, options) => {
+      if (options.keepalive) {
+        keepaliveSignal = signal;
+      }
+      await finish.promise;
+    }, vi.fn());
+    try {
+      session.submit(1);
+      session.flushKeepalive(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(keepaliveSignal?.aborted).toBe(false);
+    } finally {
+      await session.close();
+      finish.complete();
+    }
+  });
+
   it("lets a best-effort keepalive flush finish after the session closes", async () => {
     const started = deferred();
     const finish = deferred();
