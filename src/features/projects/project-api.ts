@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-import { logger } from "../../../scripts/logger.mjs";
-import { isError, metadataSchema } from "../../lib/validation";
+import { metadataSchema } from "../../lib/validation";
 export type CompressedProjectPayload = {
   codec: "deflate";
   data: string;
@@ -21,80 +20,11 @@ export const remoteProjectSchema = z.looseObject({
 export type RemoteProject = z.infer<typeof remoteProjectSchema>;
 
 export type ProjectLimitError = Error & { status: number; limit?: number; count?: number };
-type AccessTokenOptions = { forceRefresh?: boolean };
-type GetAccessToken = (options?: AccessTokenOptions) => Promise<string | null>;
+import { authenticatedProjectRequest } from "./projectRequest";
+import type { ProjectRequestOptions } from "./projectRequest";
+export { authenticatedProjectRequest } from "./projectRequest";
 
-export async function authenticatedProjectRequest<T>(
-  schema: z.ZodType<T>,
-  getAccessToken: GetAccessToken,
-  path: string,
-  init: RequestInit = {},
-): Promise<T> {
-  let token: string | null;
-  try {
-    token = await getAccessToken();
-  } catch (error) {
-    try {
-      token = await getAccessToken({ forceRefresh: true });
-    } catch {
-      throw Object.assign(
-        new Error(
-          `Authentication failed before project request: ${isError(error) ? error.message : "could not obtain access token"}`,
-        ),
-        { status: 401 },
-      );
-    }
-  }
-  if (!token) {
-    token = await getAccessToken({ forceRefresh: true }).catch(() => null);
-  }
-  if (!token) {
-    throw Object.assign(new Error("Authentication required: WorkOS returned no access token."), { status: 401 });
-  }
-
-  const request = async (accessToken: string) => {
-    const headers = new Headers(init.headers);
-    headers.set("Authorization", `Bearer ${accessToken}`);
-    logger.debug("[Archboard auth] project request", {
-      path,
-      tokenPresent: accessToken.length > 0,
-      tokenPrefix: accessToken.slice(0, 12),
-    });
-    if (init.body) {
-      headers.set("Content-Type", "application/json");
-    }
-    const response = await fetch(path, { ...init, headers });
-    const payload = metadataSchema.parse(
-      await response.json().catch(() => ({ ok: false, error: "Project server returned invalid data." })),
-    );
-    return { response, payload };
-  };
-
-  let result = await request(token);
-  if (result.response.status === 401) {
-    const refreshedToken = await getAccessToken({ forceRefresh: true }).catch(() => null);
-    if (refreshedToken) {
-      result = await request(refreshedToken);
-    }
-  }
-  const { response, payload } = result;
-  if (!response.ok) {
-    logger.error("[Archboard auth] project server response", { path, status: response.status, payload });
-    const serverError = typeof payload.error === "string" ? payload.error.trim() : "";
-    const error = Object.assign(
-      new Error(serverError || `Project server rejected ${path} (HTTP ${response.status}).`),
-      {
-        status: response.status,
-        limit: payload.limit,
-        count: payload.count,
-      },
-    );
-    throw error;
-  }
-  return schema.parse(payload);
-}
-
-export const listRemoteProjects = (getAccessToken: () => Promise<string | null>) =>
+export const listRemoteProjects = (getAccessToken: () => Promise<string | null>, options: ProjectRequestOptions = {}) =>
   authenticatedProjectRequest(
     z.looseObject({
       ok: z.literal(true),
@@ -104,14 +34,20 @@ export const listRemoteProjects = (getAccessToken: () => Promise<string | null>)
     }),
     getAccessToken,
     "/api/projects",
+    options,
   );
 
-export const saveRemoteProject = (getAccessToken: () => Promise<string | null>, project: RemoteProject) =>
+export const saveRemoteProject = (
+  getAccessToken: () => Promise<string | null>,
+  project: RemoteProject,
+  options: ProjectRequestOptions = {},
+) =>
   authenticatedProjectRequest(
     z.looseObject({ ok: z.literal(true), project: remoteProjectSchema }),
     getAccessToken,
     "/api/projects",
     {
+      ...options,
       method: "POST",
       body: JSON.stringify(project),
     },
