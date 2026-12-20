@@ -251,6 +251,9 @@ export function lintDiagram(diagram: Diagram): Array<string> {
     if (isNumber(styleHeight) && isNumber(dataHeight) && styleHeight !== dataHeight) {
       errors.push(`node ${label}: style.height ${styleHeight} must equal data.height ${dataHeight}.`);
     }
+    if (kind === "diamond" && isNumber(styleWidth) && isNumber(styleHeight) && styleWidth !== styleHeight) {
+      errors.push(`node ${label}: diamond width ${styleWidth} must equal height ${styleHeight}.`);
+    }
     checkEnum(errors, `node ${label}`, "data.borderStyle", node.data.borderStyle, ["solid", "dashed"]);
     checkEnum(errors, `node ${label}`, "data.align", node.data.align, ["left", "center", "right"]);
     checkEnum(errors, `node ${label}`, "data.vertical", node.data.vertical, ["top", "center", "bottom"]);
@@ -316,6 +319,9 @@ export function lintDiagram(diagram: Diagram): Array<string> {
     if (!parent) {
       errors.push(`node ${label}: parentId ${JSON.stringify(node.parentId)} does not exist.`);
       return;
+    }
+    if (parent.data?.kind !== "container") {
+      errors.push(`node ${label}: parentId ${JSON.stringify(node.parentId)} must reference a container node.`);
     }
     if (node.extent !== "parent") {
       errors.push(
@@ -415,13 +421,25 @@ export function lintDiagram(diagram: Diagram): Array<string> {
         errors.push(`edge ${label}: data.width must be a number.`);
       }
     }
-    if (edge.markerEnd !== null && edge.markerEnd !== undefined) {
-      const marker = isRecord(edge.markerEnd) ? edge.markerEnd : undefined;
-      if (!marker || marker.color !== edge.data?.stroke) {
-        errors.push(
-          `edge ${label}: markerEnd.color ${JSON.stringify(marker?.color)} must equal data.stroke ${JSON.stringify(edge.data?.stroke)}.`,
-        );
+    for (const field of ["markerStart", "markerEnd"] as const) {
+      const value = edge[field];
+      if (value === null || value === undefined) {
+        continue;
       }
+      const marker = isRecord(value) ? value : undefined;
+      if (!marker || marker.color !== edge.data?.stroke || marker.type !== "arrowclosed") {
+        errors.push(`edge ${label}: ${field} must be an arrowclosed marker matching data.stroke.`);
+      }
+    }
+    if (
+      edge.data?.arrow === "none" &&
+      ((edge.markerStart !== null && edge.markerStart !== undefined) ||
+        (edge.markerEnd !== null && edge.markerEnd !== undefined))
+    ) {
+      errors.push(`edge ${label}: arrow none cannot have marker metadata.`);
+    }
+    if (edge.data?.arrow === "single" && edge.markerStart !== null && edge.markerStart !== undefined) {
+      errors.push(`edge ${label}: arrow single cannot have markerStart.`);
     }
     const source = byId.get(edge.source);
     const target = byId.get(edge.target);

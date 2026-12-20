@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Diagram } from "../../../../src/features/diagram/diagram";
-import { applyDiagramPatch, readDiagram } from "../../../../src/features/diagram/diagram";
+import { applyDiagramPatch, lintDiagram, readDiagram } from "../../../../src/features/diagram/diagram";
 
 function exampleDiagram(): Diagram {
   return {
@@ -46,6 +46,45 @@ describe("readDiagram", () => {
 
     expect(readDiagram(input)).toStrictEqual(expected);
     expect(input).toStrictEqual(original);
+  });
+});
+
+describe("lintDiagram", () => {
+  it("rejects non-square diamonds", () => {
+    const diagram = exampleDiagram();
+    const [node] = diagram.nodes;
+    if (!node) {
+      throw new Error("Expected a node.");
+    }
+    node.data.kind = "diamond";
+    node.style = { width: 120, height: 60 };
+    node.data.width = 120;
+    node.data.height = 60;
+
+    expect(lintDiagram(diagram)).toContain("node client: diamond width 120 must equal height 60.");
+  });
+
+  it("rejects a parent that is not a container", () => {
+    const diagram = exampleDiagram();
+    const [client, api] = diagram.nodes;
+    if (!client || !api) {
+      throw new Error("Expected two nodes.");
+    }
+    api.parentId = client.id;
+    api.extent = "parent";
+
+    expect(lintDiagram(diagram)).toContain('node api: parentId "client" must reference a container node.');
+  });
+
+  it("rejects marker metadata that contradicts a single arrow", () => {
+    const diagram = exampleDiagram();
+    const [edge] = diagram.edges;
+    if (!edge) {
+      throw new Error("Expected an edge.");
+    }
+    edge.markerStart = { type: "arrowclosed", color: "#27576b" };
+
+    expect(lintDiagram(diagram)).toContain("edge client-api: arrow single cannot have markerStart.");
   });
 });
 
