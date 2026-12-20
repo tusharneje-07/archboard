@@ -18,12 +18,15 @@ import type { LucideIcon } from "lucide-react";
 import type { RefCallback } from "react";
 import { useEffect, useRef, useState } from "react";
 
+import type { ProjectSyncStatus } from "@/features/projects/projectSyncRetry";
+
 import { Button } from "../../components/ui/Button";
 import { ColorPicker } from "../../components/ui/ColorPicker";
 import { Segmented } from "../../components/ui/Segmented";
 import { Text } from "../../components/ui/Text";
 import { isDomNode, isElement } from "../../lib/dom";
 import type { CanvasGridStyle } from "./canvasPreferences";
+import { ProjectSyncIndicator } from "./ProjectSyncIndicator";
 
 type MenuAction = {
   run: () => void;
@@ -43,6 +46,7 @@ type RenameControls = {
 
 type WorkspaceMenuProps = {
   projectName: string;
+  syncStatus: ProjectSyncStatus;
   isTrial: boolean;
   rename: RenameControls;
   canvas: {
@@ -69,6 +73,7 @@ type WorkspaceMenuProps = {
 
 export function WorkspaceMenu({
   projectName,
+  syncStatus,
   isTrial,
   rename,
   canvas,
@@ -170,6 +175,7 @@ export function WorkspaceMenu({
               <Pencil size={16} strokeWidth={1.8} />
             </Button>
           )}
+          {!isTrial && <ProjectSyncIndicator status={syncStatus} />}
           {openMenu === "project" && (
             <div
               className="workspace-menu-popover workspace-menu-popover-project"

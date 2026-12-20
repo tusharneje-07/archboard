@@ -1155,7 +1155,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
   };
-  useProjectPersistence({ projectId: project.id, nodes, edges, setDiagram, syncProjectToRemote });
+  const syncStatus = useProjectPersistence({ projectId: project.id, nodes, edges, setDiagram, syncProjectToRemote });
   const deleteDiagramObjects = useCallback(
     (nodeIds: Array<string>, edgeIds: Array<string>) => {
       if (!nodeIds.length && !edgeIds.length) {
@@ -2709,6 +2709,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
         <div className="workspace-menu-dock">
           <WorkspaceMenu
             projectName={nameDraft}
+            syncStatus={syncStatus}
             isTrial={isTrial}
             rename={{
               editing: editingName,
