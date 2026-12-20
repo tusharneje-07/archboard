@@ -42,6 +42,42 @@ describe("latest project save", () => {
     }
   });
 
+  it("rechecks the revision after interrupting an upload", async () => {
+    const firstStarted = deferred();
+    const finish = deferred();
+    const revisions: Array<number> = [];
+    const session = createLatestProjectSave<number>(async (revision, signal, options) => {
+      revisions.push(revision);
+      if (revision === 1) {
+        firstStarted.complete();
+        await new Promise<void>((_resolve, reject) => {
+          signal.addEventListener(
+            "abort",
+            () => {
+              session.flushKeepalive(3);
+              reject(new Error("interrupted"));
+            },
+            { once: true },
+          );
+        });
+      }
+      if (options.keepalive) {
+        await finish.promise;
+      }
+    }, vi.fn());
+    try {
+      session.submit(1);
+      await firstStarted.promise;
+      session.submit(2);
+      await vi.waitFor(() => expect(revisions).toContain(3));
+      await Promise.resolve();
+      expect(revisions).not.toContain(2);
+    } finally {
+      await session.close();
+      finish.complete();
+    }
+  });
+
   it("lets a best-effort keepalive flush finish after the session closes", async () => {
     const started = deferred();
     const finish = deferred();
