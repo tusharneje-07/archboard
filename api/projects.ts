@@ -333,7 +333,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         `INSERT INTO projects(id,user_id,name,created_at,updated_at,presentation,node_count,compression_codec,compression_data,compression_original_size,workspace_id)
         VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,updated_at=excluded.updated_at,presentation=excluded.presentation,node_count=excluded.node_count,
          compression_codec=excluded.compression_codec,compression_data=excluded.compression_data,compression_original_size=excluded.compression_original_size,workspace_id=excluded.workspace_id
-        WHERE projects.user_id = excluded.user_id`,
+        WHERE projects.user_id = excluded.user_id AND projects.updated_at <= excluded.updated_at`,
         [
           project.id,
           auth.userId,
@@ -349,6 +349,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         ],
       );
       if (saved.rowsAffected === 0) {
+        const current = (await execute("SELECT user_id FROM projects WHERE id = ?", [project.id])).rows[0];
+        if (current?.user_id === auth.userId) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: "A newer project revision is already saved. Reload before saving.",
+          });
+        }
         return sendJson(res, 404, PROJECT_NOT_FOUND);
       }
       return sendJson(res, 200, { ok: true, project });
