@@ -100,19 +100,19 @@ describe("MCP Apps diagram resource", () => {
         "openai/outputTemplate": "ui://archboard/diagram.html",
       },
     });
-    expect(tool?.description).toContain("FIRST read the archboard://skill resource");
-    expect(tool?.description).toContain("FIRST call read_archboard_skill instead");
+    expect(tool?.description).toContain("FIRST read archboard://schema");
+    expect(tool?.description).toContain("FIRST call read_archboard_schema instead");
     expect(tool?.description).toContain("Do not call this tool until one of those reads succeeds");
-    expect(tool?.description).toContain("must be followed exactly");
+    expect(tool?.description).toContain("machine-readable contract");
   });
 
-  it("requires the skill resource before diagram generation", async () => {
+  it("requires the machine-readable schema before diagram generation", async () => {
     const response = await callMcp("initialize", 1);
     const result = z.looseObject({ instructions: z.string().optional() }).parse(response.result);
     expect(result.instructions).toContain(
-      "Before generating a diagram, read archboard://skill with resources/read when available",
+      "Before generating a diagram, read archboard://schema with resources/read when available",
     );
-    expect(result.instructions).toContain("If resources/read is unavailable, call read_archboard_skill first");
+    expect(result.instructions).toContain("If resources/read is unavailable, call read_archboard_schema first");
     expect(result.instructions).toContain("This read-first step is required");
     expect(result.instructions).toContain("Validation remains required");
     expect(result.instructions).toContain(
@@ -120,20 +120,20 @@ describe("MCP Apps diagram resource", () => {
     );
   });
 
-  it("exposes the skill as a tool for clients without resource reading", async () => {
+  it("exposes the schema as a tool for clients without resource reading", async () => {
     const response = await callMcp("tools/list", 2);
     const tools = z
       .looseObject({ tools: z.array(z.looseObject({ name: z.string(), description: z.string().optional() })) })
       .parse(response.result).tools;
-    const skillTool = tools.find((tool) => tool.name === "read_archboard_skill");
-    expect(skillTool?.description).toContain("Required first step");
+    const schemaTool = tools.find((tool) => tool.name === "read_archboard_schema");
+    expect(schemaTool?.description).toContain("Required first step");
 
     const read = await callMcp("tools/call", 3, {
-      name: "read_archboard_skill",
+      name: "read_archboard_schema",
       arguments: {},
     });
     expect(read.result).toMatchObject({
-      content: [{ type: "text", text: expect.stringContaining("# Archboard Diagram JSON Skill") }],
+      content: [{ type: "text", text: expect.stringContaining('"x-archboard"') }],
     });
   });
 

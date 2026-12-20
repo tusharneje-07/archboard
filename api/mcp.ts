@@ -170,25 +170,11 @@ const diagramSchema = z
   .object({ nodes: z.array(diagramNodeSchema).max(MAX_NODES), edges: z.array(diagramEdgeSchema).max(MAX_EDGES) })
   .strict();
 
-const serverInstructions = `You are connected to Archboard, a local-first system architecture diagram renderer and editor. Before generating a diagram, read archboard://skill with resources/read when available. If resources/read is unavailable, call read_archboard_skill first. This read-first step is required. Never call generate_architecture_diagram before one of these reads succeeds. Validation remains required.
+const serverInstructions = `You are connected to Archboard, a local-first architecture diagram renderer. Before generating a diagram, read archboard://schema with resources/read when available. If resources/read is unavailable, call read_archboard_schema first. This read-first step is required. Never call generate_architecture_diagram before one of these reads succeeds.
 
-Archboard supports architecture shapes, Frames, editable labels, themes, colors, opacity, four-sided handles, straight/orthogonal/free connectors, connector labels, dashed lines, images, icon URLs, layers, zoom/pan, presentation mode, JSON import/editing, and PNG/SVG/JPG/JSON export. The MCP renderer is a server-side artifact renderer and has a deliberately smaller, explicit contract.
+Create the exact {nodes, edges} JSON from the user's request. This server does not invent diagram content. Use mode: "validate" before rendering, repair every warning, and call the tool again. Strict validation is enabled by default. Validation remains required even when layout: "auto" is used.
 
-The connected MCP host/model must read archboard://skill or call read_archboard_skill, combine that contract with the user's prompt, create the exact {nodes, edges} JSON itself, and then call generate_architecture_diagram. This server never invents diagram JSON or stands in for the model. The tool accepts a complete diagram or a complete diagram plus incremental operations. It returns PNG by default, but strict validation is enabled by default: if any warning exists, the tool returns a repair report instead of a misleading image. Fix every warning and call the tool again. You may use mode: "validate" first for a cheap geometry-only pass.
-
-MCP renderer follows the complete SKILL.md diagram contract. It supports relative Frame children through parentId and extent, multiline labels, node styling, images, handles, semantic arrow direction, straight/orthogonal/free routes, connector labels, and marker metadata. Read archboard://skill or call read_archboard_skill before generating a diagram and preserve the complete diagram semantics. html labels are sanitized to plain SVG text by the artifact renderer.
-
-The diagram object is { nodes: [], edges: [] }. Every node has id, type: "shape", position {x,y}, style {width,height}, and data. data.kind is rectangle, rounded, ellipse, diamond, text, image, or container. data contains label, html, fill, border, textColor, borderWidth, borderStyle, radius, fontFamily, fontSize, fontWeight, align, vertical, padding, width, and height. Image nodes may also contain imageUrl, imagePosition (left/right/top/bottom/center), imageFit (contain/cover/fill), imageSize, imageOpacity, imageRadius, imageSource, imageAssetId, imageAssetSource, and imageAssetName.
-
-Edges have id, source, target, type: "smart", sourceHandle, targetHandle, and data. Source handles are top, bottom, left, right. Target handles are bottom-target, left-target, right-target; omit targetHandle for a top target. Edge data.route is straight, orthogonal, or free; data.arrow is none, single, or double; data.stroke, width, dashed, dash, gap, label, labelAt, labelDirection, and labelHtml control appearance. labelAt may be "source", "mid", "target", or a number from 0 to 1. Arrow direction is source -> target. single puts the arrow at target; double puts arrows at both ends.
-
-Use straight routes for clear direct relationships. Use orthogonal routes only when avoiding a node or following a deliberate grid lane. Use free routes for feedback, retry, error, and return loops. Do not use elbow routes for every edge. Labels are physical boxes; keep them short, use labelAt to move them into open space, and resolve every collision warning before rendering.
-
-Images and icons are optional. Do not add them unless the user explicitly requests images, logos, icons, thumbnails, or an icon is a stated requirement. If requested, use a stable HTTPS SVG or PNG imageUrl and retain a readable text label.
-
-layout: "auto" provides a deterministic lightweight DAG layout. Use layoutHints.rankDirection "LR" or "TB", optional clusterBy data key, and optional edgePriority. Manual coordinates remain the override when layout is "manual".
-
-Output options: format is png, jpg, svg, or json; mode is render or validate; strict defaults to true and blocks inaccurate output when warnings exist; filePath accepts a simple filename matching the output format on the local server only (hosted servers return the inline artifact); png_bytes: "base64" includes PNG bytes in the tool result.`;
+The schema defines fields, limits, handles, and arrow semantics. archboard://skill and read_archboard_skill provide optional layout and icon guidance. Output, layout, incremental operation, and file options are defined by the generate_architecture_diagram input schema.`;
 
 const inputSchema = z.object({
   diagram: z.union([
@@ -1316,8 +1302,7 @@ function createServerFactory(writeLocalArtifact?: LocalArtifactWriter) {
       "read_archboard_skill",
       {
         title: "Read Archboard skill",
-        description:
-          "Required first step before generating a diagram when the client cannot call resources/read. Returns the complete authoritative SKILL.md contract. Do not call generate_architecture_diagram before reading this tool result.",
+        description: "Returns optional layout and icon guidance from the canonical SKILL.md.",
         inputSchema: z.object({}),
       },
       async () => ({
@@ -1340,7 +1325,8 @@ function createServerFactory(writeLocalArtifact?: LocalArtifactWriter) {
       "read_archboard_schema",
       {
         title: "Read Archboard diagram schema",
-        description: "Returns the machine-readable renderer input contract and handle semantics.",
+        description:
+          "Required first step before generating a diagram when the client cannot call resources/read. Returns the machine-readable renderer input contract and handle semantics.",
         inputSchema: z.object({}),
       },
       async () => ({ content: [{ type: "text", text: loadDiagramContract() }] }),
@@ -1362,7 +1348,7 @@ function createServerFactory(writeLocalArtifact?: LocalArtifactWriter) {
       "generate_architecture_diagram",
       {
         description:
-          "FIRST read the archboard://skill resource. If resources/read is unavailable, FIRST call read_archboard_skill instead. Do not call this tool until one of those reads succeeds. The complete, authoritative SKILL.md contract must be followed exactly, including source/target handles, semantic source-to-target direction, marker behavior, and route geometry. Then validate, auto-layout, render, or incrementally edit an Archboard diagram. Strict validation is enabled by default and returns a repair report instead of an inaccurate image when nodes, labels, or routes overlap. Supports geometry, filePath, png_bytes: base64, labelAt, operations, and layout: auto.",
+          "FIRST read archboard://schema. If resources/read is unavailable, FIRST call read_archboard_schema instead. Do not call this tool until one of those reads succeeds. Follow the machine-readable contract, then validate, auto-layout, render, or incrementally edit an Archboard diagram. Strict validation is enabled by default and returns repair warnings instead of an inaccurate image.",
         inputSchema,
         _meta: {
           ui: { resourceUri: MCP_APP_RESOURCE_URI },
