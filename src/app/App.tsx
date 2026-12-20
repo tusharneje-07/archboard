@@ -170,14 +170,15 @@ function App() {
     void signOut();
   }, [signOut, user?.id]);
   const syncProjectToRemote = useCallback(
-    async (project: Project) => {
+    async (project: Project, signal: AbortSignal) => {
       if (!user && !isDev) {
         return;
       }
-      await saveRemoteProject(getAccessToken, {
-        ...compressProject(project),
-        workspaceId: readWorkspaces().membership[project.id] ?? null,
-      });
+      await saveRemoteProject(
+        getAccessToken,
+        { ...compressProject(project), workspaceId: readWorkspaces().membership[project.id] ?? null },
+        { signal },
+      );
     },
     [getAccessToken, user, isDev],
   );
