@@ -1,4 +1,4 @@
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { SkillEditorPanel } from "./SkillEditorPanel";
@@ -13,7 +13,7 @@ import {
 import type { GetSkillAccessToken } from "./skills-api";
 import { deleteLocalSkill, readLocalSkills, saveLocalSkill } from "./skills-storage";
 import type { SkillDraft, SkillVersion } from "./skills.model";
-import { CommunitySkillsSection, MySkillsSection } from "./SkillSections";
+import { ArchboardSkillsSection, CommunitySkillsSection, MySkillsSection } from "./SkillSections";
 
 type SkillLibraryPageProps = {
   isDev: boolean;
@@ -41,6 +41,7 @@ export function SkillLibraryPage({ isDev, user, getAccessToken, onSignIn }: Skil
   const [sourceSkill, setSourceSkill] = useState("");
   const [notice, setNotice] = useState("");
   const [isBusy, setIsBusy] = useState(false);
+  const [isCommunityLoading, setIsCommunityLoading] = useState(true);
 
   const loadSkills = useCallback(async () => {
     const [communityResult, owned] = await Promise.all([
@@ -56,10 +57,12 @@ export function SkillLibraryPage({ isDev, user, getAccessToken, onSignIn }: Skil
   }, [getAccessToken, isDev, user]);
 
   const refresh = useCallback(async () => {
+    setIsCommunityLoading(true);
     const { community, communityError, owned } = await loadSkills();
     setPublished(community);
     setSaved(owned);
     setNotice(communityError);
+    setIsCommunityLoading(false);
   }, [loadSkills]);
 
   useEffect(() => {
@@ -72,10 +75,12 @@ export function SkillLibraryPage({ isDev, user, getAccessToken, onSignIn }: Skil
         setPublished(community);
         setSaved(owned);
         setNotice(communityError);
+        setIsCommunityLoading(false);
       })
       .catch((error: unknown) => {
         if (isActive) {
           setNotice(error instanceof Error ? error.message : "Could not load your saved skills.");
+          setIsCommunityLoading(false);
         }
       });
     void fetch("/SKILL.md")
@@ -186,7 +191,7 @@ export function SkillLibraryPage({ isDev, user, getAccessToken, onSignIn }: Skil
   const savedFileCount = new Set(saved.map((skill) => skill.id)).size;
 
   return (
-    <main className="min-h-screen bg-[#f5f7f7] text-[#173746]">
+    <main className="min-h-screen overflow-y-auto bg-[#f5f7f7] text-[#173746]">
       <header className="flex min-h-[68px] items-center border-b border-[#dce5e7] bg-white px-6 sm:px-10">
         <a
           className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-[#176b7d] hover:bg-[#edf7f8]"
@@ -204,32 +209,16 @@ export function SkillLibraryPage({ isDev, user, getAccessToken, onSignIn }: Skil
           <p className="mt-4 max-w-2xl text-base leading-7 text-[#526a72]">
             Browse published skills, download versions, or create your own from the Archboard diagram skill.
           </p>
-          <button
-            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#176b7d] px-4 py-2 text-sm font-bold text-white hover:bg-[#0f596a]"
-            type="button"
-            onClick={beginNewSkill}
-          >
-            <Plus size={17} aria-hidden="true" /> Create a skill
-          </button>
           {notice && (
             <p className="mt-4 rounded-lg bg-[#edf7f8] p-3 text-sm text-[#315e68]" role="status">
               {notice}
             </p>
           )}
         </section>
-        {draft && (
-          <SkillEditorPanel
-            draft={draft}
-            isBusy={isBusy}
-            isHosted={Boolean(user && !isDev)}
-            savedFileCount={savedFileCount}
-            onChange={setDraft}
-            onClose={() => setDraft(null)}
-            onSave={() => void saveDraft()}
-          />
-        )}
+        <ArchboardSkillsSection onPreview={setPreviewSkill} />
         <CommunitySkillsSection
           published={published}
+          isLoading={isCommunityLoading}
           onDownload={downloadSkill}
           onPreview={setPreviewSkill}
           onUseAsStartingPoint={startFromPublished}
@@ -245,6 +234,20 @@ export function SkillLibraryPage({ isDev, user, getAccessToken, onSignIn }: Skil
           onPreview={setPreviewSkill}
           onPublish={(skill) => void publishVersion(skill)}
           onSignIn={onSignIn}
+          onCreate={beginNewSkill}
+          editor={
+            draft ? (
+              <SkillEditorPanel
+                draft={draft}
+                isBusy={isBusy}
+                isHosted={Boolean(user && !isDev)}
+                savedFileCount={savedFileCount}
+                onChange={setDraft}
+                onClose={() => setDraft(null)}
+                onSave={() => void saveDraft()}
+              />
+            ) : null
+          }
         />
         <aside className="mt-10 rounded-2xl border border-[#cfe2e5] bg-[#edf7f8] p-6">
           <h2 className="text-lg font-bold">Specialized skills are planned</h2>

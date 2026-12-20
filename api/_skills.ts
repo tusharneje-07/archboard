@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { errorStatus, isError } from "../src/lib/validation.js";
 import { requestChunks } from "./_request-stream.js";
-import { execute, row, rows } from "./db.js";
+import { execute, row } from "./db.js";
 import { isDev } from "./env.js";
 import type { ApiRequest, ApiResponse } from "./projects.js";
 
@@ -76,6 +76,11 @@ function presentSkill(skill: SkillRow) {
   };
 }
 
+function publisherDisplayName(email: string | null) {
+  const localPart = email?.split("@")[0]?.trim();
+  return localPart || "Archboard community member";
+}
+
 async function listSkills(userId: string | null) {
   const result = userId
     ? await execute(
@@ -84,10 +89,22 @@ async function listSkills(userId: string | null) {
         [userId],
       )
     : await execute(
-        `SELECT skill_id, version, name, description, content, created_at, updated_at, published_at
-         FROM user_skills WHERE published_at IS NOT NULL ORDER BY published_at DESC, name COLLATE NOCASE`,
+        `SELECT user_skills.skill_id, user_skills.version, user_skills.name, user_skills.description,
+                user_skills.content, user_skills.created_at, user_skills.updated_at, user_skills.published_at,
+                users.email AS publisher_email
+         FROM user_skills LEFT JOIN users ON users.id = user_skills.user_id
+         WHERE user_skills.published_at IS NOT NULL ORDER BY user_skills.published_at DESC, user_skills.name COLLATE NOCASE`,
       );
-  return rows(skillRowSchema, result.rows).map(presentSkill);
+  return result.rows.map((value) => {
+    if (userId) {
+      return presentSkill(skillRowSchema.parse(value));
+    }
+    const publicSkill = z.object({ publisher_email: z.string().nullable() }).passthrough().parse(value);
+    return {
+      ...presentSkill(skillRowSchema.parse(value)),
+      publisherName: publisherDisplayName(publicSkill.publisher_email),
+    };
+  });
 }
 
 async function saveSkill(userId: string, input: z.infer<typeof saveSkillSchema>) {

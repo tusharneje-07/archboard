@@ -84,6 +84,7 @@ body:has(.auth-shell),
 body:has(.app-error),
 body:has(.root-entry),
 body:has(.profile-page),
+body:has(#skill-library-title),
 body:has(.presentation-shell),
 body:has(.project-home) {
   min-width: 0;
