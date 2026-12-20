@@ -11,7 +11,7 @@ import { JsonlStorage } from "@earendil-works/pi-durable/storage/jsonl";
 import { z } from "zod";
 
 import { logger } from "../../../scripts/logger.mjs";
-import diagramSkill from "../../../SKILL.md?raw";
+import { loadDiagramContract } from "../../lib/diagramContract";
 import type { Metadata } from "../../lib/validation";
 import { isRecord, metadataSchema } from "../../lib/validation";
 import type { AssistantProvider } from "../projects/projectStorage";
@@ -232,9 +232,9 @@ Use read_diagram before edits and edit_diagram for every change. Use exact IDs r
 
 Use look_diagram to inspect geometry. When matching a reference, iterate until edits pass, rendererLint reports no text overflow, and the render matches. Preserve intended content and connections, work only on the open diagram, and report unresolved differences plainly.
 
-The canonical diagram guidance follows. Its standalone JSON-only output rule applies only to requested import files; interactive work uses Archboard tools.
+The renderer JSON Schema follows.
 
-${diagramSkill.trim()}`;
+${loadDiagramContract()}`;
 
 function createDiagramExtension(projectName: string, dispatch: AssistantToolAction) {
   const invoke = (name: AssistantToolName) => async (args: Metadata) => textResult(await dispatch(name, args));

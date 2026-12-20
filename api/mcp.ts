@@ -8,6 +8,17 @@ import sharp from "sharp";
 import { z } from "zod";
 
 import { ensureBundledFonts } from "../scripts/mcp-fonts.js";
+import {
+  diagramSchema,
+  diagramNodeSchema,
+  diagramEdgeSchema,
+  MAX_NODES,
+  MAX_EDGES,
+  sourceHandles,
+  targetHandles,
+  loadDiagramContract,
+  generatedDiagramSkill,
+} from "../src/lib/diagramContract.js";
 import type { Metadata } from "../src/lib/validation.js";
 import { isError, isRecord } from "../src/lib/validation.js";
 
@@ -49,8 +60,6 @@ type ToolContent =
       resource: { uri: string; mimeType: string; text: string } | { uri: string; mimeType: string; blob: string };
     };
 
-const MAX_NODES = 200;
-const MAX_EDGES = 400;
 const MAX_OPERATIONS = 100;
 const MAX_DIAGRAM_STRING_BYTES = 512 * 1024;
 const MAX_REQUEST_BODY_BYTES = 1024 * 1024;
@@ -58,123 +67,16 @@ const MAX_RASTER_AXIS = 4096;
 const MAX_RASTER_PIXELS = 8_000_000;
 const MAX_VECTOR_AXIS = 16_384;
 const MAX_VECTOR_PIXELS = 64_000_000;
-const MAX_COORDINATE = 1_000_000;
-const MAX_NODE_DIMENSION = 1_000_000;
 const MAX_WARNINGS = 500;
 const MAX_FILENAME_LENGTH = 128;
 const MAX_RASTER_SCALE = 4;
 const MCP_APP_RESOURCE_URI = "ui://archboard/diagram.html";
-const finiteNumber = z.number().finite();
-const coordinateNumber = finiteNumber.min(-MAX_COORDINATE).max(MAX_COORDINATE);
-const positiveNumber = finiteNumber.positive().max(MAX_NODE_DIMENSION);
-const imageUrl = z
-  .string()
-  .url()
-  .refine((value) => {
-    const parsed = new URL(value);
-    return parsed.protocol === "https:" && parsed.username === "" && parsed.password === "" && parsed.hostname !== "";
-  }, "imageUrl must be an absolute HTTPS URL without credentials.");
-const markerSchema = z
-  .object({
-    type: z.string().min(1),
-    color: z.string().optional(),
-    width: positiveNumber.optional(),
-    height: positiveNumber.optional(),
-  })
-  .strict();
-const nodeDataSchema = z
-  .object({
-    kind: z.enum(["rectangle", "rounded", "ellipse", "diamond", "text", "image", "container"]),
-    label: z.string().optional(),
-    html: z.boolean().optional(),
-    fill: z.string().optional(),
-    border: z.string().optional(),
-    textColor: z.string().optional(),
-    borderWidth: finiteNumber.optional(),
-    borderStyle: z.string().optional(),
-    dashLength: finiteNumber.optional(),
-    dashGap: finiteNumber.optional(),
-    fillOpacity: finiteNumber.optional(),
-    borderOpacity: finiteNumber.optional(),
-    textOpacity: finiteNumber.optional(),
-    radius: finiteNumber.optional(),
-    fontFamily: z.string().optional(),
-    fontSize: finiteNumber.optional(),
-    fontWeight: finiteNumber.optional(),
-    align: z.string().optional(),
-    vertical: z.string().optional(),
-    padding: finiteNumber.optional(),
-    paddingX: finiteNumber.optional(),
-    paddingY: finiteNumber.optional(),
-    clipContent: z.boolean().optional(),
-    layout: z.string().optional(),
-    width: positiveNumber.optional(),
-    height: positiveNumber.optional(),
-    imageUrl: imageUrl.optional(),
-    imagePosition: z.string().optional(),
-    imageFit: z.string().optional(),
-    imageSize: positiveNumber.optional(),
-    imageOpacity: finiteNumber.optional(),
-    imageRadius: finiteNumber.optional(),
-    imageSource: z.string().optional(),
-    imageAssetId: z.string().optional(),
-    imageAssetSource: z.string().optional(),
-    imageAssetName: z.string().optional(),
-  })
-  .passthrough();
-const diagramNodeSchema = z
-  .object({
-    id: z.string().min(1),
-    type: z.literal("shape"),
-    position: z.object({ x: coordinateNumber, y: coordinateNumber }).strict(),
-    parentId: z.string().optional(),
-    extent: z.string().optional(),
-    style: z.object({ width: positiveNumber, height: positiveNumber }).strict(),
-    zIndex: finiteNumber.optional(),
-    data: nodeDataSchema,
-    handles: z.array(z.unknown()).optional(),
-  })
-  .strict();
-const edgeDataSchema = z
-  .object({
-    route: z.enum(["straight", "orthogonal", "free"]).optional(),
-    arrow: z.enum(["none", "single", "double"]).optional(),
-    stroke: z.string().optional(),
-    width: positiveNumber.optional(),
-    dashed: z.boolean().optional(),
-    dash: finiteNumber.optional(),
-    gap: finiteNumber.optional(),
-    label: z.string().optional(),
-    labelAt: z.union([z.enum(["source", "mid", "target"]), finiteNumber]).optional(),
-    labelDirection: z.string().optional(),
-    labelHtml: z.boolean().optional(),
-    labelFontFamily: z.string().optional(),
-    labelFontSize: finiteNumber.optional(),
-    labelFontWeight: finiteNumber.optional(),
-  })
-  .passthrough();
-const diagramEdgeSchema = z
-  .object({
-    id: z.string().min(1),
-    source: z.string().min(1),
-    target: z.string().min(1),
-    type: z.literal("smart"),
-    sourceHandle: z.enum(["top", "bottom", "left", "right"]).optional(),
-    targetHandle: z.enum(["bottom-target", "left-target", "right-target"]).optional(),
-    markerStart: markerSchema.optional(),
-    markerEnd: markerSchema.optional(),
-    data: edgeDataSchema,
-  })
-  .strict();
-const diagramSchema = z
-  .object({ nodes: z.array(diagramNodeSchema).max(MAX_NODES), edges: z.array(diagramEdgeSchema).max(MAX_EDGES) })
-  .strict();
 
 const serverInstructions = `You are connected to Archboard, a local-first architecture diagram renderer. Before generating a diagram, read archboard://schema with resources/read when available. If resources/read is unavailable, call read_archboard_schema first. This read-first step is required. Never call generate_architecture_diagram before one of these reads succeeds.
 
 Create the exact {nodes, edges} JSON from the user's request. This server does not invent diagram content. Use mode: "validate" before rendering, repair every warning, and call the tool again. Strict validation is enabled by default. Validation remains required even when layout: "auto" is used.
 
-The schema defines fields, limits, handles, and arrow semantics. archboard://skill and read_archboard_skill provide optional layout and icon guidance. Output, layout, incremental operation, and file options are defined by the generate_architecture_diagram input schema.`;
+The schema defines fields, limits, handles, and arrow semantics. Output, layout, incremental operation, and file options are defined by the generate_architecture_diagram input schema.`;
 
 const inputSchema = z.object({
   diagram: z.union([
@@ -295,8 +197,6 @@ const supportedEdgeDataFields = new Set([
   "labelFontSize",
   "labelFontWeight",
 ]);
-const sourceHandles = new Set(["top", "bottom", "left", "right"]);
-const targetHandles = new Set(["bottom-target", "left-target", "right-target"]);
 
 const numberValue = (value: unknown, fallback: number) =>
   typeof value === "number" && Number.isFinite(value) ? value : fallback;
@@ -390,7 +290,7 @@ function normalizeDiagram(value: unknown): Diagram {
         path: issue.path.length ? issue.path.map(String).join(".") : "diagram",
         message: issue.message,
         repair:
-          "Read archboard://skill, provide the required field with the documented type, and fix the reported path.",
+          "Read archboard://schema, provide the required field with the documented type, and fix the reported path.",
       })),
     );
   }
@@ -1067,7 +967,7 @@ export async function renderArchitectureDiagram(
           path: issue.path.length ? issue.path.map(String).join(".") : "input",
           message: issue.message,
           repair:
-            "Provide valid tool arguments, read archboard://skill for the diagram contract, and fix the reported path.",
+            "Provide valid tool arguments, read archboard://schema for the diagram contract, and fix the reported path.",
         })),
       );
     }
@@ -1182,7 +1082,7 @@ export async function renderArchitectureDiagram(
             valid: false,
             message: error.message,
             issues: error.issues,
-            repair: "Read archboard://skill, repair the diagram contract, and retry.",
+            repair: "Read archboard://schema, repair the diagram contract, and retry.",
           }),
         ],
       };
@@ -1232,36 +1132,10 @@ function jsonText(value: Metadata) {
   return { type: "text" as const, text: JSON.stringify(value, null, 2) };
 }
 
-export function loadDiagramContract(): string {
-  return JSON.stringify(
-    {
-      $schema: "https://json-schema.org/draft/2020-12/schema",
-      ...z.toJSONSchema(diagramSchema),
-      "x-archboard": {
-        arrowDirection: "source-to-target",
-        defaultTargetHandle: "top",
-        sourceHandles: [...sourceHandles],
-        targetHandles: [...targetHandles],
-      },
-    },
-    null,
-    2,
-  );
-}
+export { loadDiagramContract } from "../src/lib/diagramContract.js";
 
 export async function loadCanonicalSkill(): Promise<string> {
-  const skillFileCandidates = [resolve(import.meta.dirname, "..", "SKILL.md")];
-  const failures: Array<string> = [];
-  for (const filename of skillFileCandidates) {
-    try {
-      return await readFile(filename, "utf8");
-    } catch (error) {
-      failures.push(`${filename}: ${isError(error) ? error.message : "read failed"}`);
-    }
-  }
-  throw new Error(
-    `MCP resource archboard://skill is unavailable: canonical SKILL.md could not be loaded. ${failures.join("; ")}`,
-  );
+  return generatedDiagramSkill();
 }
 
 async function loadDiagramApp(): Promise<string> {
@@ -1289,8 +1163,8 @@ function createServerFactory(writeLocalArtifact?: LocalArtifactWriter) {
       "archboard-skill",
       "archboard://skill",
       {
-        title: "Canonical Archboard SKILL.md",
-        description: "The authoritative Archboard diagram-generation contract. Read this before generating a diagram.",
+        title: "Generated Archboard diagram contract",
+        description: "Generated compatibility view of archboard://schema.",
         mimeType: "text/markdown",
       },
       async (uri) => {
@@ -1302,7 +1176,7 @@ function createServerFactory(writeLocalArtifact?: LocalArtifactWriter) {
       "read_archboard_skill",
       {
         title: "Read Archboard skill",
-        description: "Returns optional layout and icon guidance from the canonical SKILL.md.",
+        description: "Returns a generated compatibility view of the diagram JSON Schema.",
         inputSchema: z.object({}),
       },
       async () => ({

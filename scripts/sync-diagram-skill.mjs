@@ -1,7 +1,10 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
+
+import { generatedDiagramSkill } from "../src/lib/diagramContract.ts";
 
 await mkdir("public/skills", { recursive: true });
+const content = generatedDiagramSkill();
 await Promise.all([
-  copyFile("SKILL.md", "public/SKILL.md"),
-  copyFile("SKILL.md", "public/skills/archboard-diagram-0.0.2v.md"),
+  writeFile("public/SKILL.md", content),
+  writeFile("public/skills/archboard-diagram-0.0.2v.md", content),
 ]);

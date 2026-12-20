@@ -13,7 +13,7 @@ Archboard is designed for engineers, teams, and coding agents who need dense tec
 
 The local development mode is the primary focus of this README. Projects and editor state are available locally through browser storage and the development database, making it easy to build and test diagrams without external service configuration.
 
-Agent-generated diagrams are a first-class workflow. [`SKILL.md`](SKILL.md) contains the generation guidance, and the MCP `archboard://schema` resource publishes the executable JSON contract. The editor and MCP renderer validate every artifact against their respective schemas and linters.
+Agent-generated diagrams are a first-class workflow. The MCP `archboard://schema` resource publishes the executable JSON contract. The editor and MCP renderer validate every artifact against their respective schemas and linters.
 
 ## 03. Features
 
@@ -26,7 +26,7 @@ Agent-generated diagrams are a first-class workflow. [`SKILL.md`](SKILL.md) cont
 - JSON import/export, editable diagram JSON, PNG/SVG export, clipboard PNG copy, undo/redo, and keyboard editing actions.
 - Presentation mode with persisted project dimensions and optional live presentation sharing.
 - Local project persistence, workspace management, project sharing, and presentation views.
-- Agent-first diagram generation through the canonical `SKILL.md` contract and the MCP `archboard://skill` resource.
+- Agent-first diagram generation through the MCP `archboard://schema` resource.
 - An unauthenticated MCP endpoint for validating and rendering architecture diagrams as PNG, JPG, SVG, or JSON artifacts.
 - MCP Apps support for inline diagram viewing in compatible ChatGPT/MCP hosts, with a `Download PNG` control; the tool still returns its raw PNG image content for clients without an inline app surface.
 
@@ -69,7 +69,7 @@ Open the local URL printed by Vite, normally `http://localhost:5173`.
 
 ### Agent-first diagram workflow
 
-Agents can read [`SKILL.md`](SKILL.md) for generation guidance. MCP clients can read `archboard://schema`, or call `read_archboard_schema`, for the machine-readable node, edge, handle, and arrow contract. Strict validation returns repair warnings instead of rendering inaccurate geometry. Compatible MCP Apps hosts display the returned PNG through `ui://archboard/diagram.html`; other clients receive the raw image.
+MCP clients can read `archboard://schema`, or call `read_archboard_schema`, for the machine-readable node, edge, handle, and arrow contract. Strict validation returns repair warnings instead of rendering inaccurate geometry. Compatible MCP Apps hosts display the returned PNG through `ui://archboard/diagram.html`; other clients receive the raw image.
 
 Run the local MCP renderer separately when an MCP client needs a local endpoint:
 
@@ -102,8 +102,7 @@ archboard/
 │   └── styles/                  # Application styles and fonts
 ├── tests/                       # API and MCP tests
 ├── .github/workflows/ci.yml     # GitHub Actions verification workflow
-├── vite.config.ts               # Vite+ lint/format, build, and local API middleware
-└── SKILL.md                     # Diagram generation guidance
+└── vite.config.ts               # Vite+ lint/format, build, and local API middleware
 ```
 
 Generated and local-only data includes `dist/` for Vite output, `dev.db` for the development database, browser localStorage for cached projects, and `.env` for local configuration. These paths are excluded from version control where appropriate.
@@ -146,8 +145,8 @@ GitHub Actions runs `pnpm install --frozen-lockfile` and `pnpm run verify` for p
 
 ## 08. Documentation
 
-- [`SKILL.md`](SKILL.md) — diagram JSON contract for imports and MCP-generated diagrams.
-- [`AGENTS.md`](AGENTS.md) — repository development constraints and release-versioning rules.
+- [src/lib/diagramContract.ts](src/lib/diagramContract.ts) — renderer schema; public skill downloads are generated from it.
+- [`AGENTS.md`](AGENTS.md) — production and live-data guardrail.
 - [`package.json`](package.json) — scripts and dependency manifest.
 - [`CI workflow`](.github/workflows/ci.yml) — automated verification configuration.
 

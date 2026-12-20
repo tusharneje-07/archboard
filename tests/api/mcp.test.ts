@@ -86,12 +86,10 @@ const validDiagram = {
 } satisfies Parameters<typeof renderArchitectureDiagram>[0]["diagram"];
 
 describe("MCP contract and artifacts", () => {
-  it("loads the exact canonical skill resource", async () => {
-    const [skill, root] = await Promise.all([
-      loadCanonicalSkill(),
-      import("node:fs/promises").then(({ readFile }) => readFile("SKILL.md", "utf8")),
-    ]);
-    expect(skill).toBe(root);
+  it("generates the legacy skill resource from the executable contract", async () => {
+    const skill = await loadCanonicalSkill();
+    const json = skill.split("```json\n")[1]?.split("\n```")[0];
+    expect(json).toBe(loadDiagramContract());
   });
 
   it("publishes the executable diagram contract", () => {
