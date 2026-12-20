@@ -1,0 +1,583 @@
+{
+  "baselineCommit": "4f7c74e414233f4ed9ad8dc86c0e20f4308354f1",
+  "measuredAt": "2026-12-20T06:09:01.771Z",
+  "description": "Synthetic snapshots that survived debounce; real compression and request adapters; simulated 150ms transport, no external service.",
+  "baseline": {
+    "mode": "baseline",
+    "node": "v24.14.1",
+    "workload": {
+      "edits": 20,
+      "nodes": 500,
+      "gapMs": 10,
+      "transportMs": 150,
+      "warmups": 1,
+      "runs": 7
+    },
+    "metrics": {
+      "requests": 20,
+      "bytes": 227822,
+      "maxActive": 10,
+      "compressionMs": 144.22323599999754,
+      "latestSaveMs": 157.56612700000005,
+      "elapsedMs": 491.39091199999984,
+      "savedRevision": 20
+    },
+    "runs": [
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 10,
+        "compressionMs": 141.39561200000003,
+        "latestSaveMs": 156.25459999999998,
+        "elapsedMs": 487.392885,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 10,
+        "compressionMs": 170.71568000000048,
+        "latestSaveMs": 161.67147,
+        "elapsedMs": 514.5351089999999,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 9,
+        "compressionMs": 150.00760499999978,
+        "latestSaveMs": 156.60717299999988,
+        "elapsedMs": 497.98345200000017,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 10,
+        "compressionMs": 142.28370499999983,
+        "latestSaveMs": 157.56612700000005,
+        "elapsedMs": 484.16179599999987,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 10,
+        "compressionMs": 143.7527559999985,
+        "latestSaveMs": 157.7323980000001,
+        "elapsedMs": 489.7323819999997,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 9,
+        "compressionMs": 167.88666600000033,
+        "latestSaveMs": 157.8310379999998,
+        "elapsedMs": 515.231194,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 9,
+        "compressionMs": 144.22323599999754,
+        "latestSaveMs": 156.899993,
+        "elapsedMs": 491.39091199999984,
+        "savedRevision": 20
+      }
+    ]
+  },
+  "effect": {
+    "mode": "effect",
+    "node": "v24.14.1",
+    "workload": {
+      "edits": 20,
+      "nodes": 500,
+      "gapMs": 10,
+      "transportMs": 150,
+      "warmups": 1,
+      "runs": 7
+    },
+    "metrics": {
+      "requests": 3,
+      "bytes": 34174,
+      "maxActive": 1,
+      "compressionMs": 24.0674190000002,
+      "latestSaveMs": 278.2450029999999,
+      "elapsedMs": 476.5814949999999,
+      "savedRevision": 20
+    },
+    "runs": [
+      {
+        "requests": 3,
+        "bytes": 34174,
+        "maxActive": 1,
+        "compressionMs": 20.30139399999996,
+        "latestSaveMs": 278.2450029999999,
+        "elapsedMs": 473.9464310000001,
+        "savedRevision": 20
+      },
+      {
+        "requests": 3,
+        "bytes": 34174,
+        "maxActive": 1,
+        "compressionMs": 20.433325000000195,
+        "latestSaveMs": 277.68702700000017,
+        "elapsedMs": 474.1111920000001,
+        "savedRevision": 20
+      },
+      {
+        "requests": 3,
+        "bytes": 34174,
+        "maxActive": 1,
+        "compressionMs": 24.0674190000002,
+        "latestSaveMs": 276.9674789999999,
+        "elapsedMs": 476.5814949999999,
+        "savedRevision": 20
+      },
+      {
+        "requests": 3,
+        "bytes": 34174,
+        "maxActive": 1,
+        "compressionMs": 25.4517670000007,
+        "latestSaveMs": 276.9559610000001,
+        "elapsedMs": 478.85560899999996,
+        "savedRevision": 20
+      },
+      {
+        "requests": 3,
+        "bytes": 34174,
+        "maxActive": 1,
+        "compressionMs": 25.589040000000296,
+        "latestSaveMs": 282.00010199999997,
+        "elapsedMs": 479.81962299999986,
+        "savedRevision": 20
+      },
+      {
+        "requests": 3,
+        "bytes": 34174,
+        "maxActive": 1,
+        "compressionMs": 24.339504000000034,
+        "latestSaveMs": 281.4077339999999,
+        "elapsedMs": 476.8283120000001,
+        "savedRevision": 20
+      },
+      {
+        "requests": 3,
+        "bytes": 34174,
+        "maxActive": 1,
+        "compressionMs": 21.2307109999997,
+        "latestSaveMs": 279.7123160000001,
+        "elapsedMs": 475.1560049999998,
+        "savedRevision": 20
+      }
+    ]
+  },
+  "bundle": {
+    "before": {
+      "total": 2224543,
+      "gzip": 658329,
+      "entry": {
+        "name": "index-BWV-IcyI.js",
+        "bytes": 414376,
+        "gzip": 128798
+      },
+      "chunks": [
+        {
+          "name": "AssistantPanel-CHtP3g5f.js",
+          "bytes": 30344,
+          "gzip": 9990
+        },
+        {
+          "name": "AssistantSettings-Ct4O8JYx.js",
+          "bytes": 26285,
+          "gzip": 7514
+        },
+        {
+          "name": "AssistantUnavailableNotice-DBj8lre-.js",
+          "bytes": 1116,
+          "gzip": 571
+        },
+        {
+          "name": "Editor-B78gqzMD.js",
+          "bytes": 196833,
+          "gzip": 55158
+        },
+        {
+          "name": "GradientWaves-BhcYBzJI.js",
+          "bytes": 14337,
+          "gzip": 5913
+        },
+        {
+          "name": "PresentationView-Bs7SpVBW.js",
+          "bytes": 14839,
+          "gzip": 4852
+        },
+        {
+          "name": "ProjectScreens-By7X4HJ0.js",
+          "bytes": 48052,
+          "gzip": 12977
+        },
+        {
+          "name": "Segmented-BVpfpcch.js",
+          "bytes": 1829,
+          "gzip": 946
+        },
+        {
+          "name": "Select-mLjXG-Oi.js",
+          "bytes": 101744,
+          "gzip": 35474
+        },
+        {
+          "name": "SkillLibraryPage-CCN1D_RS.js",
+          "bytes": 17033,
+          "gzip": 5214
+        },
+        {
+          "name": "TechText-DHAxhrYq.js",
+          "bytes": 18202,
+          "gzip": 7492
+        },
+        {
+          "name": "Text-uN6NUzYp.js",
+          "bytes": 6086,
+          "gzip": 2743
+        },
+        {
+          "name": "anthropic-messages-kAPy-VR6.js",
+          "bytes": 211155,
+          "gzip": 55172
+        },
+        {
+          "name": "assistantAgent-D9e2P9rO.js",
+          "bytes": 439099,
+          "gzip": 118999
+        },
+        {
+          "name": "assistantLoader-D2hw5o-q.js",
+          "bytes": 1042,
+          "gzip": 576
+        },
+        {
+          "name": "dist-dztRc96U.js",
+          "bytes": 14249,
+          "gzip": 4855
+        },
+        {
+          "name": "download-CrWrbr15.js",
+          "bytes": 404,
+          "gzip": 299
+        },
+        {
+          "name": "error-body-D3r8W3wX.js",
+          "bytes": 1441,
+          "gzip": 624
+        },
+        {
+          "name": "es-D-RBCqLg.js",
+          "bytes": 12634,
+          "gzip": 5001
+        },
+        {
+          "name": "esm-BoX2toK4.js",
+          "bytes": 191138,
+          "gzip": 60966
+        },
+        {
+          "name": "googleFonts-Bq5kSzlq.js",
+          "bytes": 53332,
+          "gzip": 18595
+        },
+        {
+          "name": "index-BWV-IcyI.js",
+          "bytes": 414376,
+          "gzip": 128798
+        },
+        {
+          "name": "marked.esm-DenqcIwG.js",
+          "bytes": 35111,
+          "gzip": 10793
+        },
+        {
+          "name": "node.browser-CkgpKyDK.js",
+          "bytes": 1843,
+          "gzip": 731
+        },
+        {
+          "name": "node.browser-Cza8DC2n.js",
+          "bytes": 329,
+          "gzip": 275
+        },
+        {
+          "name": "openai-completions-ChN-3uUP.js",
+          "bytes": 22874,
+          "gzip": 6976
+        },
+        {
+          "name": "openai-decisions-Bdx9eVp_.js",
+          "bytes": 4885,
+          "gzip": 2016
+        },
+        {
+          "name": "openai-prompt-cache-q1YQIR02.js",
+          "bytes": 271714,
+          "gzip": 67154
+        },
+        {
+          "name": "openai-responses-DYRlFsNy.js",
+          "bytes": 18421,
+          "gzip": 5853
+        },
+        {
+          "name": "plus-DrbrnGH8.js",
+          "bytes": 180,
+          "gzip": 176
+        },
+        {
+          "name": "provider-retry-DoesEpo_.js",
+          "bytes": 1784,
+          "gzip": 896
+        },
+        {
+          "name": "richText-B7n7G3yN.js",
+          "bytes": 34214,
+          "gzip": 13290
+        },
+        {
+          "name": "rolldown-runtime-BLXQ4ufn.js",
+          "bytes": 779,
+          "gzip": 448
+        },
+        {
+          "name": "transform-messages-BcETBK9r.js",
+          "bytes": 13598,
+          "gzip": 5215
+        },
+        {
+          "name": "useLatestValue-DLAceDNe.js",
+          "bytes": 237,
+          "gzip": 212
+        },
+        {
+          "name": "with-selector-D6lC6MRa.js",
+          "bytes": 1723,
+          "gzip": 791
+        },
+        {
+          "name": "x-DOpnG_yB.js",
+          "bytes": 1281,
+          "gzip": 774
+        }
+      ]
+    },
+    "after": {
+      "total": 2277569,
+      "gzip": 676183,
+      "entry": {
+        "name": "index-C4KXRwSE.js",
+        "bytes": 462395,
+        "gzip": 144716
+      },
+      "chunks": [
+        {
+          "name": "AssistantPanel-BBQaBWrC.js",
+          "bytes": 30344,
+          "gzip": 9989
+        },
+        {
+          "name": "AssistantSettings-DBp8neNh.js",
+          "bytes": 26285,
+          "gzip": 7513
+        },
+        {
+          "name": "AssistantUnavailableNotice-D_WVDLNg.js",
+          "bytes": 1116,
+          "gzip": 571
+        },
+        {
+          "name": "Editor-B4i4Zyen.js",
+          "bytes": 201718,
+          "gzip": 56954
+        },
+        {
+          "name": "GradientWaves-CBo7vQCW.js",
+          "bytes": 14337,
+          "gzip": 5916
+        },
+        {
+          "name": "PresentationView-CP2DUfNj.js",
+          "bytes": 14795,
+          "gzip": 4834
+        },
+        {
+          "name": "ProjectScreens-C9czJFWH.js",
+          "bytes": 48055,
+          "gzip": 12981
+        },
+        {
+          "name": "Segmented-CT8IaNga.js",
+          "bytes": 1829,
+          "gzip": 946
+        },
+        {
+          "name": "Select-uOHGsW-R.js",
+          "bytes": 101746,
+          "gzip": 35493
+        },
+        {
+          "name": "SkillLibraryPage-D5jhaTuF.js",
+          "bytes": 17034,
+          "gzip": 5214
+        },
+        {
+          "name": "TechText-Wf-WfI_-.js",
+          "bytes": 18202,
+          "gzip": 7492
+        },
+        {
+          "name": "Text-ChsVjrAA.js",
+          "bytes": 6086,
+          "gzip": 2743
+        },
+        {
+          "name": "anthropic-messages-DV12OQeu.js",
+          "bytes": 211155,
+          "gzip": 55174
+        },
+        {
+          "name": "assistantAgent-Czni3Kzj.js",
+          "bytes": 439097,
+          "gzip": 119004
+        },
+        {
+          "name": "assistantLoader-BkB_Gza1.js",
+          "bytes": 1042,
+          "gzip": 578
+        },
+        {
+          "name": "dist-z5rfui9Q.js",
+          "bytes": 14249,
+          "gzip": 4856
+        },
+        {
+          "name": "download-DsLGhVow.js",
+          "bytes": 404,
+          "gzip": 298
+        },
+        {
+          "name": "error-body-D3r8W3wX.js",
+          "bytes": 1441,
+          "gzip": 624
+        },
+        {
+          "name": "es-D-RBCqLg.js",
+          "bytes": 12634,
+          "gzip": 5001
+        },
+        {
+          "name": "esm-BqR1vGoD.js",
+          "bytes": 191382,
+          "gzip": 61116
+        },
+        {
+          "name": "googleFonts-C6tTgqqG.js",
+          "bytes": 53250,
+          "gzip": 18575
+        },
+        {
+          "name": "index-C4KXRwSE.js",
+          "bytes": 462395,
+          "gzip": 144716
+        },
+        {
+          "name": "marked.esm-DenqcIwG.js",
+          "bytes": 35111,
+          "gzip": 10793
+        },
+        {
+          "name": "node.browser-CLRzySLJ.js",
+          "bytes": 329,
+          "gzip": 274
+        },
+        {
+          "name": "node.browser-DZfr_e6g.js",
+          "bytes": 1843,
+          "gzip": 731
+        },
+        {
+          "name": "openai-completions-BeVxuwsm.js",
+          "bytes": 22874,
+          "gzip": 6975
+        },
+        {
+          "name": "openai-decisions-BHOsJxvS.js",
+          "bytes": 4885,
+          "gzip": 2016
+        },
+        {
+          "name": "openai-prompt-cache-q1YQIR02.js",
+          "bytes": 271714,
+          "gzip": 67154
+        },
+        {
+          "name": "openai-responses-BAmp5yXu.js",
+          "bytes": 18421,
+          "gzip": 5852
+        },
+        {
+          "name": "plus-C7JCEjHy.js",
+          "bytes": 180,
+          "gzip": 175
+        },
+        {
+          "name": "provider-retry-DoesEpo_.js",
+          "bytes": 1784,
+          "gzip": 896
+        },
+        {
+          "name": "richText-DVfXew6i.js",
+          "bytes": 34214,
+          "gzip": 13285
+        },
+        {
+          "name": "rolldown-runtime-BLXQ4ufn.js",
+          "bytes": 779,
+          "gzip": 448
+        },
+        {
+          "name": "transform-messages-D3ziEjna.js",
+          "bytes": 13598,
+          "gzip": 5216
+        },
+        {
+          "name": "useLatestValue-Dl8zPHLg.js",
+          "bytes": 237,
+          "gzip": 216
+        },
+        {
+          "name": "with-selector-BwGz9xt4.js",
+          "bytes": 1723,
+          "gzip": 793
+        },
+        {
+          "name": "x-BMua0mHy.js",
+          "bytes": 1281,
+          "gzip": 771
+        }
+      ]
+    }
+  },
+  "sourceLines": {
+    "before": 5283,
+    "after": 5364,
+    "files": [
+      "src/app/App.tsx",
+      "src/features/editor/Editor.tsx",
+      "src/features/projects/project-api.ts",
+      "src/features/projects/projectRequest.ts",
+      "src/features/projects/latestProjectSave.ts",
+      "src/features/projects/useProjectPersistence.ts"
+    ]
+  }
+}
