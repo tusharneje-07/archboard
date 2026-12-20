@@ -13,7 +13,7 @@ Archboard is designed for engineers, teams, and coding agents who need dense tec
 
 The local development mode is the primary focus of this README. Projects and editor state are available locally through browser storage and the development database, making it easy to build and test diagrams without external service configuration.
 
-Agent-generated diagrams are a first-class workflow. The root [`SKILL.md`](SKILL.md) is the authoritative Archboard diagram contract: it defines the JSON shape schema, semantic edge direction, handles, routes, Frames, styling, validation rules, and generation constraints. The editor import path and MCP renderer are built to consume that contract.
+Agent-generated diagrams are a first-class workflow. [`SKILL.md`](SKILL.md) contains the generation guidance, and the MCP `archboard://schema` resource publishes the executable JSON contract. The editor and MCP renderer validate every artifact against their respective schemas and linters.
 
 ## 03. Features
 
@@ -69,16 +69,7 @@ Open the local URL printed by Vite, normally `http://localhost:5173`.
 
 ### Agent-first diagram workflow
 
-Before an agent generates Archboard JSON, it should read [`SKILL.md`](SKILL.md) and follow its complete node and edge contract. The file is authoritative for:
-
-- Valid node and edge properties
-- Semantic `source` and `target` direction
-- Connection-point handles and target-handle IDs
-- Straight, orthogonal, and free routing
-- Frame parent-child relationships
-- Styling, images, labels, validation, and layout rules
-
-MCP clients must read the `archboard://skill` resource before calling `generate_architecture_diagram`. The distributable plugin bundles the same workflow skill, so users do not upload `SKILL.md` manually. Strict validation is enabled by default so inaccurate geometry returns a repair report instead of a misleading artifact. Compatible ChatGPT/MCP Apps hosts can display the returned PNG inline through the `ui://archboard/diagram.html` resource and offer `Download PNG`; clients without MCP Apps support continue to receive the ordinary raw PNG image content from the tool.
+Agents can read [`SKILL.md`](SKILL.md) for generation guidance. MCP clients can read `archboard://schema`, or call `read_archboard_schema`, for the machine-readable node, edge, handle, and arrow contract. Strict validation returns repair warnings instead of rendering inaccurate geometry. Compatible MCP Apps hosts display the returned PNG through `ui://archboard/diagram.html`; other clients receive the raw image.
 
 Run the local MCP renderer separately when an MCP client needs a local endpoint:
 
@@ -112,8 +103,7 @@ archboard/
 ├── tests/                       # API and MCP tests
 ├── .github/workflows/ci.yml     # GitHub Actions verification workflow
 ├── vite.config.ts               # Vite+ lint/format, build, and local API middleware
-├── SKILL.md                     # Diagram JSON generation contract
-└── view-archboar-dig-doc.md     # Upload and presentation API reference
+└── SKILL.md                     # Diagram generation guidance
 ```
 
 Generated and local-only data includes `dist/` for Vite output, `dev.db` for the development database, browser localStorage for cached projects, and `.env` for local configuration. These paths are excluded from version control where appropriate.
@@ -128,7 +118,7 @@ Regenerate the bundled MCP Apps viewer after changing its source, then run its f
 
 ```bash
 pnpm run build:mcp-app
-npm test -- tests/api/mcp-app.test.ts
+pnpm run test -- tests/api/mcp-app.test.ts
 ```
 
 Run the complete local verification pipeline:
@@ -143,7 +133,7 @@ The verification pipeline runs Vite+ formatting and Cloudflare Oxlint checks, th
 pnpm run check          # Vite+ lint and formatting checks
 pnpm run lint           # Cloudflare Oxlint rules through Vite+
 pnpm run typecheck      # TypeScript project references
-npm test               # Vitest test suite
+pnpm run test          # Vitest test suite
 pnpm run test:watch     # Watch tests while editing
 pnpm run build          # TypeScript check and production bundle
 pnpm run lint:fix       # Apply lint fixes and formatting
