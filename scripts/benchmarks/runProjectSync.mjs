@@ -15,7 +15,11 @@ const baselineApi = execFileSync("git", ["show", `${baselineCommit}:src/features
   .replaceAll('"../../../scripts/logger.mjs"', JSON.stringify(join(root, "scripts/logger.mjs")))
   .replaceAll('"../../lib/validation"', JSON.stringify(join(root, "src/lib/validation.ts")));
 const results = {};
-for (const mode of ["baseline", "effect"]) {
+const queuedCommit = "a1c24b4";
+const queuedWorker = execFileSync("git", ["show", `${queuedCommit}:src/features/projects/latestProjectSave.ts`], {
+  encoding: "utf8",
+});
+for (const mode of ["baseline", "queuedEffect", "effect"]) {
   const outfile = join(scratch, `${mode}.mjs`);
   await build({
     tsconfig: "tsconfig.app.json",
@@ -27,31 +31,49 @@ for (const mode of ["baseline", "effect"]) {
     target: "node24",
     logLevel: "silent",
     plugins:
-      mode === "baseline"
+      mode === "queuedEffect"
         ? [
             {
-              name: "committed-project-api",
+              name: "previous-serial-worker",
               setup(builder) {
-                builder.onLoad({ filter: /src\/features\/projects\/project-api\.ts$/ }, () => ({
-                  contents: baselineApi,
+                builder.onLoad({ filter: /src\/features\/projects\/latestProjectSave\.ts$/ }, () => ({
+                  contents: queuedWorker,
                   loader: "ts",
                   resolveDir: root,
                 }));
               },
             },
           ]
-        : [],
+        : mode === "baseline"
+          ? [
+              {
+                name: "committed-project-api",
+                setup(builder) {
+                  builder.onLoad({ filter: /src\/features\/projects\/project-api\.ts$/ }, () => ({
+                    contents: baselineApi,
+                    loader: "ts",
+                    resolveDir: root,
+                  }));
+                },
+              },
+            ]
+          : [],
   });
-  const data = execFileSync(process.execPath, [outfile, ...(mode === "baseline" ? ["--baseline"] : [])], {
-    encoding: "utf8",
-  });
+  const data = execFileSync(
+    process.execPath,
+    [outfile, ...(mode === "baseline" ? ["--baseline"] : mode === "queuedEffect" ? ["--queued"] : [])],
+    {
+      encoding: "utf8",
+    },
+  );
   results[mode] = JSON.parse(data);
 }
 const result = {
   baselineCommit: execFileSync("git", ["rev-parse", baselineCommit], { encoding: "utf8" }).trim(),
+  queuedCommit: execFileSync("git", ["rev-parse", queuedCommit], { encoding: "utf8" }).trim(),
   measuredAt: new Date().toISOString(),
   description:
-    "Synthetic snapshots that survived debounce; real compression and request adapters; simulated 150ms transport, no external service.",
+    "Real compression and request adapters with abort-aware simulated transport. Eligible-snapshot metrics are retained; raw-edit scenarios include scheduler delay and measure the last edit to saved. No external service.",
   ...results,
 };
 await writeFile(output, JSON.stringify(result, null, 2) + "\n");

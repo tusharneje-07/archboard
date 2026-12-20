@@ -1,0 +1,2216 @@
+{
+  "baselineCommit": "4f7c74e414233f4ed9ad8dc86c0e20f4308354f1",
+  "queuedCommit": "a1c24b4fd036da047cf2daf3252ce6b3a44d0962",
+  "measuredAt": "2026-12-20T06:32:46.654Z",
+  "description": "Real compression and request adapters with abort-aware simulated transport. Eligible-snapshot metrics are retained; raw-edit scenarios include scheduler delay and measure the last edit to saved. No external service.",
+  "baseline": {
+    "mode": "baseline",
+    "node": "v24.14.1",
+    "warmups": 1,
+    "measuredRuns": 7,
+    "metrics": {
+      "requests": 20,
+      "bytes": 227822,
+      "maxActive": 10,
+      "cancelled": 0,
+      "completed": 20,
+      "compressionMs": 149.04964800000016,
+      "latestSaveMs": 157.38258799999994,
+      "lastEditToSavedMs": 157.384188,
+      "elapsedMs": 495.2772530000002,
+      "savedRevision": 20
+    },
+    "runs": [
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 10,
+        "cancelled": 0,
+        "completed": 20,
+        "compressionMs": 138.35197300000016,
+        "latestSaveMs": 157.38258799999994,
+        "lastEditToSavedMs": 157.384188,
+        "elapsedMs": 485.1801110000001,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 10,
+        "cancelled": 0,
+        "completed": 20,
+        "compressionMs": 140.40322100000026,
+        "latestSaveMs": 156.86251100000004,
+        "lastEditToSavedMs": 156.86393900000007,
+        "elapsedMs": 486.35868900000014,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 9,
+        "cancelled": 0,
+        "completed": 20,
+        "compressionMs": 150.16366599999947,
+        "latestSaveMs": 157.97917600000005,
+        "lastEditToSavedMs": 157.98026000000004,
+        "elapsedMs": 498.17523600000004,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 10,
+        "cancelled": 0,
+        "completed": 20,
+        "compressionMs": 150.71144400000048,
+        "latestSaveMs": 161.3885519999999,
+        "lastEditToSavedMs": 161.39032300000008,
+        "elapsedMs": 496.92266300000006,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 9,
+        "cancelled": 0,
+        "completed": 20,
+        "compressionMs": 149.04964800000016,
+        "latestSaveMs": 157.42604299999994,
+        "lastEditToSavedMs": 157.42704099999992,
+        "elapsedMs": 496.2476499999998,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 10,
+        "cancelled": 0,
+        "completed": 20,
+        "compressionMs": 150.58865799999967,
+        "latestSaveMs": 156.70175400000016,
+        "lastEditToSavedMs": 156.70336899999984,
+        "elapsedMs": 495.1567100000002,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 10,
+        "cancelled": 0,
+        "completed": 20,
+        "compressionMs": 146.74807699999974,
+        "latestSaveMs": 156.98227899999983,
+        "lastEditToSavedMs": 156.9838239999999,
+        "elapsedMs": 495.2772530000002,
+        "savedRevision": 20
+      }
+    ],
+    "scenarios": {
+      "eligibleSnapshots": {
+        "workload": {
+          "name": "eligibleSnapshots",
+          "edits": 20,
+          "gapMs": 10,
+          "transportMs": 150,
+          "rawEdits": false
+        },
+        "metrics": {
+          "requests": 20,
+          "bytes": 227822,
+          "maxActive": 10,
+          "cancelled": 0,
+          "completed": 20,
+          "compressionMs": 149.04964800000016,
+          "latestSaveMs": 157.38258799999994,
+          "lastEditToSavedMs": 157.384188,
+          "elapsedMs": 495.2772530000002,
+          "savedRevision": 20
+        },
+        "runs": [
+          {
+            "requests": 20,
+            "bytes": 227822,
+            "maxActive": 10,
+            "cancelled": 0,
+            "completed": 20,
+            "compressionMs": 138.35197300000016,
+            "latestSaveMs": 157.38258799999994,
+            "lastEditToSavedMs": 157.384188,
+            "elapsedMs": 485.1801110000001,
+            "savedRevision": 20
+          },
+          {
+            "requests": 20,
+            "bytes": 227822,
+            "maxActive": 10,
+            "cancelled": 0,
+            "completed": 20,
+            "compressionMs": 140.40322100000026,
+            "latestSaveMs": 156.86251100000004,
+            "lastEditToSavedMs": 156.86393900000007,
+            "elapsedMs": 486.35868900000014,
+            "savedRevision": 20
+          },
+          {
+            "requests": 20,
+            "bytes": 227822,
+            "maxActive": 9,
+            "cancelled": 0,
+            "completed": 20,
+            "compressionMs": 150.16366599999947,
+            "latestSaveMs": 157.97917600000005,
+            "lastEditToSavedMs": 157.98026000000004,
+            "elapsedMs": 498.17523600000004,
+            "savedRevision": 20
+          },
+          {
+            "requests": 20,
+            "bytes": 227822,
+            "maxActive": 10,
+            "cancelled": 0,
+            "completed": 20,
+            "compressionMs": 150.71144400000048,
+            "latestSaveMs": 161.3885519999999,
+            "lastEditToSavedMs": 161.39032300000008,
+            "elapsedMs": 496.92266300000006,
+            "savedRevision": 20
+          },
+          {
+            "requests": 20,
+            "bytes": 227822,
+            "maxActive": 9,
+            "cancelled": 0,
+            "completed": 20,
+            "compressionMs": 149.04964800000016,
+            "latestSaveMs": 157.42604299999994,
+            "lastEditToSavedMs": 157.42704099999992,
+            "elapsedMs": 496.2476499999998,
+            "savedRevision": 20
+          },
+          {
+            "requests": 20,
+            "bytes": 227822,
+            "maxActive": 10,
+            "cancelled": 0,
+            "completed": 20,
+            "compressionMs": 150.58865799999967,
+            "latestSaveMs": 156.70175400000016,
+            "lastEditToSavedMs": 156.70336899999984,
+            "elapsedMs": 495.1567100000002,
+            "savedRevision": 20
+          },
+          {
+            "requests": 20,
+            "bytes": 227822,
+            "maxActive": 10,
+            "cancelled": 0,
+            "completed": 20,
+            "compressionMs": 146.74807699999974,
+            "latestSaveMs": 156.98227899999983,
+            "lastEditToSavedMs": 156.9838239999999,
+            "elapsedMs": 495.2772530000002,
+            "savedRevision": 20
+          }
+        ]
+      },
+      "isolatedEdit": {
+        "workload": {
+          "name": "isolatedEdit",
+          "edits": 1,
+          "gapMs": 10,
+          "transportMs": 150,
+          "rawEdits": true
+        },
+        "metrics": {
+          "requests": 1,
+          "bytes": 11390,
+          "maxActive": 1,
+          "cancelled": 0,
+          "completed": 1,
+          "compressionMs": 7.185486999999739,
+          "latestSaveMs": 157.67119599999933,
+          "lastEditToSavedMs": 507.85344499999974,
+          "elapsedMs": 507.86159300000054,
+          "savedRevision": 1
+        },
+        "runs": [
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 7.185486999999739,
+            "latestSaveMs": 157.5553120000004,
+            "lastEditToSavedMs": 507.18506100000013,
+            "elapsedMs": 507.1990449999994,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.455385999999635,
+            "latestSaveMs": 156.98420999999962,
+            "lastEditToSavedMs": 507.6059159999995,
+            "elapsedMs": 507.6170549999997,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 11.50187300000016,
+            "latestSaveMs": 161.46910800000023,
+            "lastEditToSavedMs": 511.52395400000023,
+            "elapsedMs": 511.533942,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 7.268713000000389,
+            "latestSaveMs": 157.92088299999978,
+            "lastEditToSavedMs": 508.0648140000003,
+            "elapsedMs": 508.07376999999997,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.910279000000628,
+            "latestSaveMs": 157.67119599999933,
+            "lastEditToSavedMs": 507.85344499999974,
+            "elapsedMs": 507.86159300000054,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.418442000000141,
+            "latestSaveMs": 156.42247899999984,
+            "lastEditToSavedMs": 505.6887939999997,
+            "elapsedMs": 505.6991909999997,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 10.62988900000073,
+            "latestSaveMs": 160.93042500000047,
+            "lastEditToSavedMs": 510.6946390000003,
+            "elapsedMs": 510.70199500000035,
+            "savedRevision": 1
+          }
+        ]
+      },
+      "editBurst": {
+        "workload": {
+          "name": "editBurst",
+          "edits": 20,
+          "gapMs": 10,
+          "transportMs": 150,
+          "rawEdits": true
+        },
+        "metrics": {
+          "requests": 1,
+          "bytes": 11392,
+          "maxActive": 1,
+          "cancelled": 0,
+          "completed": 1,
+          "compressionMs": 6.963415999998688,
+          "latestSaveMs": 157.0952640000014,
+          "lastEditToSavedMs": 507.3105629999991,
+          "elapsedMs": 703.1604110000007,
+          "savedRevision": 20
+        },
+        "runs": [
+          {
+            "requests": 1,
+            "bytes": 11392,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.583639000000403,
+            "latestSaveMs": 156.96062600000005,
+            "lastEditToSavedMs": 507.3105629999991,
+            "elapsedMs": 699.1700560000008,
+            "savedRevision": 20
+          },
+          {
+            "requests": 1,
+            "bytes": 11392,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 11.3661919999995,
+            "latestSaveMs": 162.29400999999962,
+            "lastEditToSavedMs": 512.4057240000002,
+            "elapsedMs": 706.5805250000012,
+            "savedRevision": 20
+          },
+          {
+            "requests": 1,
+            "bytes": 11392,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 7.537693000000218,
+            "latestSaveMs": 158.81451899999956,
+            "lastEditToSavedMs": 508.8803229999994,
+            "elapsedMs": 702.0050960000008,
+            "savedRevision": 20
+          },
+          {
+            "requests": 1,
+            "bytes": 11392,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.8885169999994105,
+            "latestSaveMs": 157.0952640000014,
+            "lastEditToSavedMs": 507.0684000000001,
+            "elapsedMs": 700.1936900000001,
+            "savedRevision": 20
+          },
+          {
+            "requests": 1,
+            "bytes": 11392,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 11.566860000000815,
+            "latestSaveMs": 162.53803400000106,
+            "lastEditToSavedMs": 513.3734710000008,
+            "elapsedMs": 711.153945,
+            "savedRevision": 20
+          },
+          {
+            "requests": 1,
+            "bytes": 11392,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.715572000000975,
+            "latestSaveMs": 156.9750210000002,
+            "lastEditToSavedMs": 506.6658520000001,
+            "elapsedMs": 703.1604110000007,
+            "savedRevision": 20
+          },
+          {
+            "requests": 1,
+            "bytes": 11392,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.963415999998688,
+            "latestSaveMs": 156.23672700000134,
+            "lastEditToSavedMs": 506.25183300000026,
+            "elapsedMs": 705.9019119999994,
+            "savedRevision": 20
+          }
+        ]
+      },
+      "slowActiveUpload": {
+        "workload": {
+          "name": "slowActiveUpload",
+          "edits": 2,
+          "gapMs": 400,
+          "transportMs": 1000,
+          "rawEdits": true
+        },
+        "metrics": {
+          "requests": 2,
+          "bytes": 22780,
+          "maxActive": 2,
+          "cancelled": 0,
+          "completed": 2,
+          "compressionMs": 13.48392800000147,
+          "latestSaveMs": 1006.9327169999997,
+          "lastEditToSavedMs": 1357.2105989999982,
+          "elapsedMs": 1757.3389500000012,
+          "savedRevision": 2
+        },
+        "runs": [
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 2,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 16.61994600000071,
+            "latestSaveMs": 1010.760350999999,
+            "lastEditToSavedMs": 1360.531966999999,
+            "elapsedMs": 1760.7942530000018,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 2,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 13.119842000000062,
+            "latestSaveMs": 1006.7001139999993,
+            "lastEditToSavedMs": 1357.2105989999982,
+            "elapsedMs": 1757.3389500000012,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 2,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 13.277470000000903,
+            "latestSaveMs": 1006.8175499999998,
+            "lastEditToSavedMs": 1356.7483539999994,
+            "elapsedMs": 1757.070115999999,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 2,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 16.899437000000034,
+            "latestSaveMs": 1006.9015480000016,
+            "lastEditToSavedMs": 1357.4854620000006,
+            "elapsedMs": 1758.556477000002,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 2,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 13.48392800000147,
+            "latestSaveMs": 1007.0786179999996,
+            "lastEditToSavedMs": 1357.530412,
+            "elapsedMs": 1756.985649000002,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 2,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 17.445232999998552,
+            "latestSaveMs": 1006.9327169999997,
+            "lastEditToSavedMs": 1357.1510679999992,
+            "elapsedMs": 1757.728906999997,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 2,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 12.665649000002304,
+            "latestSaveMs": 1007.3407590000024,
+            "lastEditToSavedMs": 1356.8613990000013,
+            "elapsedMs": 1756.625157999999,
+            "savedRevision": 2
+          }
+        ]
+      }
+    }
+  },
+  "queuedEffect": {
+    "mode": "queuedEffect",
+    "node": "v24.14.1",
+    "warmups": 1,
+    "measuredRuns": 7,
+    "metrics": {
+      "requests": 3,
+      "bytes": 34174,
+      "maxActive": 1,
+      "cancelled": 0,
+      "completed": 3,
+      "compressionMs": 23.824326999999357,
+      "latestSaveMs": 277.97471499999983,
+      "lastEditToSavedMs": 277.97625199999993,
+      "elapsedMs": 477.560387,
+      "savedRevision": 20
+    },
+    "runs": [
+      {
+        "requests": 3,
+        "bytes": 34174,
+        "maxActive": 1,
+        "cancelled": 0,
+        "completed": 3,
+        "compressionMs": 20.964286000000016,
+        "latestSaveMs": 278.35571600000003,
+        "lastEditToSavedMs": 278.35703,
+        "elapsedMs": 474.49874,
+        "savedRevision": 20
+      },
+      {
+        "requests": 3,
+        "bytes": 34174,
+        "maxActive": 1,
+        "cancelled": 0,
+        "completed": 3,
+        "compressionMs": 21.042181000000028,
+        "latestSaveMs": 279.559528,
+        "lastEditToSavedMs": 279.56116499999985,
+        "elapsedMs": 476.13300700000013,
+        "savedRevision": 20
+      },
+      {
+        "requests": 3,
+        "bytes": 34174,
+        "maxActive": 1,
+        "cancelled": 0,
+        "completed": 3,
+        "compressionMs": 24.62866199999985,
+        "latestSaveMs": 277.80271100000004,
+        "lastEditToSavedMs": 277.8050210000001,
+        "elapsedMs": 477.8823890000001,
+        "savedRevision": 20
+      },
+      {
+        "requests": 3,
+        "bytes": 34174,
+        "maxActive": 1,
+        "cancelled": 0,
+        "completed": 3,
+        "compressionMs": 23.824326999999357,
+        "latestSaveMs": 277.85298999999986,
+        "lastEditToSavedMs": 277.8549280000002,
+        "elapsedMs": 477.193804,
+        "savedRevision": 20
+      },
+      {
+        "requests": 3,
+        "bytes": 34174,
+        "maxActive": 1,
+        "cancelled": 0,
+        "completed": 3,
+        "compressionMs": 24.553749000000153,
+        "latestSaveMs": 277.97471499999983,
+        "lastEditToSavedMs": 277.97625199999993,
+        "elapsedMs": 477.74330499999996,
+        "savedRevision": 20
+      },
+      {
+        "requests": 3,
+        "bytes": 34174,
+        "maxActive": 1,
+        "cancelled": 0,
+        "completed": 3,
+        "compressionMs": 25.67730100000017,
+        "latestSaveMs": 277.2813680000004,
+        "lastEditToSavedMs": 277.28353700000025,
+        "elapsedMs": 479.30487300000004,
+        "savedRevision": 20
+      },
+      {
+        "requests": 3,
+        "bytes": 34174,
+        "maxActive": 1,
+        "cancelled": 0,
+        "completed": 3,
+        "compressionMs": 23.806880999999976,
+        "latestSaveMs": 281.8456980000001,
+        "lastEditToSavedMs": 281.848113,
+        "elapsedMs": 477.560387,
+        "savedRevision": 20
+      }
+    ],
+    "scenarios": {
+      "eligibleSnapshots": {
+        "workload": {
+          "name": "eligibleSnapshots",
+          "edits": 20,
+          "gapMs": 10,
+          "transportMs": 150,
+          "rawEdits": false
+        },
+        "metrics": {
+          "requests": 3,
+          "bytes": 34174,
+          "maxActive": 1,
+          "cancelled": 0,
+          "completed": 3,
+          "compressionMs": 23.824326999999357,
+          "latestSaveMs": 277.97471499999983,
+          "lastEditToSavedMs": 277.97625199999993,
+          "elapsedMs": 477.560387,
+          "savedRevision": 20
+        },
+        "runs": [
+          {
+            "requests": 3,
+            "bytes": 34174,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 3,
+            "compressionMs": 20.964286000000016,
+            "latestSaveMs": 278.35571600000003,
+            "lastEditToSavedMs": 278.35703,
+            "elapsedMs": 474.49874,
+            "savedRevision": 20
+          },
+          {
+            "requests": 3,
+            "bytes": 34174,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 3,
+            "compressionMs": 21.042181000000028,
+            "latestSaveMs": 279.559528,
+            "lastEditToSavedMs": 279.56116499999985,
+            "elapsedMs": 476.13300700000013,
+            "savedRevision": 20
+          },
+          {
+            "requests": 3,
+            "bytes": 34174,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 3,
+            "compressionMs": 24.62866199999985,
+            "latestSaveMs": 277.80271100000004,
+            "lastEditToSavedMs": 277.8050210000001,
+            "elapsedMs": 477.8823890000001,
+            "savedRevision": 20
+          },
+          {
+            "requests": 3,
+            "bytes": 34174,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 3,
+            "compressionMs": 23.824326999999357,
+            "latestSaveMs": 277.85298999999986,
+            "lastEditToSavedMs": 277.8549280000002,
+            "elapsedMs": 477.193804,
+            "savedRevision": 20
+          },
+          {
+            "requests": 3,
+            "bytes": 34174,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 3,
+            "compressionMs": 24.553749000000153,
+            "latestSaveMs": 277.97471499999983,
+            "lastEditToSavedMs": 277.97625199999993,
+            "elapsedMs": 477.74330499999996,
+            "savedRevision": 20
+          },
+          {
+            "requests": 3,
+            "bytes": 34174,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 3,
+            "compressionMs": 25.67730100000017,
+            "latestSaveMs": 277.2813680000004,
+            "lastEditToSavedMs": 277.28353700000025,
+            "elapsedMs": 479.30487300000004,
+            "savedRevision": 20
+          },
+          {
+            "requests": 3,
+            "bytes": 34174,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 3,
+            "compressionMs": 23.806880999999976,
+            "latestSaveMs": 281.8456980000001,
+            "lastEditToSavedMs": 281.848113,
+            "elapsedMs": 477.560387,
+            "savedRevision": 20
+          }
+        ]
+      },
+      "isolatedEdit": {
+        "workload": {
+          "name": "isolatedEdit",
+          "edits": 1,
+          "gapMs": 10,
+          "transportMs": 150,
+          "rawEdits": true
+        },
+        "metrics": {
+          "requests": 1,
+          "bytes": 11390,
+          "maxActive": 1,
+          "cancelled": 0,
+          "completed": 1,
+          "compressionMs": 6.676359000000048,
+          "latestSaveMs": 158.0345640000005,
+          "lastEditToSavedMs": 507.3967759999996,
+          "elapsedMs": 507.4228499999999,
+          "savedRevision": 1
+        },
+        "runs": [
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.650107000000389,
+            "latestSaveMs": 158.12020100000063,
+            "lastEditToSavedMs": 507.32709500000055,
+            "elapsedMs": 507.3513319999993,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.676359000000048,
+            "latestSaveMs": 157.67662399999972,
+            "lastEditToSavedMs": 507.3967759999996,
+            "elapsedMs": 507.4228499999999,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.574791000000005,
+            "latestSaveMs": 157.60632799999985,
+            "lastEditToSavedMs": 507.3493120000003,
+            "elapsedMs": 507.38533800000005,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 14.82686399999966,
+            "latestSaveMs": 165.91586600000028,
+            "lastEditToSavedMs": 515.6500880000003,
+            "elapsedMs": 515.673565,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.536153999999442,
+            "latestSaveMs": 158.04894400000012,
+            "lastEditToSavedMs": 507.9315029999998,
+            "elapsedMs": 507.9576440000001,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 7.411204999999427,
+            "latestSaveMs": 157.81356099999994,
+            "lastEditToSavedMs": 508.4157210000003,
+            "elapsedMs": 508.44261600000027,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 7.2722389999998995,
+            "latestSaveMs": 158.0345640000005,
+            "lastEditToSavedMs": 507.3197740000005,
+            "elapsedMs": 507.3451790000008,
+            "savedRevision": 1
+          }
+        ]
+      },
+      "editBurst": {
+        "workload": {
+          "name": "editBurst",
+          "edits": 20,
+          "gapMs": 10,
+          "transportMs": 150,
+          "rawEdits": true
+        },
+        "metrics": {
+          "requests": 1,
+          "bytes": 11392,
+          "maxActive": 1,
+          "cancelled": 0,
+          "completed": 1,
+          "compressionMs": 6.958198000000266,
+          "latestSaveMs": 157.97987400000056,
+          "lastEditToSavedMs": 508.3756549999998,
+          "elapsedMs": 701.0924790000008,
+          "savedRevision": 20
+        },
+        "runs": [
+          {
+            "requests": 1,
+            "bytes": 11392,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 7.037878000001001,
+            "latestSaveMs": 157.97987400000056,
+            "lastEditToSavedMs": 508.3756549999998,
+            "elapsedMs": 701.0924790000008,
+            "savedRevision": 20
+          },
+          {
+            "requests": 1,
+            "bytes": 11392,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.866769000000204,
+            "latestSaveMs": 157.69216899999992,
+            "lastEditToSavedMs": 507.57069799999954,
+            "elapsedMs": 700.892742,
+            "savedRevision": 20
+          },
+          {
+            "requests": 1,
+            "bytes": 11392,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.351996999999756,
+            "latestSaveMs": 157.23325400000067,
+            "lastEditToSavedMs": 506.81278999999995,
+            "elapsedMs": 700.5074420000001,
+            "savedRevision": 20
+          },
+          {
+            "requests": 1,
+            "bytes": 11392,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.958198000000266,
+            "latestSaveMs": 158.82887899999878,
+            "lastEditToSavedMs": 509.143630999999,
+            "elapsedMs": 702.8019399999994,
+            "savedRevision": 20
+          },
+          {
+            "requests": 1,
+            "bytes": 11392,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 12.149812999999995,
+            "latestSaveMs": 164.1681230000013,
+            "lastEditToSavedMs": 513.5844830000005,
+            "elapsedMs": 707.0749680000008,
+            "savedRevision": 20
+          },
+          {
+            "requests": 1,
+            "bytes": 11392,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 7.865037999999913,
+            "latestSaveMs": 159.1523159999997,
+            "lastEditToSavedMs": 508.80506199999945,
+            "elapsedMs": 702.5990660000007,
+            "savedRevision": 20
+          },
+          {
+            "requests": 1,
+            "bytes": 11392,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.808892000000924,
+            "latestSaveMs": 157.22414899999967,
+            "lastEditToSavedMs": 506.84527999999955,
+            "elapsedMs": 700.9219410000005,
+            "savedRevision": 20
+          }
+        ]
+      },
+      "slowActiveUpload": {
+        "workload": {
+          "name": "slowActiveUpload",
+          "edits": 2,
+          "gapMs": 400,
+          "transportMs": 1000,
+          "rawEdits": true
+        },
+        "metrics": {
+          "requests": 2,
+          "bytes": 22780,
+          "maxActive": 1,
+          "cancelled": 0,
+          "completed": 2,
+          "compressionMs": 15.715275999998994,
+          "latestSaveMs": 1618.1790739999997,
+          "lastEditToSavedMs": 1967.699230000002,
+          "elapsedMs": 2368.5798539999996,
+          "savedRevision": 2
+        },
+        "runs": [
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 13.768277000001035,
+            "latestSaveMs": 1615.783459000002,
+            "lastEditToSavedMs": 1966.1560760000011,
+            "elapsedMs": 2367.4612500000003,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 13.590613999997004,
+            "latestSaveMs": 1617.0745930000012,
+            "lastEditToSavedMs": 1966.6378460000014,
+            "elapsedMs": 2366.5379250000005,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 20.32101899999907,
+            "latestSaveMs": 1622.131100999999,
+            "lastEditToSavedMs": 1972.2929609999992,
+            "elapsedMs": 2372.4017539999986,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 15.715275999998994,
+            "latestSaveMs": 1618.1790739999997,
+            "lastEditToSavedMs": 1967.699230000002,
+            "elapsedMs": 2368.5798539999996,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 19.451703999995516,
+            "latestSaveMs": 1621.1500970000016,
+            "lastEditToSavedMs": 1971.0629630000003,
+            "elapsedMs": 2372.055690000001,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 14.067297000001417,
+            "latestSaveMs": 1617.0779799999982,
+            "lastEditToSavedMs": 1966.6640200000002,
+            "elapsedMs": 2367.0755500000014,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 18.111595999998826,
+            "latestSaveMs": 1620.5858750000007,
+            "lastEditToSavedMs": 1970.6019940000006,
+            "elapsedMs": 2370.9670939999996,
+            "savedRevision": 2
+          }
+        ]
+      }
+    }
+  },
+  "effect": {
+    "mode": "effect",
+    "node": "v24.14.1",
+    "warmups": 1,
+    "measuredRuns": 7,
+    "metrics": {
+      "requests": 20,
+      "bytes": 227822,
+      "maxActive": 1,
+      "cancelled": 19,
+      "completed": 1,
+      "compressionMs": 153.15150799999947,
+      "latestSaveMs": 158.36616800000002,
+      "lastEditToSavedMs": 158.3675639999999,
+      "elapsedMs": 358.042001,
+      "savedRevision": 20
+    },
+    "runs": [
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 1,
+        "cancelled": 19,
+        "completed": 1,
+        "compressionMs": 150.22857399999975,
+        "latestSaveMs": 158.95338700000002,
+        "lastEditToSavedMs": 158.95477900000003,
+        "elapsedMs": 358.67988099999997,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 1,
+        "cancelled": 19,
+        "completed": 1,
+        "compressionMs": 144.68462700000032,
+        "latestSaveMs": 158.36616800000002,
+        "lastEditToSavedMs": 158.3675639999999,
+        "elapsedMs": 355.25052299999993,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 1,
+        "cancelled": 19,
+        "completed": 1,
+        "compressionMs": 158.27924800000005,
+        "latestSaveMs": 160.54122600000005,
+        "lastEditToSavedMs": 160.54290500000002,
+        "elapsedMs": 360.70326899999986,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 1,
+        "cancelled": 19,
+        "completed": 1,
+        "compressionMs": 141.3689020000004,
+        "latestSaveMs": 158.65146000000004,
+        "lastEditToSavedMs": 158.65330100000006,
+        "elapsedMs": 350.2160899999999,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 1,
+        "cancelled": 19,
+        "completed": 1,
+        "compressionMs": 153.60748600000124,
+        "latestSaveMs": 157.9164020000003,
+        "lastEditToSavedMs": 157.91780800000015,
+        "elapsedMs": 358.042001,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 1,
+        "cancelled": 19,
+        "completed": 1,
+        "compressionMs": 163.5222549999985,
+        "latestSaveMs": 157.34285,
+        "lastEditToSavedMs": 157.34488499999998,
+        "elapsedMs": 360.82954599999994,
+        "savedRevision": 20
+      },
+      {
+        "requests": 20,
+        "bytes": 227822,
+        "maxActive": 1,
+        "cancelled": 19,
+        "completed": 1,
+        "compressionMs": 153.15150799999947,
+        "latestSaveMs": 158.29414700000007,
+        "lastEditToSavedMs": 158.29482000000007,
+        "elapsedMs": 355.5335219999997,
+        "savedRevision": 20
+      }
+    ],
+    "scenarios": {
+      "eligibleSnapshots": {
+        "workload": {
+          "name": "eligibleSnapshots",
+          "edits": 20,
+          "gapMs": 10,
+          "transportMs": 150,
+          "rawEdits": false
+        },
+        "metrics": {
+          "requests": 20,
+          "bytes": 227822,
+          "maxActive": 1,
+          "cancelled": 19,
+          "completed": 1,
+          "compressionMs": 153.15150799999947,
+          "latestSaveMs": 158.36616800000002,
+          "lastEditToSavedMs": 158.3675639999999,
+          "elapsedMs": 358.042001,
+          "savedRevision": 20
+        },
+        "runs": [
+          {
+            "requests": 20,
+            "bytes": 227822,
+            "maxActive": 1,
+            "cancelled": 19,
+            "completed": 1,
+            "compressionMs": 150.22857399999975,
+            "latestSaveMs": 158.95338700000002,
+            "lastEditToSavedMs": 158.95477900000003,
+            "elapsedMs": 358.67988099999997,
+            "savedRevision": 20
+          },
+          {
+            "requests": 20,
+            "bytes": 227822,
+            "maxActive": 1,
+            "cancelled": 19,
+            "completed": 1,
+            "compressionMs": 144.68462700000032,
+            "latestSaveMs": 158.36616800000002,
+            "lastEditToSavedMs": 158.3675639999999,
+            "elapsedMs": 355.25052299999993,
+            "savedRevision": 20
+          },
+          {
+            "requests": 20,
+            "bytes": 227822,
+            "maxActive": 1,
+            "cancelled": 19,
+            "completed": 1,
+            "compressionMs": 158.27924800000005,
+            "latestSaveMs": 160.54122600000005,
+            "lastEditToSavedMs": 160.54290500000002,
+            "elapsedMs": 360.70326899999986,
+            "savedRevision": 20
+          },
+          {
+            "requests": 20,
+            "bytes": 227822,
+            "maxActive": 1,
+            "cancelled": 19,
+            "completed": 1,
+            "compressionMs": 141.3689020000004,
+            "latestSaveMs": 158.65146000000004,
+            "lastEditToSavedMs": 158.65330100000006,
+            "elapsedMs": 350.2160899999999,
+            "savedRevision": 20
+          },
+          {
+            "requests": 20,
+            "bytes": 227822,
+            "maxActive": 1,
+            "cancelled": 19,
+            "completed": 1,
+            "compressionMs": 153.60748600000124,
+            "latestSaveMs": 157.9164020000003,
+            "lastEditToSavedMs": 157.91780800000015,
+            "elapsedMs": 358.042001,
+            "savedRevision": 20
+          },
+          {
+            "requests": 20,
+            "bytes": 227822,
+            "maxActive": 1,
+            "cancelled": 19,
+            "completed": 1,
+            "compressionMs": 163.5222549999985,
+            "latestSaveMs": 157.34285,
+            "lastEditToSavedMs": 157.34488499999998,
+            "elapsedMs": 360.82954599999994,
+            "savedRevision": 20
+          },
+          {
+            "requests": 20,
+            "bytes": 227822,
+            "maxActive": 1,
+            "cancelled": 19,
+            "completed": 1,
+            "compressionMs": 153.15150799999947,
+            "latestSaveMs": 158.29414700000007,
+            "lastEditToSavedMs": 158.29482000000007,
+            "elapsedMs": 355.5335219999997,
+            "savedRevision": 20
+          }
+        ]
+      },
+      "isolatedEdit": {
+        "workload": {
+          "name": "isolatedEdit",
+          "edits": 1,
+          "gapMs": 10,
+          "transportMs": 150,
+          "rawEdits": true
+        },
+        "metrics": {
+          "requests": 1,
+          "bytes": 11390,
+          "maxActive": 1,
+          "cancelled": 0,
+          "completed": 1,
+          "compressionMs": 6.909798000000137,
+          "latestSaveMs": 158.51681700000017,
+          "lastEditToSavedMs": 158.51815100000022,
+          "elapsedMs": 158.532921,
+          "savedRevision": 1
+        },
+        "runs": [
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.853180000000066,
+            "latestSaveMs": 158.16911600000003,
+            "lastEditToSavedMs": 158.17052399999966,
+            "elapsedMs": 158.18339500000002,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 11.345386999999846,
+            "latestSaveMs": 162.12408800000003,
+            "lastEditToSavedMs": 162.12590799999998,
+            "elapsedMs": 162.13656200000014,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 7.2165359999999055,
+            "latestSaveMs": 157.97671600000012,
+            "lastEditToSavedMs": 157.977895,
+            "elapsedMs": 157.99146800000017,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.604123000000072,
+            "latestSaveMs": 157.56226600000036,
+            "lastEditToSavedMs": 157.56377200000043,
+            "elapsedMs": 157.57789400000001,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.909798000000137,
+            "latestSaveMs": 159.6336550000001,
+            "lastEditToSavedMs": 159.63517300000012,
+            "elapsedMs": 159.67425999999978,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 10.416103999999905,
+            "latestSaveMs": 161.01138300000002,
+            "lastEditToSavedMs": 161.01279599999998,
+            "elapsedMs": 161.02522799999997,
+            "savedRevision": 1
+          },
+          {
+            "requests": 1,
+            "bytes": 11390,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 1,
+            "compressionMs": 6.773831000000428,
+            "latestSaveMs": 158.51681700000017,
+            "lastEditToSavedMs": 158.51815100000022,
+            "elapsedMs": 158.532921,
+            "savedRevision": 1
+          }
+        ]
+      },
+      "editBurst": {
+        "workload": {
+          "name": "editBurst",
+          "edits": 20,
+          "gapMs": 10,
+          "transportMs": 150,
+          "rawEdits": true
+        },
+        "metrics": {
+          "requests": 2,
+          "bytes": 22782,
+          "maxActive": 1,
+          "cancelled": 0,
+          "completed": 2,
+          "compressionMs": 13.622121000000334,
+          "latestSaveMs": 158.12297800000124,
+          "lastEditToSavedMs": 508.16288600000007,
+          "elapsedMs": 702.5767250000008,
+          "savedRevision": 20
+        },
+        "runs": [
+          {
+            "requests": 2,
+            "bytes": 22782,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 13.323016999999709,
+            "latestSaveMs": 157.64551100000062,
+            "lastEditToSavedMs": 508.16288600000007,
+            "elapsedMs": 702.0561629999993,
+            "savedRevision": 20
+          },
+          {
+            "requests": 2,
+            "bytes": 22782,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 18.934959000000163,
+            "latestSaveMs": 158.8876249999994,
+            "lastEditToSavedMs": 508.873525,
+            "elapsedMs": 705.0750439999993,
+            "savedRevision": 20
+          },
+          {
+            "requests": 2,
+            "bytes": 22782,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 12.894534000000021,
+            "latestSaveMs": 157.21348099999977,
+            "lastEditToSavedMs": 506.4128129999999,
+            "elapsedMs": 699.6692579999999,
+            "savedRevision": 20
+          },
+          {
+            "requests": 2,
+            "bytes": 22782,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 18.617568000000574,
+            "latestSaveMs": 162.23230199999944,
+            "lastEditToSavedMs": 513.1590639999995,
+            "elapsedMs": 706.7318169999999,
+            "savedRevision": 20
+          },
+          {
+            "requests": 2,
+            "bytes": 22782,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 13.307447000000138,
+            "latestSaveMs": 158.12297800000124,
+            "lastEditToSavedMs": 507.59513400000014,
+            "elapsedMs": 700.9231069999996,
+            "savedRevision": 20
+          },
+          {
+            "requests": 2,
+            "bytes": 22782,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 17.792435999999725,
+            "latestSaveMs": 157.0414380000002,
+            "lastEditToSavedMs": 507.40983700000106,
+            "elapsedMs": 702.5767250000008,
+            "savedRevision": 20
+          },
+          {
+            "requests": 2,
+            "bytes": 22782,
+            "maxActive": 1,
+            "cancelled": 0,
+            "completed": 2,
+            "compressionMs": 13.622121000000334,
+            "latestSaveMs": 159.2886269999999,
+            "lastEditToSavedMs": 509.5882359999996,
+            "elapsedMs": 704.2138579999992,
+            "savedRevision": 20
+          }
+        ]
+      },
+      "slowActiveUpload": {
+        "workload": {
+          "name": "slowActiveUpload",
+          "edits": 2,
+          "gapMs": 400,
+          "transportMs": 1000,
+          "rawEdits": true
+        },
+        "metrics": {
+          "requests": 2,
+          "bytes": 22780,
+          "maxActive": 1,
+          "cancelled": 1,
+          "completed": 1,
+          "compressionMs": 17.84822499999973,
+          "latestSaveMs": 1009.9611880000011,
+          "lastEditToSavedMs": 1009.9658510000008,
+          "elapsedMs": 1410.304038000002,
+          "savedRevision": 2
+        },
+        "runs": [
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 1,
+            "cancelled": 1,
+            "completed": 1,
+            "compressionMs": 18.25269499999922,
+            "latestSaveMs": 1012.4154679999992,
+            "lastEditToSavedMs": 1012.4225909999986,
+            "elapsedMs": 1413.3202870000005,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 1,
+            "cancelled": 1,
+            "completed": 1,
+            "compressionMs": 14.87752399999954,
+            "latestSaveMs": 1009.9611880000011,
+            "lastEditToSavedMs": 1009.9658510000008,
+            "elapsedMs": 1409.9731549999997,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 1,
+            "cancelled": 1,
+            "completed": 1,
+            "compressionMs": 17.84822499999973,
+            "latestSaveMs": 1012.6227560000007,
+            "lastEditToSavedMs": 1012.6388559999996,
+            "elapsedMs": 1412.997213999999,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 1,
+            "cancelled": 1,
+            "completed": 1,
+            "compressionMs": 14.38057100000151,
+            "latestSaveMs": 1008.9826299999986,
+            "lastEditToSavedMs": 1009.0008359999993,
+            "elapsedMs": 1410.304038000002,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 1,
+            "cancelled": 1,
+            "completed": 1,
+            "compressionMs": 21.771099000001414,
+            "latestSaveMs": 1008.845151999998,
+            "lastEditToSavedMs": 1008.8491119999999,
+            "elapsedMs": 1408.4087849999996,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 1,
+            "cancelled": 1,
+            "completed": 1,
+            "compressionMs": 20.68195499999638,
+            "latestSaveMs": 1017.3820909999995,
+            "lastEditToSavedMs": 1017.3873189999977,
+            "elapsedMs": 1417.4121250000026,
+            "savedRevision": 2
+          },
+          {
+            "requests": 2,
+            "bytes": 22780,
+            "maxActive": 1,
+            "cancelled": 1,
+            "completed": 1,
+            "compressionMs": 14.515183999999863,
+            "latestSaveMs": 1008.2745099999993,
+            "lastEditToSavedMs": 1008.2780959999982,
+            "elapsedMs": 1407.870211999998,
+            "savedRevision": 2
+          }
+        ]
+      }
+    }
+  },
+  "bundle": {
+    "before": {
+      "total": 2224543,
+      "gzip": 658329,
+      "entry": {
+        "name": "index-BWV-IcyI.js",
+        "bytes": 414376,
+        "gzip": 128798
+      },
+      "chunks": [
+        {
+          "name": "AssistantPanel-CHtP3g5f.js",
+          "bytes": 30344,
+          "gzip": 9990
+        },
+        {
+          "name": "AssistantSettings-Ct4O8JYx.js",
+          "bytes": 26285,
+          "gzip": 7514
+        },
+        {
+          "name": "AssistantUnavailableNotice-DBj8lre-.js",
+          "bytes": 1116,
+          "gzip": 571
+        },
+        {
+          "name": "Editor-B78gqzMD.js",
+          "bytes": 196833,
+          "gzip": 55158
+        },
+        {
+          "name": "GradientWaves-BhcYBzJI.js",
+          "bytes": 14337,
+          "gzip": 5913
+        },
+        {
+          "name": "PresentationView-Bs7SpVBW.js",
+          "bytes": 14839,
+          "gzip": 4852
+        },
+        {
+          "name": "ProjectScreens-By7X4HJ0.js",
+          "bytes": 48052,
+          "gzip": 12977
+        },
+        {
+          "name": "Segmented-BVpfpcch.js",
+          "bytes": 1829,
+          "gzip": 946
+        },
+        {
+          "name": "Select-mLjXG-Oi.js",
+          "bytes": 101744,
+          "gzip": 35474
+        },
+        {
+          "name": "SkillLibraryPage-CCN1D_RS.js",
+          "bytes": 17033,
+          "gzip": 5214
+        },
+        {
+          "name": "TechText-DHAxhrYq.js",
+          "bytes": 18202,
+          "gzip": 7492
+        },
+        {
+          "name": "Text-uN6NUzYp.js",
+          "bytes": 6086,
+          "gzip": 2743
+        },
+        {
+          "name": "anthropic-messages-kAPy-VR6.js",
+          "bytes": 211155,
+          "gzip": 55172
+        },
+        {
+          "name": "assistantAgent-D9e2P9rO.js",
+          "bytes": 439099,
+          "gzip": 118999
+        },
+        {
+          "name": "assistantLoader-D2hw5o-q.js",
+          "bytes": 1042,
+          "gzip": 576
+        },
+        {
+          "name": "dist-dztRc96U.js",
+          "bytes": 14249,
+          "gzip": 4855
+        },
+        {
+          "name": "download-CrWrbr15.js",
+          "bytes": 404,
+          "gzip": 299
+        },
+        {
+          "name": "error-body-D3r8W3wX.js",
+          "bytes": 1441,
+          "gzip": 624
+        },
+        {
+          "name": "es-D-RBCqLg.js",
+          "bytes": 12634,
+          "gzip": 5001
+        },
+        {
+          "name": "esm-BoX2toK4.js",
+          "bytes": 191138,
+          "gzip": 60966
+        },
+        {
+          "name": "googleFonts-Bq5kSzlq.js",
+          "bytes": 53332,
+          "gzip": 18595
+        },
+        {
+          "name": "index-BWV-IcyI.js",
+          "bytes": 414376,
+          "gzip": 128798
+        },
+        {
+          "name": "marked.esm-DenqcIwG.js",
+          "bytes": 35111,
+          "gzip": 10793
+        },
+        {
+          "name": "node.browser-CkgpKyDK.js",
+          "bytes": 1843,
+          "gzip": 731
+        },
+        {
+          "name": "node.browser-Cza8DC2n.js",
+          "bytes": 329,
+          "gzip": 275
+        },
+        {
+          "name": "openai-completions-ChN-3uUP.js",
+          "bytes": 22874,
+          "gzip": 6976
+        },
+        {
+          "name": "openai-decisions-Bdx9eVp_.js",
+          "bytes": 4885,
+          "gzip": 2016
+        },
+        {
+          "name": "openai-prompt-cache-q1YQIR02.js",
+          "bytes": 271714,
+          "gzip": 67154
+        },
+        {
+          "name": "openai-responses-DYRlFsNy.js",
+          "bytes": 18421,
+          "gzip": 5853
+        },
+        {
+          "name": "plus-DrbrnGH8.js",
+          "bytes": 180,
+          "gzip": 176
+        },
+        {
+          "name": "provider-retry-DoesEpo_.js",
+          "bytes": 1784,
+          "gzip": 896
+        },
+        {
+          "name": "richText-B7n7G3yN.js",
+          "bytes": 34214,
+          "gzip": 13290
+        },
+        {
+          "name": "rolldown-runtime-BLXQ4ufn.js",
+          "bytes": 779,
+          "gzip": 448
+        },
+        {
+          "name": "transform-messages-BcETBK9r.js",
+          "bytes": 13598,
+          "gzip": 5215
+        },
+        {
+          "name": "useLatestValue-DLAceDNe.js",
+          "bytes": 237,
+          "gzip": 212
+        },
+        {
+          "name": "with-selector-D6lC6MRa.js",
+          "bytes": 1723,
+          "gzip": 791
+        },
+        {
+          "name": "x-DOpnG_yB.js",
+          "bytes": 1281,
+          "gzip": 774
+        }
+      ]
+    },
+    "queuedEffect": {
+      "total": 2277569,
+      "gzip": 676183,
+      "entry": {
+        "name": "index-C4KXRwSE.js",
+        "bytes": 462395,
+        "gzip": 144716
+      },
+      "chunks": [
+        {
+          "name": "AssistantPanel-BBQaBWrC.js",
+          "bytes": 30344,
+          "gzip": 9989
+        },
+        {
+          "name": "AssistantSettings-DBp8neNh.js",
+          "bytes": 26285,
+          "gzip": 7513
+        },
+        {
+          "name": "AssistantUnavailableNotice-D_WVDLNg.js",
+          "bytes": 1116,
+          "gzip": 571
+        },
+        {
+          "name": "Editor-B4i4Zyen.js",
+          "bytes": 201718,
+          "gzip": 56954
+        },
+        {
+          "name": "GradientWaves-CBo7vQCW.js",
+          "bytes": 14337,
+          "gzip": 5916
+        },
+        {
+          "name": "PresentationView-CP2DUfNj.js",
+          "bytes": 14795,
+          "gzip": 4834
+        },
+        {
+          "name": "ProjectScreens-C9czJFWH.js",
+          "bytes": 48055,
+          "gzip": 12981
+        },
+        {
+          "name": "Segmented-CT8IaNga.js",
+          "bytes": 1829,
+          "gzip": 946
+        },
+        {
+          "name": "Select-uOHGsW-R.js",
+          "bytes": 101746,
+          "gzip": 35493
+        },
+        {
+          "name": "SkillLibraryPage-D5jhaTuF.js",
+          "bytes": 17034,
+          "gzip": 5214
+        },
+        {
+          "name": "TechText-Wf-WfI_-.js",
+          "bytes": 18202,
+          "gzip": 7492
+        },
+        {
+          "name": "Text-ChsVjrAA.js",
+          "bytes": 6086,
+          "gzip": 2743
+        },
+        {
+          "name": "anthropic-messages-DV12OQeu.js",
+          "bytes": 211155,
+          "gzip": 55174
+        },
+        {
+          "name": "assistantAgent-Czni3Kzj.js",
+          "bytes": 439097,
+          "gzip": 119004
+        },
+        {
+          "name": "assistantLoader-BkB_Gza1.js",
+          "bytes": 1042,
+          "gzip": 578
+        },
+        {
+          "name": "dist-z5rfui9Q.js",
+          "bytes": 14249,
+          "gzip": 4856
+        },
+        {
+          "name": "download-DsLGhVow.js",
+          "bytes": 404,
+          "gzip": 298
+        },
+        {
+          "name": "error-body-D3r8W3wX.js",
+          "bytes": 1441,
+          "gzip": 624
+        },
+        {
+          "name": "es-D-RBCqLg.js",
+          "bytes": 12634,
+          "gzip": 5001
+        },
+        {
+          "name": "esm-BqR1vGoD.js",
+          "bytes": 191382,
+          "gzip": 61116
+        },
+        {
+          "name": "googleFonts-C6tTgqqG.js",
+          "bytes": 53250,
+          "gzip": 18575
+        },
+        {
+          "name": "index-C4KXRwSE.js",
+          "bytes": 462395,
+          "gzip": 144716
+        },
+        {
+          "name": "marked.esm-DenqcIwG.js",
+          "bytes": 35111,
+          "gzip": 10793
+        },
+        {
+          "name": "node.browser-CLRzySLJ.js",
+          "bytes": 329,
+          "gzip": 274
+        },
+        {
+          "name": "node.browser-DZfr_e6g.js",
+          "bytes": 1843,
+          "gzip": 731
+        },
+        {
+          "name": "openai-completions-BeVxuwsm.js",
+          "bytes": 22874,
+          "gzip": 6975
+        },
+        {
+          "name": "openai-decisions-BHOsJxvS.js",
+          "bytes": 4885,
+          "gzip": 2016
+        },
+        {
+          "name": "openai-prompt-cache-q1YQIR02.js",
+          "bytes": 271714,
+          "gzip": 67154
+        },
+        {
+          "name": "openai-responses-BAmp5yXu.js",
+          "bytes": 18421,
+          "gzip": 5852
+        },
+        {
+          "name": "plus-C7JCEjHy.js",
+          "bytes": 180,
+          "gzip": 175
+        },
+        {
+          "name": "provider-retry-DoesEpo_.js",
+          "bytes": 1784,
+          "gzip": 896
+        },
+        {
+          "name": "richText-DVfXew6i.js",
+          "bytes": 34214,
+          "gzip": 13285
+        },
+        {
+          "name": "rolldown-runtime-BLXQ4ufn.js",
+          "bytes": 779,
+          "gzip": 448
+        },
+        {
+          "name": "transform-messages-D3ziEjna.js",
+          "bytes": 13598,
+          "gzip": 5216
+        },
+        {
+          "name": "useLatestValue-Dl8zPHLg.js",
+          "bytes": 237,
+          "gzip": 216
+        },
+        {
+          "name": "with-selector-BwGz9xt4.js",
+          "bytes": 1723,
+          "gzip": 793
+        },
+        {
+          "name": "x-BMua0mHy.js",
+          "bytes": 1281,
+          "gzip": 771
+        }
+      ]
+    },
+    "after": {
+      "total": 2284515,
+      "gzip": 678812,
+      "entry": {
+        "name": "index-D5_h3LZx.js",
+        "bytes": 466354,
+        "gzip": 146159
+      },
+      "chunks": [
+        {
+          "name": "AssistantPanel-Cx283TGq.js",
+          "bytes": 30344,
+          "gzip": 9991
+        },
+        {
+          "name": "AssistantSettings-CX30X9Q8.js",
+          "bytes": 26285,
+          "gzip": 7514
+        },
+        {
+          "name": "AssistantUnavailableNotice-C3S_v1CP.js",
+          "bytes": 1116,
+          "gzip": 572
+        },
+        {
+          "name": "Editor-BeMn6bmD.js",
+          "bytes": 204711,
+          "gzip": 58164
+        },
+        {
+          "name": "GradientWaves-DM-wuQ22.js",
+          "bytes": 14337,
+          "gzip": 5915
+        },
+        {
+          "name": "PresentationView-BDOCmAVz.js",
+          "bytes": 14795,
+          "gzip": 4835
+        },
+        {
+          "name": "ProjectScreens-DHXRqKWT.js",
+          "bytes": 48052,
+          "gzip": 12982
+        },
+        {
+          "name": "Segmented-haJ4dNKZ.js",
+          "bytes": 1829,
+          "gzip": 947
+        },
+        {
+          "name": "Select-nY1k95xN.js",
+          "bytes": 101744,
+          "gzip": 35513
+        },
+        {
+          "name": "SkillLibraryPage-BOFZHsf1.js",
+          "bytes": 17034,
+          "gzip": 5213
+        },
+        {
+          "name": "TechText-CKFgXs6L.js",
+          "bytes": 18202,
+          "gzip": 7492
+        },
+        {
+          "name": "Text-CTv0RmzI.js",
+          "bytes": 6086,
+          "gzip": 2741
+        },
+        {
+          "name": "anthropic-messages-BnuxXFho.js",
+          "bytes": 211155,
+          "gzip": 55174
+        },
+        {
+          "name": "assistantAgent-3ZSDtT8g.js",
+          "bytes": 439096,
+          "gzip": 118990
+        },
+        {
+          "name": "assistantLoader-DgxZzt_T.js",
+          "bytes": 1042,
+          "gzip": 578
+        },
+        {
+          "name": "dist-DnNfFioy.js",
+          "bytes": 14249,
+          "gzip": 4854
+        },
+        {
+          "name": "download-B8HNw6uX.js",
+          "bytes": 404,
+          "gzip": 301
+        },
+        {
+          "name": "error-body-D3r8W3wX.js",
+          "bytes": 1441,
+          "gzip": 624
+        },
+        {
+          "name": "es-D-RBCqLg.js",
+          "bytes": 12634,
+          "gzip": 5001
+        },
+        {
+          "name": "esm-7WYAQ_2Y.js",
+          "bytes": 191382,
+          "gzip": 61117
+        },
+        {
+          "name": "googleFonts-WtZxZZjw.js",
+          "bytes": 53250,
+          "gzip": 18538
+        },
+        {
+          "name": "index-D5_h3LZx.js",
+          "bytes": 466354,
+          "gzip": 146159
+        },
+        {
+          "name": "marked.esm-DenqcIwG.js",
+          "bytes": 35111,
+          "gzip": 10793
+        },
+        {
+          "name": "node.browser-C8a5YL19.js",
+          "bytes": 1843,
+          "gzip": 731
+        },
+        {
+          "name": "node.browser-LME1uaks.js",
+          "bytes": 329,
+          "gzip": 272
+        },
+        {
+          "name": "openai-completions-CAnMddPu.js",
+          "bytes": 22874,
+          "gzip": 6976
+        },
+        {
+          "name": "openai-decisions-DHaMkkK4.js",
+          "bytes": 4885,
+          "gzip": 2018
+        },
+        {
+          "name": "openai-prompt-cache-q1YQIR02.js",
+          "bytes": 271714,
+          "gzip": 67154
+        },
+        {
+          "name": "openai-responses-C7yrPemq.js",
+          "bytes": 18421,
+          "gzip": 5853
+        },
+        {
+          "name": "plus-CBaZdl0s.js",
+          "bytes": 180,
+          "gzip": 175
+        },
+        {
+          "name": "provider-retry-DoesEpo_.js",
+          "bytes": 1784,
+          "gzip": 896
+        },
+        {
+          "name": "richText-BppyxBb2.js",
+          "bytes": 34214,
+          "gzip": 13285
+        },
+        {
+          "name": "rolldown-runtime-BLXQ4ufn.js",
+          "bytes": 779,
+          "gzip": 448
+        },
+        {
+          "name": "transform-messages-Bqvn6c6e.js",
+          "bytes": 13598,
+          "gzip": 5216
+        },
+        {
+          "name": "useLatestValue-DmX5DvXL.js",
+          "bytes": 237,
+          "gzip": 212
+        },
+        {
+          "name": "with-selector-DhH6jv9Q.js",
+          "bytes": 1723,
+          "gzip": 794
+        },
+        {
+          "name": "x-CMWIMeOC.js",
+          "bytes": 1281,
+          "gzip": 774
+        }
+      ]
+    }
+  },
+  "sourceLines": {
+    "before": 5951,
+    "after": 6356,
+    "files": [
+      "api/projects.ts",
+      "src/app/App.tsx",
+      "src/features/editor/Editor.tsx",
+      "src/features/editor/ProjectSyncIndicator.tsx",
+      "src/features/editor/WorkspaceMenu.tsx",
+      "src/features/projects/latestProjectSave.ts",
+      "src/features/projects/project-api.ts",
+      "src/features/projects/projectRequest.ts",
+      "src/features/projects/projectSaveSchedule.ts",
+      "src/features/projects/projectSyncLifecycle.ts",
+      "src/features/projects/projectSyncRetry.ts",
+      "src/features/projects/useProjectPersistence.ts"
+    ]
+  }
+}
