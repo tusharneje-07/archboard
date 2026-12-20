@@ -159,8 +159,8 @@ const diagramEdgeSchema = z
     source: z.string().min(1),
     target: z.string().min(1),
     type: z.literal("smart"),
-    sourceHandle: z.string().optional(),
-    targetHandle: z.string().optional(),
+    sourceHandle: z.enum(["top", "bottom", "left", "right"]).optional(),
+    targetHandle: z.enum(["bottom-target", "left-target", "right-target"]).optional(),
     markerStart: markerSchema.optional(),
     markerEnd: markerSchema.optional(),
     data: edgeDataSchema,
@@ -1246,6 +1246,23 @@ function jsonText(value: Metadata) {
   return { type: "text" as const, text: JSON.stringify(value, null, 2) };
 }
 
+export function loadDiagramContract(): string {
+  return JSON.stringify(
+    {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      ...z.toJSONSchema(diagramSchema),
+      "x-archboard": {
+        arrowDirection: "source-to-target",
+        defaultTargetHandle: "top",
+        sourceHandles: [...sourceHandles],
+        targetHandles: [...targetHandles],
+      },
+    },
+    null,
+    2,
+  );
+}
+
 export async function loadCanonicalSkill(): Promise<string> {
   const skillFileCandidates = [resolve(import.meta.dirname, "..", "SKILL.md")];
   const failures: Array<string> = [];
@@ -1306,6 +1323,27 @@ function createServerFactory(writeLocalArtifact?: LocalArtifactWriter) {
       async () => ({
         content: [{ type: "text", text: await loadCanonicalSkill() }],
       }),
+    );
+    server.registerResource(
+      "archboard-diagram-schema",
+      "archboard://schema",
+      {
+        title: "Archboard diagram JSON Schema",
+        description: "Machine-readable renderer input contract, handle IDs, and arrow semantics.",
+        mimeType: "application/schema+json",
+      },
+      (uri) => ({
+        contents: [{ uri: uri.href, mimeType: "application/schema+json", text: loadDiagramContract() }],
+      }),
+    );
+    server.registerTool(
+      "read_archboard_schema",
+      {
+        title: "Read Archboard diagram schema",
+        description: "Returns the machine-readable renderer input contract and handle semantics.",
+        inputSchema: z.object({}),
+      },
+      async () => ({ content: [{ type: "text", text: loadDiagramContract() }] }),
     );
     registerAppResource(
       server,
