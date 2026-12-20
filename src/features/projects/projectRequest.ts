@@ -13,6 +13,7 @@ export class ProjectRequestError extends Data.TaggedError("ProjectRequestError")
   limit?: number | undefined;
   count?: number | undefined;
   cause?: unknown;
+  kind?: "network";
 }> {}
 
 function accessToken(getAccessToken: GetAccessToken, forceRefresh = false) {
@@ -31,7 +32,9 @@ function requestPayload(path: string, init: RequestInit, token: string) {
     }
     return yield* Effect.tryPromise({
       try: async (signal) => {
-        const response = await fetch(path, { ...init, headers, signal });
+        const response = await fetch(path, { ...init, headers, signal }).catch((error: unknown) => {
+          throw new ProjectRequestError({ message: "Project network request failed.", kind: "network", cause: error });
+        });
         const payload = metadataSchema.safeParse(await response.json().catch(() => null));
         if (!payload.success && response.ok) {
           throw new ProjectRequestError({ message: "Project server returned invalid data.", cause: payload.error });
