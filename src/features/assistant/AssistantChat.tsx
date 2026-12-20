@@ -1,7 +1,21 @@
-import { ArrowDown, Check, ChevronDown, FileText, Image as ImageIcon, Paperclip, Send, Square, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowLeft,
+  Check,
+  ChevronDown,
+  CircleCheck,
+  FileText,
+  Image as ImageIcon,
+  Paperclip,
+  Send,
+  Settings2,
+  Square,
+  X,
+} from "lucide-react";
 import { marked } from "marked";
 import type { ChangeEvent, DragEvent, FormEvent, ReactNode, RefObject } from "react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { StickToBottomContext } from "use-stick-to-bottom";
 
 import { RichMarkdown } from "../../components/richText";
@@ -66,6 +80,19 @@ export type AssistantChatProps = {
   onSelectShapeMention: (shape: AssistantShapeMention) => void;
   onSend: (text: string, attachments: Array<ChatAttachment>) => void;
   onStop: () => void;
+  skillName: string;
+  skillId: string;
+  skillChoices: Array<{ id: string; name: string; source: "system" | "mine"; content?: string; href?: string }>;
+  onSelectSkill: (skill: {
+    id: string;
+    name: string;
+    source: "system" | "mine";
+    content?: string;
+    href?: string;
+  }) => void;
+  modelId: string;
+  modelChoices: Array<string>;
+  onSelectModel: (modelId: string) => void;
 };
 
 function TooltipIconButton({
@@ -114,6 +141,10 @@ const AssistantMarkdown = memo(function AssistantMarkdown({ text }: { text: stri
     </div>
   );
 });
+
+function skillMarkdownBody(markdown: string) {
+  return markdown.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "").trimStart();
+}
 
 function AttachmentPreview({ attachment, onRemove }: { attachment: ChatAttachment; onRemove?: () => void }) {
   const isImage = attachment.mimeType.startsWith("image/");
@@ -380,6 +411,13 @@ export function AssistantChat({
   onSelectShapeMention,
   onSend,
   onStop,
+  skillName,
+  skillId,
+  skillChoices,
+  onSelectSkill,
+  modelId,
+  modelChoices,
+  onSelectModel,
 }: AssistantChatProps) {
   const [input, setInput] = useState(initialInput);
   const handleInputChange = useCallback(
@@ -408,6 +446,38 @@ export function AssistantChat({
   const chatContainerRef = useRef<StickToBottomContext | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragActive, setDragActive] = useState(false);
+  const [configOpen, setConfigOpen] = useState(false);
+  const [skillStep, setSkillStep] = useState<"root" | "system" | "models">("root");
+  const [skillPreviewOpen, setSkillPreviewOpen] = useState(false);
+  const [previewMarkdown, setPreviewMarkdown] = useState("");
+  const configRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!configOpen && !skillPreviewOpen) {
+      return;
+    }
+    const dismissOutside = (event: PointerEvent) => {
+      const path = event.composedPath();
+      if (configOpen && configRef.current && !path.includes(configRef.current)) {
+        setConfigOpen(false);
+      }
+      if (skillPreviewOpen && previewRef.current && !path.includes(previewRef.current)) {
+        setSkillPreviewOpen(false);
+      }
+    };
+    const dismissEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setConfigOpen(false);
+        setSkillPreviewOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", dismissOutside);
+    document.addEventListener("keydown", dismissEscape);
+    return () => {
+      document.removeEventListener("pointerdown", dismissOutside);
+      document.removeEventListener("keydown", dismissEscape);
+    };
+  }, [configOpen, skillPreviewOpen]);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [attachmentError, setAttachmentError] = useState("");
   let latestAssistantIndex = -1;
@@ -676,13 +746,138 @@ export function AssistantChat({
               onSelectShape={onSelectShapeMention}
             />
             <PromptInputActions className="assistant-compose-actions flex items-center [gap:5px] [padding-bottom:1px]">
-              <PromptInputAction
-                label="Attach image or text file"
-                onClick={() => fileRef.current?.click()}
-                disabled={busy}
-              >
-                <Paperclip size={17} />
-              </PromptInputAction>
+              <div className="relative" ref={configRef}>
+                <PromptInputAction
+                  label="Assistant settings"
+                  onClick={() => {
+                    setConfigOpen((open) => !open);
+                    setSkillStep("root");
+                  }}
+                  disabled={busy}
+                >
+                  <Settings2 size={17} />
+                </PromptInputAction>
+                {configOpen && (
+                  <div className="assistant-config-menu absolute [right:0] [bottom:calc(100%_+_8px)] [z-index:12] [width:210px] overflow-hidden [border-radius:var(--ui-radius)] [padding:5px] [box-shadow:0_8px_24px_rgb(25_56_67_/_16%)] [background:#fff] [border:1px_solid_#dce7e9]">
+                    {skillStep === "root" ? (
+                      <>
+                        <button
+                          type="button"
+                          className="assistant-config-item"
+                          onClick={() => {
+                            fileRef.current?.click();
+                            setConfigOpen(false);
+                          }}
+                        >
+                          <span className="assistant-config-icon">
+                            <Paperclip size={16} />
+                          </span>
+                          <span>Attach image or file</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="assistant-config-item"
+                          onClick={() => {
+                            onToggleShapePicking();
+                            setConfigOpen(false);
+                          }}
+                        >
+                          <span className="assistant-config-icon">
+                            <span className="assistant-shape-picker-icon" />
+                          </span>
+                          <span>Pick canvas shape</span>
+                        </button>
+                        <div className="assistant-config-divider" />
+                        <button type="button" className="assistant-config-item" onClick={() => setSkillStep("system")}>
+                          <span className="assistant-config-icon">
+                            <FileText size={16} />
+                          </span>
+                          <span>Skill</span>
+                          <ChevronDown className="assistant-config-chevron" size={14} />
+                        </button>
+                        <button type="button" className="assistant-config-item" onClick={() => setSkillStep("models")}>
+                          <span className="assistant-config-icon">
+                            <Settings2 size={16} />
+                          </span>
+                          <span>Model · {modelId}</span>
+                          <ChevronDown className="assistant-config-chevron" size={14} />
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" className="assistant-config-back" onClick={() => setSkillStep("root")}>
+                          <ArrowLeft size={16} /> {skillStep === "models" ? "Model" : "Skills"}
+                        </button>
+                        {skillStep === "models" ? (
+                          modelChoices.map((model) => (
+                            <button
+                              key={model}
+                              type="button"
+                              className={`assistant-config-item${model === modelId ? " selected" : ""}`}
+                              onClick={() => {
+                                onSelectModel(model);
+                                setConfigOpen(false);
+                                setSkillStep("root");
+                              }}
+                            >
+                              <span className="assistant-config-icon" />
+                              <span>{model}</span>
+                            </button>
+                          ))
+                        ) : (
+                          <>
+                            <p className="assistant-config-section">Archboard system skills</p>
+                            {skillChoices
+                              .filter((skill) => skill.source === "system")
+                              .map((skill) => (
+                                <button
+                                  key={skill.id}
+                                  type="button"
+                                  className={`assistant-config-item${skill.id === skillId ? " selected" : ""}`}
+                                  onClick={() => {
+                                    onSelectSkill(skill);
+                                    setConfigOpen(false);
+                                    setSkillStep("root");
+                                  }}
+                                >
+                                  <span className="assistant-config-icon" />
+                                  <span>{skill.name}</span>
+                                  {skill.id === skillId && (
+                                    <CircleCheck className="assistant-config-selected-check" size={17} />
+                                  )}
+                                </button>
+                              ))}
+                            <p className="assistant-config-section">My skills</p>
+                            {skillChoices
+                              .filter((skill) => skill.source === "mine")
+                              .map((skill) => (
+                                <button
+                                  key={skill.id}
+                                  type="button"
+                                  className={`assistant-config-item${skill.id === skillId ? " selected" : ""}`}
+                                  onClick={() => {
+                                    onSelectSkill(skill);
+                                    setConfigOpen(false);
+                                    setSkillStep("root");
+                                  }}
+                                >
+                                  <span className="assistant-config-icon" />
+                                  <span>{skill.name}</span>
+                                  {skill.id === skillId && (
+                                    <CircleCheck className="assistant-config-selected-check" size={17} />
+                                  )}
+                                </button>
+                              ))}
+                            {!skillChoices.some((skill) => skill.source === "mine") && (
+                              <p className="assistant-config-empty">No saved skills yet.</p>
+                            )}
+                          </>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
               <input
                 ref={fileRef}
                 className="assistant-file-input hidden"
@@ -691,15 +886,6 @@ export function AssistantChat({
                 multiple
                 onChange={onFileInput}
               />
-              <PromptInputAction
-                className={`assistant-shape-picker${shapePicking ? " active" : ""}`}
-                label={shapePicking ? "Click a shape on the canvas" : "Mention a shape from the canvas"}
-                onClick={onToggleShapePicking}
-                disabled={busy}
-                pressed={shapePicking}
-              >
-                <span className="assistant-shape-picker-icon" aria-hidden="true" />
-              </PromptInputAction>
               {busy ? (
                 <PromptInputAction
                   className="assistant-send-button stop [border-color:#176b7d] [color:#fff] [background:#176b7d] disabled:[border-color:#a8b9bd] disabled:[color:#f4f7f7] disabled:[background:#a8b9bd]"
@@ -722,6 +908,63 @@ export function AssistantChat({
             </PromptInputActions>
           </div>
         </PromptInput>
+        <div className="assistant-compose-meta">
+          <button
+            type="button"
+            className="assistant-active-skill"
+            onClick={() => {
+              const skill = skillChoices.find((choice) => choice.name === skillName);
+              setPreviewMarkdown(skill?.content ?? "Loading skill…");
+              setSkillPreviewOpen(true);
+              if (skill?.href) {
+                void fetch(skill.href)
+                  .then((response) => (response.ok ? response.text() : "Could not load skill."))
+                  .then(setPreviewMarkdown)
+                  .catch(() => setPreviewMarkdown("Could not load skill."));
+              }
+            }}
+          >
+            {skillName}
+          </button>
+          <span className="assistant-active-model" title="Current assistant model">
+            {modelId || "Loading model…"}
+          </span>
+        </div>
+        {skillPreviewOpen &&
+          createPortal(
+            <div
+              className="assistant-skill-preview-backdrop"
+              role="presentation"
+              onClick={() => setSkillPreviewOpen(false)}
+            >
+              <section
+                ref={previewRef}
+                className="assistant-skill-preview"
+                role="dialog"
+                aria-modal="true"
+                aria-label={`${skillName} skill`}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <header>
+                  <div>
+                    <h3>{skillName}</h3>
+                    <p>Skill instructions</p>
+                  </div>
+                  <button type="button" onClick={() => setSkillPreviewOpen(false)} aria-label="Close skill">
+                    ×
+                  </button>
+                </header>
+                <div className="assistant-skill-preview-body">
+                  {previewMarkdown ? (
+                    <AssistantMarkdown text={skillMarkdownBody(previewMarkdown)} />
+                  ) : (
+                    <p>Loading skill…</p>
+                  )}
+                </div>
+              </section>
+            </div>,
+            document.body,
+          )}
       </form>
     </div>
   );

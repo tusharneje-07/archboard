@@ -285,6 +285,7 @@ function AssistantSettingsContent({
     moduleRef.current?.saveAssistantProvider(selection.provider);
     setSelectedProvider(selection.provider);
     setSelectedModel(selection.model);
+    window.dispatchEvent(new Event("archboard-assistant-settings-changed"));
     onChange?.(selection);
   };
 
@@ -295,6 +296,7 @@ function AssistantSettingsContent({
     }
     setModelByProvider((current) => ({ ...current, [provider]: modelId }));
     setError("");
+    window.dispatchEvent(new Event("archboard-assistant-settings-changed"));
     notify({ provider, model: modelId });
   };
 

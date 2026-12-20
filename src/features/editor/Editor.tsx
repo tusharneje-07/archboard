@@ -133,6 +133,8 @@ import {
   writeInspectorScrollPositions,
   writeInspectorTab,
 } from "../projects/projectStorage";
+import { readLocalSkills } from "../skills/skills-storage";
+import { SKILL_DOWNLOADS } from "../skills/skills.constants";
 import { useRenderedTheme } from "../themes/renderedColors";
 import {
   readCanvasBackgroundColorPreference,
@@ -3580,6 +3582,29 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
               <section className="assistant-panel" aria-label="Diagram assistant">
                 <Suspense fallback={null}>
                   <AssistantPanel
+                    skillName={assistant.activeSkill.name}
+                    skillId={assistant.activeSkill.id}
+                    skillChoices={[
+                      ...SKILL_DOWNLOADS.map((skill) => ({
+                        id: `system:${skill.version}`,
+                        name:
+                          skill.version === "0.0.2v" ? "Diagram generation (Latest)" : "Diagram generation (Stable)",
+                        source: "system" as const,
+                        href: skill.href,
+                      })),
+                      ...readLocalSkills().map((skill) => ({
+                        id: `mine:${skill.id}:${skill.version}`,
+                        name: `${skill.name} · ${skill.version}`,
+                        source: "mine" as const,
+                        content: skill.content,
+                      })),
+                    ]}
+                    onSelectSkill={assistant.chooseSkill}
+                    modelId={assistant.chatModel}
+                    modelChoices={assistant.modelChoices}
+                    onSelectModel={(modelId) => {
+                      void assistant.chooseAssistantModel(modelId);
+                    }}
                     messages={assistant.chatMessages}
                     busy={assistant.chatBusy}
                     initialInput={assistantInitialInput}
