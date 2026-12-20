@@ -3,7 +3,7 @@
   "mcp": {
     "archboard": {
       "type": "local",
-      "command": ["npx", "-y", "mcp-remote", "http://127.0.0.1:3000/api/mcp"],
+      "command": ["pnpm", "dlx", "mcp-remote", "http://127.0.0.1:3000/api/mcp"],
       "enabled": true
     }
   }
