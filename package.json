@@ -7,7 +7,7 @@
     "dev": "vp dev",
     "mcp:dev": "vpx scripts/mcp-local.ts",
     "chatgpt-helper": "node scripts/chatgpt-helper.mjs",
-    "build": "npm run build:mcp-app && tsc -b && vp build",
+    "build": "pnpm run build:mcp-app && tsc -b && vp build",
     "build:mcp-app": "node scripts/build-mcp-app.mjs",
     "lint": "vp lint",
     "lint:fix": "vp check --fix",
@@ -17,7 +17,7 @@
     "typecheck": "tsc -b",
     "test": "vp test run",
     "test:watch": "vp test",
-    "verify": "npm run check && npm run typecheck && npm run test && npm run build",
+    "verify": "pnpm run check && pnpm run typecheck && pnpm run test && pnpm run build",
     "preview": "vp preview"
   },
   "dependencies": {
@@ -68,5 +68,6 @@
   },
   "engines": {
     "node": "^24.11.0"
-  }
+  },
+  "packageManager": "pnpm@12.14.0"
 }
