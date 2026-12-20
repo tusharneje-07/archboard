@@ -16,6 +16,8 @@ import type { Metadata } from "../../lib/validation";
 import { isRecord, metadataSchema } from "../../lib/validation";
 import type { AssistantProvider } from "../projects/projectStorage";
 import { idbVolume, openFiles } from "./assistantFiles";
+import { customSkillContext, systemAssistantSkill } from "./assistantSkills";
+import type { ActiveAssistantSkill } from "./assistantSkills";
 import {
   beginChatGPTSignIn,
   chatGPTAccessToken,
@@ -236,7 +238,8 @@ The renderer JSON Schema follows.
 
 ${loadDiagramContract()}`;
 
-function createDiagramExtension(projectName: string, dispatch: AssistantToolAction) {
+function createDiagramExtension(projectName: string, dispatch: AssistantToolAction, skill: () => ActiveAssistantSkill) {
+  const diagramPrompt = assistantSystemPrompt(projectName);
   const invoke = (name: AssistantToolName) => async (args: Metadata) => textResult(await dispatch(name, args));
   const tools = [
     defineTool({
@@ -290,12 +293,16 @@ Example: {"patch":[{"op":"replace","path":"/edges/3/data/arrow","value":"single"
   ];
   return defineExtension({
     name: "archboard-diagram",
-    sections: [section("archboard-tools", () => assistantSystemPrompt(projectName), { tag: false })],
+    sections: [
+      section("archboard-tools", () => diagramPrompt, { tag: false }),
+      section("archboard-user-skill", () => customSkillContext(skill()) || undefined, { tag: false }),
+    ],
     tools,
   });
 }
 
 type AssistantInstance = {
+  setSkill(skill: ActiveAssistantSkill): void;
   send(
     content: string | Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }>,
     provider: AssistantProvider,
@@ -363,6 +370,7 @@ export async function openArchboardAssistant(options: {
     }),
   ]);
 
+  let activeSkill: ActiveAssistantSkill = systemAssistantSkill;
   let volume: Awaited<ReturnType<typeof idbVolume>> | undefined;
   let harness: Harness | undefined;
   try {
@@ -370,7 +378,7 @@ export async function openArchboardAssistant(options: {
     const fs = await openFiles(volume);
     const models = buildModels();
     const registry = createRegistry();
-    registry.install(createDiagramExtension(options.projectName, options.dispatch));
+    registry.install(createDiagramExtension(options.projectName, options.dispatch, () => activeSkill));
     const storage = await JsonlStorage.open("/archboard-assistant", fs, BACKGROUND_CONTEXT);
     harness = await Harness.open(
       storage,
@@ -405,6 +413,9 @@ export async function openArchboardAssistant(options: {
     const opened = {
       conversation,
       models,
+      setSkill(skill: ActiveAssistantSkill) {
+        activeSkill = skill;
+      },
       async send(content: string, provider: AssistantProvider, modelId: string) {
         registerApiProviders(models);
         const model = models.getModel(provider, modelId);
