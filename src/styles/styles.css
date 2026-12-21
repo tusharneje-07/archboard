@@ -3230,7 +3230,12 @@ h2 {
   outline: 0;
   white-space: pre;
   tab-size: 2;
-  font: 13px / 1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font:
+    13px / 1.6 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
 }
 .content-expand-code-editor {
   padding: 18px 22px;
@@ -3278,6 +3283,10 @@ h2 {
 .diagram-code-editor:not(.is-dark) .ryuseicode ::selection,
 .content-expand-code-editor:not(.is-dark) .ryuseicode ::selection {
   background: #c8e9ed;
+}
+.diagram-code-editor:not(.is-dark) .ryuseicode__markers--selection .ryuseicode__marker,
+.content-expand-code-editor:not(.is-dark) .ryuseicode__markers--selection .ryuseicode__marker {
+  background: #c8e2e6;
 }
 .diagram-code-editor:not(.is-dark) .rc__keyword,
 .diagram-code-editor:not(.is-dark) .rc__tag,
@@ -3350,6 +3359,10 @@ h2 {
 }
 .diagram-code-editor.is-dark .ryuseicode ::selection,
 .content-expand-code-editor.is-dark .ryuseicode ::selection {
+  background: #35535a;
+}
+.diagram-code-editor.is-dark .ryuseicode__markers--selection .ryuseicode__marker,
+.content-expand-code-editor.is-dark .ryuseicode__markers--selection .ryuseicode__marker {
   background: #35535a;
 }
 .diagram-code-editor.is-dark .rc__keyword,

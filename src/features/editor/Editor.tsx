@@ -142,8 +142,8 @@ import {
   writeCanvasGridStylePreference,
 } from "./canvasPreferences";
 import { CanvasToolbar, canvasToolShortcuts } from "./CanvasToolbar";
-import { CodeEditor } from "./CodeEditor";
 import type { CanvasTool, PencilSettings } from "./CanvasToolbar";
+import { CodeEditor } from "./CodeEditor";
 import type { NodeUpdate } from "./InspectorPanels";
 import { AppearancePanel, ConnectorPanel, Field, Layers, TextPanel, ThemePanel } from "./InspectorPanels";
 import { InvertedCanvasCursor } from "./InvertedCanvasCursor";
@@ -233,7 +233,6 @@ const mermaidDiagram = (nodes: Array<Node<NodeData>>, edges: Array<Edge<EdgeData
   });
   return lines.join("\n");
 };
-
 
 function ReferenceImageLayer({
   reference,
@@ -1103,9 +1102,11 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     const line = source.slice(0, objectStartIndex).split("\n").length - 1;
     requestAnimationFrame(() => {
       const editor = codeEditorRef.current;
-      if (!editor) return;
+      if (!editor) {
+        return;
+      }
       editor.focus();
-      editor.scrollTop = line * parseFloat(getComputedStyle(editor).lineHeight || "20");
+      editor.scrollTop = line * Number.parseFloat(getComputedStyle(editor).lineHeight || "20");
     });
   }, [leftTab, codeHighlightId]);
   const startPanelResize = (side: "left" | "right", event: React.PointerEvent) => {
@@ -2878,7 +2879,9 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                       codeEditorRef.current = element;
                     }}
                     onChange={(value) => {
-                      if (codeFormat === "json") updateCodeDraft(value);
+                      if (codeFormat === "json") {
+                        updateCodeDraft(value);
+                      }
                     }}
                   />
                 )}
@@ -4228,7 +4231,9 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                   codeEditorRef.current = element;
                 }}
                 onChange={(value) => {
-                  if (codeFormat === "json") updateCodeDraft(value);
+                  if (codeFormat === "json") {
+                    updateCodeDraft(value);
+                  }
                 }}
               />
             </div>

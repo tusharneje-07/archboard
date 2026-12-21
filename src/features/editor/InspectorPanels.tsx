@@ -18,8 +18,8 @@ import {
   X,
 } from "lucide-react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { z } from "zod";
 
 import { Button } from "../../components/ui/Button";
@@ -31,8 +31,8 @@ import { Slider } from "../../components/ui/Slider";
 import { Text } from "../../components/ui/Text";
 import { Textarea } from "../../components/ui/Textarea";
 import { isError } from "../../lib/validation";
-import { ColorGradientPicker, gradientValues } from "./ColorGradientPicker";
 import { CodeEditor } from "./CodeEditor";
+import { ColorGradientPicker, gradientValues } from "./ColorGradientPicker";
 import { Field } from "./InspectorField";
 export { ColorGradientPicker } from "./ColorGradientPicker";
 export { Field } from "./InspectorField";

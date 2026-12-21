@@ -2,7 +2,10 @@ import { AlertTriangle, Check, CloudOff, RefreshCw } from "lucide-react";
 
 import type { ProjectSyncStatus } from "@/features/projects/projectSyncRetry";
 
-const syncStates: Record<ProjectSyncStatus, { Icon: typeof Check; label: string; color: string; detail: string; spinning?: boolean }> = {
+const syncStates: Record<
+  ProjectSyncStatus,
+  { Icon: typeof Check; label: string; color: string; detail: string; spinning?: boolean }
+> = {
   idle: {
     Icon: CloudOff,
     label: "Local only",
@@ -56,7 +59,12 @@ export function ProjectSyncIndicator({ status }: { status: ProjectSyncStatus }) 
       className="project-sync-indicator"
       style={{ color: state.color }}
     >
-      <Icon aria-hidden="true" size={17} strokeWidth={2} className={state.spinning ? "project-sync-spinning" : undefined} />
+      <Icon
+        aria-hidden="true"
+        size={17}
+        strokeWidth={2}
+        className={state.spinning ? "project-sync-spinning" : undefined}
+      />
     </span>
   );
 }
