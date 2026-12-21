@@ -3246,6 +3246,152 @@ h2 {
   color: #d6e6e9;
   background: #171d20;
 }
+.diagram-code-editor:not(.is-dark) .ryuseicode,
+.content-expand-code-editor:not(.is-dark) .ryuseicode {
+  color: #244650;
+}
+.diagram-code-editor:not(.is-dark) .ryuseicode__view,
+.content-expand-code-editor:not(.is-dark) .ryuseicode__view {
+  background: #f8fbfb;
+}
+.diagram-code-editor:not(.is-dark) .ryuseicode__gutter,
+.content-expand-code-editor:not(.is-dark) .ryuseicode__gutter {
+  background: #eef5f6;
+  border-right-color: #d2e0e2;
+}
+.diagram-code-editor:not(.is-dark) .ryuseicode__gutter__row.is-active,
+.content-expand-code-editor:not(.is-dark) .ryuseicode__gutter__row.is-active {
+  background: #e4f2f3;
+}
+.diagram-code-editor:not(.is-dark) .ryuseicode__gutter__number,
+.content-expand-code-editor:not(.is-dark) .ryuseicode__gutter__number {
+  color: #789097;
+}
+.diagram-code-editor:not(.is-dark) .ryuseicode__gutter__row.is-active .ryuseicode__gutter__number,
+.content-expand-code-editor:not(.is-dark) .ryuseicode__gutter__row.is-active .ryuseicode__gutter__number {
+  color: #244650;
+}
+.diagram-code-editor:not(.is-dark) .ryuseicode__caret,
+.content-expand-code-editor:not(.is-dark) .ryuseicode__caret {
+  border-left-color: #176b7d;
+}
+.diagram-code-editor:not(.is-dark) .ryuseicode ::selection,
+.content-expand-code-editor:not(.is-dark) .ryuseicode ::selection {
+  background: #c8e9ed;
+}
+.diagram-code-editor:not(.is-dark) .rc__keyword,
+.diagram-code-editor:not(.is-dark) .rc__tag,
+.content-expand-code-editor:not(.is-dark) .rc__keyword,
+.content-expand-code-editor:not(.is-dark) .rc__tag {
+  color: #176b7d;
+}
+.diagram-code-editor:not(.is-dark) .rc__attr,
+.diagram-code-editor:not(.is-dark) .rc__prop,
+.diagram-code-editor:not(.is-dark) .rc__variable,
+.diagram-code-editor:not(.is-dark) .rc__operator,
+.content-expand-code-editor:not(.is-dark) .rc__attr,
+.content-expand-code-editor:not(.is-dark) .rc__prop,
+.content-expand-code-editor:not(.is-dark) .rc__variable,
+.content-expand-code-editor:not(.is-dark) .rc__operator {
+  color: #287d91;
+}
+.diagram-code-editor:not(.is-dark) .rc__string,
+.diagram-code-editor:not(.is-dark) .rc__value,
+.diagram-code-editor:not(.is-dark) .rc__regexp,
+.content-expand-code-editor:not(.is-dark) .rc__string,
+.content-expand-code-editor:not(.is-dark) .rc__value,
+.content-expand-code-editor:not(.is-dark) .rc__regexp {
+  color: #607d2a;
+}
+.diagram-code-editor:not(.is-dark) .rc__number,
+.diagram-code-editor:not(.is-dark) .rc__boolean,
+.diagram-code-editor:not(.is-dark) .rc__constant,
+.content-expand-code-editor:not(.is-dark) .rc__number,
+.content-expand-code-editor:not(.is-dark) .rc__boolean,
+.content-expand-code-editor:not(.is-dark) .rc__constant {
+  color: #a34e59;
+}
+.diagram-code-editor:not(.is-dark) .rc__comment,
+.diagram-code-editor:not(.is-dark) .rc__cdata,
+.diagram-code-editor:not(.is-dark) .rc__prolog,
+.content-expand-code-editor:not(.is-dark) .rc__comment,
+.content-expand-code-editor:not(.is-dark) .rc__cdata,
+.content-expand-code-editor:not(.is-dark) .rc__prolog {
+  color: #789097;
+}
+.diagram-code-editor.is-dark .ryuseicode,
+.content-expand-code-editor.is-dark .ryuseicode {
+  color: #d6e6e9;
+}
+.diagram-code-editor.is-dark .ryuseicode__view,
+.content-expand-code-editor.is-dark .ryuseicode__view {
+  background: #171d20;
+}
+.diagram-code-editor.is-dark .ryuseicode__gutter,
+.content-expand-code-editor.is-dark .ryuseicode__gutter {
+  background: #202a2e;
+  border-right-color: #33474c;
+}
+.diagram-code-editor.is-dark .ryuseicode__gutter__row.is-active,
+.content-expand-code-editor.is-dark .ryuseicode__gutter__row.is-active {
+  background: #263439;
+}
+.diagram-code-editor.is-dark .ryuseicode__gutter__number,
+.content-expand-code-editor.is-dark .ryuseicode__gutter__number {
+  color: #90a8ad;
+}
+.diagram-code-editor.is-dark .ryuseicode__gutter__row.is-active .ryuseicode__gutter__number,
+.content-expand-code-editor.is-dark .ryuseicode__gutter__row.is-active .ryuseicode__gutter__number {
+  color: #d6e6e9;
+}
+.diagram-code-editor.is-dark .ryuseicode__caret,
+.content-expand-code-editor.is-dark .ryuseicode__caret {
+  border-left-color: #74c0ca;
+}
+.diagram-code-editor.is-dark .ryuseicode ::selection,
+.content-expand-code-editor.is-dark .ryuseicode ::selection {
+  background: #35535a;
+}
+.diagram-code-editor.is-dark .rc__keyword,
+.diagram-code-editor.is-dark .rc__tag,
+.content-expand-code-editor.is-dark .rc__keyword,
+.content-expand-code-editor.is-dark .rc__tag {
+  color: #75c7dc;
+}
+.diagram-code-editor.is-dark .rc__attr,
+.diagram-code-editor.is-dark .rc__prop,
+.diagram-code-editor.is-dark .rc__variable,
+.diagram-code-editor.is-dark .rc__operator,
+.content-expand-code-editor.is-dark .rc__attr,
+.content-expand-code-editor.is-dark .rc__prop,
+.content-expand-code-editor.is-dark .rc__variable,
+.content-expand-code-editor.is-dark .rc__operator {
+  color: #8bb9ef;
+}
+.diagram-code-editor.is-dark .rc__string,
+.diagram-code-editor.is-dark .rc__value,
+.diagram-code-editor.is-dark .rc__regexp,
+.content-expand-code-editor.is-dark .rc__string,
+.content-expand-code-editor.is-dark .rc__value,
+.content-expand-code-editor.is-dark .rc__regexp {
+  color: #c4d979;
+}
+.diagram-code-editor.is-dark .rc__number,
+.diagram-code-editor.is-dark .rc__boolean,
+.diagram-code-editor.is-dark .rc__constant,
+.content-expand-code-editor.is-dark .rc__number,
+.content-expand-code-editor.is-dark .rc__boolean,
+.content-expand-code-editor.is-dark .rc__constant {
+  color: #f28c94;
+}
+.diagram-code-editor.is-dark .rc__comment,
+.diagram-code-editor.is-dark .rc__cdata,
+.diagram-code-editor.is-dark .rc__prolog,
+.content-expand-code-editor.is-dark .rc__comment,
+.content-expand-code-editor.is-dark .rc__cdata,
+.content-expand-code-editor.is-dark .rc__prolog {
+  color: #90a8ad;
+}
 .assistant-popup-head .assistant-gear {
   width: 30px;
   height: 30px;
