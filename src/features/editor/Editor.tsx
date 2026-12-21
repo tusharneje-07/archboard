@@ -142,7 +142,7 @@ import {
   writeCanvasGridStylePreference,
 } from "./canvasPreferences";
 import { CanvasToolbar, canvasToolShortcuts } from "./CanvasToolbar";
-import { CodeJarEditor } from "./CodeJarEditor";
+import { CodeEditor } from "./CodeEditor";
 import type { CanvasTool, PencilSettings } from "./CanvasToolbar";
 import type { NodeUpdate } from "./InspectorPanels";
 import { AppearancePanel, ConnectorPanel, Field, Layers, TextPanel, ThemePanel } from "./InspectorPanels";
@@ -2868,10 +2868,11 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                   </div>
                 </div>
                 {!codeFullscreen && (
-                  <CodeJarEditor
-                    className={`diagram-codejar [min-height:0] [width:100%] flex-1 overflow-auto${renderedTheme === "dark" ? " is-dark" : ""}`}
+                  <CodeEditor
+                    className={`diagram-code-editor [min-height:0] [width:100%] flex-1 overflow-auto${renderedTheme === "dark" ? " is-dark" : ""}`}
                     value={codeFormat === "mermaid" ? mermaidDiagram(nodes, edges) : codeDraft}
                     readOnly={codeFormat === "mermaid"}
+                    language={codeFormat === "mermaid" ? "none" : "json"}
                     ariaLabel={codeFormat === "mermaid" ? "Mermaid source" : "Diagram JSON"}
                     onReady={(element) => {
                       codeEditorRef.current = element;
@@ -4217,10 +4218,11 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
               </div>
             </header>
             <div className="code-fullscreen-editor [min-height:0] flex-1 overflow-hidden [background:#f8fbfb]">
-              <CodeJarEditor
-                className={`diagram-codejar code-fullscreen-editor [min-height:0] flex-1 overflow-auto${renderedTheme === "dark" ? " is-dark" : ""}`}
+              <CodeEditor
+                className={`diagram-code-editor code-fullscreen-editor [min-height:0] flex-1 overflow-auto${renderedTheme === "dark" ? " is-dark" : ""}`}
                 value={codeFormat === "mermaid" ? mermaidDiagram(nodes, edges) : codeDraft}
                 readOnly={codeFormat === "mermaid"}
+                language={codeFormat === "mermaid" ? "none" : "json"}
                 ariaLabel={codeFormat === "mermaid" ? "Mermaid source" : "Diagram JSON"}
                 onReady={(element) => {
                   codeEditorRef.current = element;

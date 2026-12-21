@@ -187,6 +187,9 @@ importers:
       '@modelcontextprotocol/server':
         specifier: ^2.3.1
         version: 2.3.1
+      '@ryusei/code':
+        specifier: ^0.1.18
+        version: 0.1.18
       '@tursodatabase/serverless':
         specifier: ^1.4.1
         version: 1.4.1
@@ -196,9 +199,6 @@ importers:
       '@xyflow/react':
         specifier: ^12.8.6
         version: 12.12.0(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      codejar:
-        specifier: ^5.0.0
-        version: 5.0.0
       dompurify:
         specifier: ^3.2.6
         version: 3.4.17
@@ -1248,6 +1248,12 @@ packages:
   '@rolldown/pluginutils@1.0.0-rc.3':
     resolution: {integrity: sha512-eybk3TjzzzV97Dlj5c+XrBFW57eTNhzod66y9HrBlzJ6NsCrWCp/2kaPS3K9wJmurBC0Tdw4yPjXKZqlznim3Q==}
 
+  '@ryusei/code@0.1.18':
+    resolution: {integrity: sha512-UZ+pYXXO/+sFg2m/Ucxh6HDIVcCAOihGpaRxU4nkIngalXym0pfUBymM+zb8EGQ4xUEobmNQP7hWXNnVX/mWmQ==}
+
+  '@ryusei/light@1.2.0':
+    resolution: {integrity: sha512-e9LZZB3ejANcBDcEUfu7SjYG5wAxYKy4lgkMQ6L7xXaPhVJO/98G2zQchD8HZiAAzB/5XYJrovdztyESQMBL6w==}
+
   '@smithy/core@3.41.1':
     resolution: {integrity: sha512-24LyiHSY0R/MLcbTylurWXU6Uy4lzI6KJgsdzxkNnjT9/OLWc2zGPb/3k5AM1f0vcgCGrExanUG339t+TBiIrA==}
     engines: {node: '>=18.0.0'}
@@ -1779,9 +1785,6 @@ packages:
 
   classcat@5.0.5:
     resolution: {integrity: sha512-JhZUT7JFcQy/EzW605k/ktHtncoo9vnyW/2GspNYwFlN1C/WmjuV/xtS04e9SOkL2sTdw0VAZ2UGCcQ9lR6p6w==}
-
-  codejar@5.0.0:
-    resolution: {integrity: sha512-p0yJqjxcohip+OxJqjn8axh/i1Gp2Jqg8p135M0CE5Qu/sgtmMK1/ZVGv6YgSMxllfc3rovrMfwYG39PqaPRug==}
 
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
@@ -3366,6 +3369,12 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.0-rc.3': {}
 
+  '@ryusei/code@0.1.18':
+    dependencies:
+      '@ryusei/light': 1.2.0
+
+  '@ryusei/light@1.2.0': {}
+
   '@smithy/core@3.41.1':
     dependencies:
       '@smithy/types': 4.20.0
@@ -3813,8 +3822,6 @@ snapshots:
   charenc@0.0.2: {}
 
   classcat@5.0.5: {}
-
-  codejar@5.0.0: {}
 
   convert-source-map@2.0.0: {}
 

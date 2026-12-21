@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
@@ -31,7 +32,7 @@ import { Text } from "../../components/ui/Text";
 import { Textarea } from "../../components/ui/Textarea";
 import { isError } from "../../lib/validation";
 import { ColorGradientPicker, gradientValues } from "./ColorGradientPicker";
-import { CodeJarEditor } from "./CodeJarEditor";
+import { CodeEditor } from "./CodeEditor";
 import { Field } from "./InspectorField";
 export { ColorGradientPicker } from "./ColorGradientPicker";
 export { Field } from "./InspectorField";
@@ -189,10 +190,11 @@ function ExpandedContentModal({
         </header>
         <div className="content-expand-editor [min-height:0] flex-1 overflow-hidden [background:#f8fbfb]">
           {html ? (
-            <CodeJarEditor
-              className={`content-expand-codejar${renderedTheme === "dark" ? " is-dark" : ""}`}
+            <CodeEditor
+              className={`content-expand-code-editor${renderedTheme === "dark" ? " is-dark" : ""}`}
               value={value}
               onChange={onChange}
+              language="html"
               ariaLabel="Expanded HTML source"
             />
           ) : (
@@ -712,7 +714,7 @@ export function IconStoreModal({
       cancelled = true;
     };
   }, [visible, assetSvgs]);
-  return (
+  return createPortal(
     <div className="icon-store-backdrop fixed [inset:0] [z-index:210] grid [place-items:center] p-7 [background:rgb(18_39_46_/_38%)]">
       <section
         className="icon-store flex [max-height:min(720px,_90vh)] [width:min(820px,_100%)] flex-col overflow-hidden [border-radius:var(--ui-radius)] [box-shadow:0_22px_70px_rgb(15_48_58_/_24%)] [background:#fff] [border:1px_solid_#d7e3e5]"
@@ -808,7 +810,8 @@ export function IconStoreModal({
           </Button>
         )}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 export const AppearancePanel = memo(function AppearancePanel({

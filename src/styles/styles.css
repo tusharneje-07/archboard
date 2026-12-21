@@ -3218,8 +3218,8 @@ h2 {
     14px / 1.6 "Google Sans",
     sans-serif;
 }
-.diagram-codejar,
-.content-expand-codejar {
+.diagram-code-editor,
+.content-expand-code-editor {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
@@ -3232,17 +3232,17 @@ h2 {
   tab-size: 2;
   font: 13px / 1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-.content-expand-codejar {
+.content-expand-code-editor {
   padding: 18px 22px;
   font-size: 14px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.diagram-codejar[aria-readonly="true"] {
+.diagram-code-editor[aria-readonly="true"] {
   cursor: default;
 }
-.diagram-codejar.is-dark,
-.content-expand-codejar.is-dark {
+.diagram-code-editor.is-dark,
+.content-expand-code-editor.is-dark {
   color: #d6e6e9;
   background: #171d20;
 }
