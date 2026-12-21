@@ -18,7 +18,7 @@ import {
   X,
 } from "lucide-react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, ReactNode } from "react";
-import { lazy, memo, Suspense, useEffect, useId, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
 import { Button } from "../../components/ui/Button";
@@ -31,6 +31,7 @@ import { Text } from "../../components/ui/Text";
 import { Textarea } from "../../components/ui/Textarea";
 import { isError } from "../../lib/validation";
 import { ColorGradientPicker, gradientValues } from "./ColorGradientPicker";
+import { CodeJarEditor } from "./CodeJarEditor";
 import { Field } from "./InspectorField";
 export { ColorGradientPicker } from "./ColorGradientPicker";
 export { Field } from "./InspectorField";
@@ -57,8 +58,6 @@ const cleanLabel = (value?: string) =>
     .replaceAll(/<[^>]+>/g, "")
     .replaceAll(/\s+/g, " ")
     .trim();
-
-const MonacoEditor = lazy(() => import("@monaco-editor/react"));
 
 type FontWeightOption = { label: string; value: number };
 
@@ -190,32 +189,12 @@ function ExpandedContentModal({
         </header>
         <div className="content-expand-editor [min-height:0] flex-1 overflow-hidden [background:#f8fbfb]">
           {html ? (
-            <Suspense
-              fallback={
-                <div className="content-expand-loading grid [height:100%] [place-items:center] [font-size:13px] [color:#6c858c]">
-                  Loading code editor…
-                </div>
-              }
-            >
-              <MonacoEditor
-                height="100%"
-                language="html"
-                theme={renderedTheme === "dark" ? "vs-dark" : "light"}
-                value={value}
-                onChange={(nextValue) => onChange(nextValue ?? "")}
-                options={{
-                  automaticLayout: true,
-                  minimap: { enabled: false },
-                  fontSize: 14,
-                  lineNumbers: "on",
-                  glyphMargin: false,
-                  folding: true,
-                  wordWrap: "on",
-                  scrollBeyondLastLine: false,
-                  padding: { top: 14, bottom: 14 },
-                }}
-              />
-            </Suspense>
+            <CodeJarEditor
+              className={`content-expand-codejar${renderedTheme === "dark" ? " is-dark" : ""}`}
+              value={value}
+              onChange={onChange}
+              ariaLabel="Expanded HTML source"
+            />
           ) : (
             <Textarea
               ref={textareaRef}

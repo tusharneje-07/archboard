@@ -1,4 +1,3 @@
-import type { OnMount } from "@monaco-editor/react";
 import type { Connection, Edge, Node, Viewport } from "@xyflow/react";
 import {
   addEdge,
@@ -143,6 +142,7 @@ import {
   writeCanvasGridStylePreference,
 } from "./canvasPreferences";
 import { CanvasToolbar, canvasToolShortcuts } from "./CanvasToolbar";
+import { CodeJarEditor } from "./CodeJarEditor";
 import type { CanvasTool, PencilSettings } from "./CanvasToolbar";
 import type { NodeUpdate } from "./InspectorPanels";
 import { AppearancePanel, ConnectorPanel, Field, Layers, TextPanel, ThemePanel } from "./InspectorPanels";
@@ -234,7 +234,6 @@ const mermaidDiagram = (nodes: Array<Node<NodeData>>, edges: Array<Edge<EdgeData
   return lines.join("\n");
 };
 
-const MonacoEditor = lazy(() => import("@monaco-editor/react"));
 
 function ReferenceImageLayer({
   reference,
@@ -702,7 +701,6 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     nodeIds: Array<string>;
   } | null>(null);
   const [codeHighlightId, setCodeHighlightId] = useState("");
-  const [_codeEditorReady, setCodeEditorReady] = useState(0);
   const reactFlow = useReactFlow();
   const viewport = useViewport();
   const canvas = useRef<HTMLDivElement>(null);
@@ -762,8 +760,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     };
   }, [getAccessToken, isTrial, project.id, shareFormat, shareKey]);
   useCanvasWheelNavigation(reactFlow, canvas, 0.2, 5);
-  const codeEditorRef = useRef<Parameters<OnMount>[0] | null>(null);
-  const codeDecorationRef = useRef<Array<string>>([]);
+  const codeEditorRef = useRef<HTMLDivElement | null>(null);
   const selectionStart = useRef<{ x: number; y: number } | null>(null);
   const layerAnchor = useRef("");
   const inspectorScrollRef = useRef<HTMLDivElement | null>(null);
@@ -1062,16 +1059,12 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       return;
     }
     const marker = `"id": "${codeHighlightId}"`;
-    const model = codeEditorRef.current.getModel();
-    if (!model) {
-      return;
-    }
-    const start = model.getValue().indexOf(marker);
+    const source = codeEditorRef.current.textContent ?? "";
+    const start = source.indexOf(marker);
     if (start < 0) {
       return;
     }
-    const editor = codeEditorRef.current;
-    const objectStartIndex = model.getValue().lastIndexOf("{", start - 1);
+    const objectStartIndex = source.lastIndexOf("{", start - 1);
     if (objectStartIndex < 0) {
       return;
     }
@@ -1079,8 +1072,8 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     let inString = false;
     let escaped = false;
     let end = -1;
-    for (let index = objectStartIndex; index < model.getValue().length; index++) {
-      const character = model.getValue()[index];
+    for (let index = objectStartIndex; index < source.length; index++) {
+      const character = source[index];
       if (escaped) {
         escaped = false;
         continue;
@@ -1107,28 +1100,12 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     if (end < 0) {
       return;
     }
-    const objectStart = model.getPositionAt(objectStartIndex);
-    const objectEnd = model.getPositionAt(end);
-    const range = {
-      startLineNumber: objectStart.lineNumber,
-      startColumn: objectStart.column,
-      endLineNumber: objectEnd.lineNumber,
-      endColumn: objectEnd.column,
-    };
+    const line = source.slice(0, objectStartIndex).split("\n").length - 1;
     requestAnimationFrame(() => {
+      const editor = codeEditorRef.current;
+      if (!editor) return;
       editor.focus();
-      editor.revealRangeInCenter(range);
-      editor.setSelection(range);
-      codeDecorationRef.current = editor.deltaDecorations(codeDecorationRef.current, [
-        {
-          range,
-          options: {
-            className: "code-node-highlight",
-            isWholeLine: false,
-            overviewRuler: { color: "#1c8da5", position: 4 },
-          },
-        },
-      ]);
+      editor.scrollTop = line * parseFloat(getComputedStyle(editor).lineHeight || "20");
     });
   }, [leftTab, codeHighlightId]);
   const startPanelResize = (side: "left" | "right", event: React.PointerEvent) => {
@@ -2891,40 +2868,18 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                   </div>
                 </div>
                 {!codeFullscreen && (
-                  <Suspense
-                    fallback={
-                      <div className="diagram-monaco-editor [min-height:0] [width:100%] flex-1 overflow-hidden" />
-                    }
-                  >
-                    <MonacoEditor
-                      className="diagram-monaco-editor [min-height:0] [width:100%] flex-1 overflow-hidden"
-                      height="100%"
-                      language={codeFormat === "mermaid" ? "markdown" : "json"}
-                      theme={renderedTheme === "dark" ? "vs-dark" : "light"}
-                      value={codeFormat === "mermaid" ? mermaidDiagram(nodes, edges) : codeDraft}
-                      onMount={(editor) => {
-                        codeEditorRef.current = editor;
-                        setCodeEditorReady((value) => value + 1);
-                      }}
-                      onChange={(value) => {
-                        if (codeFormat === "json") {
-                          updateCodeDraft(value ?? "");
-                        }
-                      }}
-                      options={{
-                        automaticLayout: true,
-                        readOnly: codeFormat === "mermaid",
-                        minimap: { enabled: false },
-                        fontSize: 13,
-                        lineNumbers: "on",
-                        glyphMargin: false,
-                        folding: true,
-                        wordWrap: "off",
-                        scrollBeyondLastLine: false,
-                        padding: { top: 10, bottom: 10 },
-                      }}
-                    />
-                  </Suspense>
+                  <CodeJarEditor
+                    className={`diagram-codejar [min-height:0] [width:100%] flex-1 overflow-auto${renderedTheme === "dark" ? " is-dark" : ""}`}
+                    value={codeFormat === "mermaid" ? mermaidDiagram(nodes, edges) : codeDraft}
+                    readOnly={codeFormat === "mermaid"}
+                    ariaLabel={codeFormat === "mermaid" ? "Mermaid source" : "Diagram JSON"}
+                    onReady={(element) => {
+                      codeEditorRef.current = element;
+                    }}
+                    onChange={(value) => {
+                      if (codeFormat === "json") updateCodeDraft(value);
+                    }}
+                  />
                 )}
                 {codeError && <p className="code-error">{codeError}</p>}
               </div>
@@ -4262,39 +4217,18 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
               </div>
             </header>
             <div className="code-fullscreen-editor [min-height:0] flex-1 overflow-hidden [background:#f8fbfb]">
-              <Suspense
-                fallback={
-                  <div className="code-fullscreen-editor [min-height:0] flex-1 overflow-hidden [background:#f8fbfb]" />
-                }
-              >
-                <MonacoEditor
-                  height="100%"
-                  language={codeFormat === "mermaid" ? "markdown" : "json"}
-                  theme={renderedTheme === "dark" ? "vs-dark" : "light"}
-                  value={codeFormat === "mermaid" ? mermaidDiagram(nodes, edges) : codeDraft}
-                  onMount={(editor) => {
-                    codeEditorRef.current = editor;
-                    setCodeEditorReady((value) => value + 1);
-                  }}
-                  onChange={(value) => {
-                    if (codeFormat === "json") {
-                      updateCodeDraft(value ?? "");
-                    }
-                  }}
-                  options={{
-                    automaticLayout: true,
-                    readOnly: codeFormat === "mermaid",
-                    minimap: { enabled: false },
-                    fontSize: 14,
-                    lineNumbers: "on",
-                    glyphMargin: false,
-                    folding: true,
-                    wordWrap: "off",
-                    scrollBeyondLastLine: false,
-                    padding: { top: 14, bottom: 14 },
-                  }}
-                />
-              </Suspense>
+              <CodeJarEditor
+                className={`diagram-codejar code-fullscreen-editor [min-height:0] flex-1 overflow-auto${renderedTheme === "dark" ? " is-dark" : ""}`}
+                value={codeFormat === "mermaid" ? mermaidDiagram(nodes, edges) : codeDraft}
+                readOnly={codeFormat === "mermaid"}
+                ariaLabel={codeFormat === "mermaid" ? "Mermaid source" : "Diagram JSON"}
+                onReady={(element) => {
+                  codeEditorRef.current = element;
+                }}
+                onChange={(value) => {
+                  if (codeFormat === "json") updateCodeDraft(value);
+                }}
+              />
             </div>
             {codeError && <p className="code-error">{codeError}</p>}
           </section>
