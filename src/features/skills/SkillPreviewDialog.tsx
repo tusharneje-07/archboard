@@ -66,7 +66,7 @@ export function SkillPreviewDialog({ skill, onClose }: { skill: PreviewSkill; on
   return (
     <dialog
       ref={dialog}
-      className="m-auto max-h-[min(88vh,_960px)] w-[min(920px,_calc(100vw_-_32px))] max-w-[none] overflow-hidden rounded-[18px] bg-white p-0 text-ui-blue-210 shadow-[0_24px_80px_rgb(11_39_49_/_24%)] [border:1px_solid_var(--color-ui-teal-330)] max-[600px]:max-h-[92vh] max-[600px]:w-[calc(100vw_-_20px)] max-[600px]:rounded-[14px] [&::backdrop]:[backdrop-filter:blur(3px)] [&::backdrop]:[background:rgb(10_28_38_/_56%)]"
+      className="fixed top-1/2 left-1/2 m-0 max-h-[min(88vh,_960px)] w-[min(920px,_calc(100vw_-_32px))] max-w-[none] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[18px] bg-white p-0 text-ui-blue-210 shadow-[0_24px_80px_rgb(11_39_49_/_24%)] [border:1px_solid_var(--color-ui-teal-330)] max-[600px]:max-h-[92vh] max-[600px]:w-[calc(100vw_-_20px)] max-[600px]:rounded-[14px] [&::backdrop]:[backdrop-filter:blur(3px)] [&::backdrop]:[background:rgb(10_28_38_/_56%)]"
       aria-labelledby="skill-preview-title"
       onClose={onClose}
       onClick={(event) => {
