@@ -205,7 +205,7 @@ export function PromptInputTextarea({
     <div className="relative w-full min-w-0">
       <div
         ref={highlightRef}
-        className="pointer-events-none absolute inset-0 z-[1] overflow-hidden p-[8px_9px] text-ui-12 leading-[1.5] [overflow-wrap:anywhere] [word-break:break-word] whitespace-pre-wrap text-(--text-primary) [font:inherit]"
+        className="pointer-events-none absolute inset-0 z-[1] overflow-hidden p-[8px_9px] [font-family:inherit] text-ui-12 leading-[1.5] [overflow-wrap:anywhere] [word-break:break-word] whitespace-pre-wrap text-(--text-primary)"
         aria-hidden="true"
       >
         {renderHighlightedTerms(value, highlightedTerms)}
@@ -291,7 +291,7 @@ export function PromptInputTextarea({
           }
           onScroll?.(event);
         }}
-        className={`[.assistant-compose_&]:relative [.assistant-compose_&]:z-[2] [.assistant-compose_&]:block [.assistant-compose_&]:max-h-35 [.assistant-compose_&]:min-h-9.5 [.assistant-compose_&]:resize-none [.assistant-compose_&]:overflow-auto [.assistant-compose_&]:bg-transparent [.assistant-compose_&]:text-ui-12 [.assistant-compose_&]:leading-[1.5] [.assistant-compose_&]:[color:transparent] [.assistant-compose_&]:[caret-color:var(--text-primary)] [.assistant-compose_&]:[outline:0] [.assistant-compose_&]:[-webkit-text-fill-color:transparent] [.assistant-compose_&]:[border:0] [.assistant-compose_&]:[font:inherit] [.assistant-compose_&::placeholder]:text-ui-slate-80 [.assistant-compose_&::placeholder]:[-webkit-text-fill-color:var(--color-ui-slate-80)] [.assistant-compose_&::selection]:[color:transparent] [.assistant-compose_&::selection]:[background:rgb(23_107_125_/_20%)] assistant-prompt-textarea${className ? ` ${className}` : ""}`}
+        className={`[.assistant-compose_&]:relative [.assistant-compose_&]:z-[2] [.assistant-compose_&]:block [.assistant-compose_&]:max-h-35 [.assistant-compose_&]:min-h-9.5 [.assistant-compose_&]:resize-none [.assistant-compose_&]:overflow-auto [.assistant-compose_&]:bg-transparent [.assistant-compose_&]:[font-family:inherit] [.assistant-compose_&]:text-ui-12 [.assistant-compose_&]:leading-[1.5] [.assistant-compose_&]:[color:transparent] [.assistant-compose_&]:[caret-color:var(--text-primary)] [.assistant-compose_&]:[outline:0] [.assistant-compose_&]:[-webkit-text-fill-color:transparent] [.assistant-compose_&]:[border:0] [.assistant-compose_&::placeholder]:text-ui-slate-80 [.assistant-compose_&::placeholder]:[-webkit-text-fill-color:var(--color-ui-slate-80)] [.assistant-compose_&::selection]:[color:transparent] [.assistant-compose_&::selection]:[background:rgb(23_107_125_/_20%)] assistant-prompt-textarea${className ? ` ${className}` : ""}`}
         rows={1}
         disabled={disabled}
       />

@@ -14,16 +14,16 @@ const syncStates: Record<
   },
   saving: {
     Icon: RefreshCw,
-    label: "Saving",
+    label: "Saving...",
     color: "var(--button-hover-color)",
-    detail: "Uploading the latest changes.",
+    detail: "Saving...",
     spinning: true,
   },
   saved: {
     Icon: Check,
     label: "Saved",
     color: "var(--text-secondary)",
-    detail: "The latest changes are saved remotely.",
+    detail: "Saved",
   },
   offline: {
     Icon: CloudOff,
