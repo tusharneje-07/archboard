@@ -6,29 +6,34 @@ FROM node:${NODE_VERSION}
 
 WORKDIR /app
 
-# Let the non-root runtime user own the working directory before installing.
-RUN chown node:node /app
+# Enable the pnpm shim; the CLI itself downloads on first use into the mounted cache.
+RUN corepack enable pnpm \
+  && mkdir -p /app/data /app/node_modules /home/node/.cache \
+  && chown -R node:node /app /home/node/.cache
 USER node
 
-# Keep dependency installation in its own layer for faster rebuilds.
-COPY --chown=node:node package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund \
-  && mkdir -p /tmp/docker-tools \
-  && printf '%s\n' '{"private":true,"dependencies":{"vite":"6.4.4","@vitejs/plugin-react":"4.7.0"}}' > /tmp/docker-tools/package.json \
-  && npm install --prefix /tmp/docker-tools --no-audit --no-fund \
-  && cp -a /tmp/docker-tools/node_modules/. /app/node_modules/ \
-  && rm -rf /tmp/docker-tools \
-  && npm cache clean --force
+# Filter the MCP ChatGPT App dependencies out of the image manifest and lockfile.
+COPY --chown=node:node package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN node --input-type=module -e 'import fs from "node:fs"; const pkg = JSON.parse(fs.readFileSync("package.json", "utf8")); for (const name of ["@modelcontextprotocol/ext-apps", "@modelcontextprotocol/node", "@modelcontextprotocol/server", "sharp"]) delete pkg.dependencies?.[name]; fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");' \
+  && COREPACK_HOME=/tmp/corepack pnpm_config_cache_dir=/tmp/pnpm-cache pnpm install --lockfile-only --no-frozen-lockfile --store-dir /tmp/pnpm-lock-store \
+  && rm -rf /tmp/corepack /tmp/pnpm-cache /tmp/pnpm-lock-store \
+  && cp package.json /tmp/package.json.docker \
+  && cp pnpm-lock.yaml /tmp/pnpm-lock.yaml.docker
 
-# .dockerignore excludes local credentials, databases, dependencies, and build output.
+# .dockerignore excludes local credentials, databases, dependencies, build output and MCP app files.
 COPY --chown=node:node . .
+RUN cp /tmp/package.json.docker package.json \
+  && cp /tmp/pnpm-lock.yaml.docker pnpm-lock.yaml \
+  && rm -f /tmp/package.json.docker /tmp/pnpm-lock.yaml.docker
 
 ENV NODE_ENV=development
 ENV ENVIRONMENT=dev
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
 EXPOSE 5173
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:5173').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
 
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+ENTRYPOINT ["sh", "/app/scripts/docker-entrypoint-dev.sh"]
+CMD ["pnpm", "run", "dev", "--host", "0.0.0.0"]

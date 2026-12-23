@@ -3,6 +3,7 @@
 .agents
 .branding
 .opencode
+.vercel
 node_modules
 dist
 coverage
@@ -19,3 +20,11 @@ dev.db
 npm-debug.log*
 yarn-debug.log*
 pnpm-debug.log*
+
+# MCP ChatGPT App (MCP server + inline MCP Apps viewer)
+api/mcp.ts
+api/mcp-app.html
+scripts/mcp-diagram-app.ts
+scripts/mcp-local.ts
+scripts/mcp-fonts.ts
+scripts/build-mcp-app.mjs
