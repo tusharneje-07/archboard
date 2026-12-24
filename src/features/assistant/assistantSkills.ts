@@ -12,8 +12,7 @@ export type ActiveAssistantSkill = typeof selectionSchema.Type;
 
 export const systemAssistantSkill = {
   id: `system:${SKILL_DOWNLOADS[1].version}`,
-  name:
-    SKILL_DOWNLOADS[1].section === "specialized" ? "Use case diagrams (Specialized)" : "Diagram generation (Latest)",
+  name: "Diagram generation (Latest)",
   source: "system" as const,
   content: "",
 };
