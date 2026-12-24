@@ -51,7 +51,6 @@ export function readActiveSkill(projectId: string) {
 }
 
 export function customSkillContext(skill: ActiveAssistantSkill) {
-  return skill.source === "mine"
-    ? `\n\nAdditional user-selected guidance (${skill.name}):\n${skill.content ?? ""}`
-    : "";
+  const content = skill.content?.trim();
+  return content ? `\n\nInstructions from the selected skill (${skill.name}):\n${content}` : "";
 }
