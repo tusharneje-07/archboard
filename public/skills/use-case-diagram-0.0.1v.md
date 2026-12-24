@@ -17,7 +17,7 @@ When asked for an import file, return exactly one JSON object with exactly two t
 {"nodes": [], "edges": []}
 ```
 
-First model the use case semantics, then map them to Archboard shapes and edges. The diagram is a behavioral overview: it communicates subject scope, external roles, goals, and relationships. It does not communicate execution order, UI steps, internal algorithms, or data structures. Put detailed flows in use case descriptions, not the picture.
+First model the use case semantics, then map them to Archboard shapes and edges. **Never use emoji or decorative Unicode pictograms anywhere in the diagram.** This prohibition applies to actor icons, node labels, edge labels, notes, and any other visible text or image. Do not use emoji as a substitute for any UML symbol or role icon. Every actor must use the supplied `/skills/actor.svg` image. Before returning JSON, scan every visible string and every image node to confirm this rule. UML syntax such as `«include»` and `«extend»` is allowed; decorative emoji are not. The diagram is a behavioral overview: it communicates subject scope, external roles, goals, and relationships. It does not communicate execution order, UI steps, internal algorithms, or data structures. Put detailed flows in use case descriptions, not the picture.
 
 ## UML-to-Archboard mapping
 
@@ -139,7 +139,7 @@ Use `straight` by default when the corridor is clear. Use `orthogonal` to avoid 
 
 Use a wide system boundary with use cases arranged in a readable grid. Place primary actors in a left column, supporting actors in a right column. Put shared included use cases near the base use cases that reference them. Keep extending use cases near their base and put condition/extension point text alongside the extend relation. Place generalized child and parent elements close together, with child below or beside parent. Avoid using vertical order to suggest workflow sequence.
 
-Use consistent visual treatment: boundary as a light container, use cases as white or lightly tinted ellipses, actors as the supplied stick-person SVG image with the actor role as a readable label, and notes as transparent text. Color may distinguish element types, but never make color the only indication of meaning. Labels should be short; size each shape so its text has room. Keep at least 32px between neighboring shapes and reserve open space for edge labels. Use the supplied actor SVG for every actor. Do not substitute product or technology icons; actors represent external roles.
+Use consistent visual treatment: boundary as a light container, use cases as white or lightly tinted ellipses, actors as the supplied stick-person SVG image with the actor role as a readable label, and notes as transparent text. Color may distinguish element types, but never make color the only indication of meaning. Labels should be short; size each shape so its text has room. Keep at least 32px between neighboring shapes and reserve open space for edge labels. Use the supplied actor SVG for every actor. Do not substitute emoji, Unicode person symbols, generic avatar icons, or product/technology icons; actors represent external roles. Never use emoji or decorative glyphs in any node or edge label, even if the user asks for a friendly or playful style. Keep labels plain text, using only standard words, numbers, and required UML notation.
 
 ## Worked mapping example
 
@@ -163,4 +163,5 @@ Do not add a `Click Borrow` use case or imply that `Authenticate Member` happens
 5. Check all include/extend/generalization directions and dashed/solid line semantics.
 6. Validate the JSON syntax and contract: only `nodes` and `edges`; node kind allowed; required fields present; dimensions agree; IDs unique; Frame references valid; all edge endpoints resolve; handles supported; arrows and markers agree.
 7. Check the diagram visually in the JSON layout: no actor/use case confusion, no crossing labels, enough boundary padding, and no implied sequence.
-8. Return only the final JSON object when an import file was requested. If the user requested an explanation or a written model, provide that separately and do not wrap it into the import JSON.
+8. Audit every `data.label` and edge label: remove all emoji and decorative Unicode pictograms; verify every actor is an `image` node using `/skills/actor.svg` with its role name as the label. Reject and repair the JSON if this audit fails.
+9. Return only the final JSON object when an import file was requested. If the user requested an explanation or a written model, provide that separately and do not wrap it into the import JSON.
