@@ -274,12 +274,6 @@ export function SkillLibraryPage({ isDev, user, getAccessToken, onSignIn }: Skil
             ) : null
           }
         />
-        <aside className="mt-10 rounded-2xl border border-ui-teal-400 bg-ui-teal-120 p-6">
-          <h2 className="text-lg font-bold">Specialized skills are planned</h2>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-ui-slate-280">
-            This library can grow to include focused skills for different diagram types.
-          </p>
-        </aside>
       </div>
       {previewSkill && <SkillPreviewDialog skill={previewSkill} onClose={() => setPreviewSkill(null)} />}
     </main>

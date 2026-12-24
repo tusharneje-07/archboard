@@ -124,7 +124,18 @@ export function ArchboardSkillsSection({ onPreview }: { onPreview: (skill: Skill
         Core instructions maintained by Archboard for generating diagrams.
       </p>
       <div className="mt-5 grid gap-4 md:grid-cols-2">
-        {SKILL_DOWNLOADS.map((skill) => (
+        {SKILL_DOWNLOADS.filter((skill) => !("section" in skill && skill.section === "specialized")).map((skill) => (
+          <BuiltInSkillCard key={skill.version} skill={skill} onPreview={onPreview} />
+        ))}
+      </div>
+      <div className="mt-10">
+        <Heading id="specialized-skills-title" size="section">
+          Specialized skills
+        </Heading>
+      </div>
+      <p className="mt-2 text-sm leading-6 text-ui-slate-280">Focused guidance for creating specific diagram types.</p>
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        {SKILL_DOWNLOADS.filter((skill) => "section" in skill && skill.section === "specialized").map((skill) => (
           <BuiltInSkillCard key={skill.version} skill={skill} onPreview={onPreview} />
         ))}
       </div>
@@ -242,7 +253,9 @@ function BuiltInSkillCard({ skill, onPreview }: { skill: SkillDownload; onPrevie
   return (
     <article className="flex min-h-[220px] flex-col rounded-2xl border border-ui-teal-330 bg-white p-6 shadow-sm">
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-xl font-bold">Diagram generation</h3>
+        <h3 className="text-xl font-bold">
+          {"section" in skill && skill.section === "specialized" ? "Use case diagrams" : "Diagram generation"}
+        </h3>
         <span className="rounded-full bg-ui-teal-170 px-3 py-1 text-xs font-bold text-ui-teal-840">{skill.status}</span>
       </div>
       <p className="mt-2 text-sm font-semibold text-ui-slate-160">Version {skill.version}</p>
