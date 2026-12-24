@@ -24,7 +24,7 @@ First model the use case semantics, then map them to Archboard shapes and edges.
 | UML concept | Archboard representation | Required meaning |
 | --- | --- | --- |
 | Subject / system boundary | `container` node | Named system or subsystem boundary; contains use cases; actors remain outside |
-| Actor | `rounded` node outside the boundary | External role, named as a singular noun; use a stick-person glyph in the label only if readable, otherwise use the role name |
+| Actor | `image` node outside the boundary using `/skills/actor.svg` | External role, named as a singular noun; put the role name in the image node label so it remains readable |
 | Use case | `ellipse` node inside the boundary | Complete actor or stakeholder goal named with a verb phrase |
 | Actor association | `smart` edge, `arrow: "none"` | Solid, normally unlabeled participation connection; actor and use case only |
 | `«include»` | `smart` edge, `arrow: "single"`, `dashed: true`, label `«include»` | Base use case is source; included use case is target; always-inserted behavior |
@@ -139,7 +139,7 @@ Use `straight` by default when the corridor is clear. Use `orthogonal` to avoid 
 
 Use a wide system boundary with use cases arranged in a readable grid. Place primary actors in a left column, supporting actors in a right column. Put shared included use cases near the base use cases that reference them. Keep extending use cases near their base and put condition/extension point text alongside the extend relation. Place generalized child and parent elements close together, with child below or beside parent. Avoid using vertical order to suggest workflow sequence.
 
-Use consistent visual treatment: boundary as a light container, use cases as white or lightly tinted ellipses, actors as neutral rounded shapes, and notes as transparent text. Color may distinguish element types, but never make color the only indication of meaning. Labels should be short; size each shape so its text has room. Keep at least 32px between neighboring shapes and reserve open space for edge labels. Do not add technology icons to actors or use cases unless the user specifically asks; those elements represent roles and goals, not products.
+Use consistent visual treatment: boundary as a light container, use cases as white or lightly tinted ellipses, actors as the supplied stick-person SVG image with the actor role as a readable label, and notes as transparent text. Color may distinguish element types, but never make color the only indication of meaning. Labels should be short; size each shape so its text has room. Keep at least 32px between neighboring shapes and reserve open space for edge labels. Use the supplied actor SVG for every actor. Do not substitute product or technology icons; actors represent external roles.
 
 ## Worked mapping example
 
@@ -147,7 +147,7 @@ For `Library System`, with actor `Member`, use cases `Borrow Book`, `Authenticat
 
 - Create one `container` node `library-system`.
 - Create `ellipse` nodes for all four use cases inside the boundary using Frame-relative coordinates.
-- Create a `rounded` node `member` outside the boundary.
+- Create an `image` node `member` outside the boundary with `imageUrl: "/skills/actor.svg"`, `imageSource: "url"`, `imagePosition: "top"`, `imageFit: "contain"`, `imageSize: 55`, and `label: "Member"`.
 - Add solid undirected association edges (`arrow: "none"`) from `member` to `borrow-book` and `return-book`.
 - Add a dashed directed `«include»` edge with source `borrow-book` and target `authenticate-member`.
 - Add a dashed directed `«extend»` edge with source `pay-fine` and target `return-book`; add nearby text `Condition: book is overdue` and `Extension point: assess overdue`.
