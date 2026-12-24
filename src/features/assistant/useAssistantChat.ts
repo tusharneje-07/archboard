@@ -5,11 +5,12 @@ import type { Metadata } from "../../lib/validation";
 import { isError } from "../../lib/validation";
 import type { AssistantProvider } from "../projects/projectStorage";
 import { assistantTextParts, defaultAssistantModel } from "../projects/projectStorage";
+import { getSkillMarkdown } from "../skills/skills-api";
 import { ASSISTANT_DISABLED_MESSAGE, ASSISTANT_OPERATIONS_ENABLED } from "./assistant.constants";
 import type { ChatAttachment, ChatMessage, ChatPart } from "./AssistantChat";
 import { loadAssistantModule } from "./assistantLoader";
 import { assistantModelSelection } from "./assistantModels";
-import { readActiveSkill, resolveAssistantSkill } from "./assistantSkills";
+import { readActiveSkill, resolveAssistantSkill, systemSkillForVersion } from "./assistantSkills";
 import type { ActiveAssistantSkill } from "./assistantSkills";
 import { assistantContentParts } from "./contentParts";
 
@@ -39,8 +40,10 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
   const [chatError, setChatError] = useState("");
   const [activeSkill, setActiveSkill] = useState<ActiveAssistantSkill>(() => readActiveSkill(projectId));
   const chooseSkill = useCallback(
-    (skill: ActiveAssistantSkill) => {
-      const next = resolveAssistantSkill(skill);
+    (skill: ActiveAssistantSkill & { href?: string }) => {
+      const systemSkill = skill.source === "system" ? systemSkillForVersion(skill.id.split(":")[1] ?? "") : skill;
+      const selected = resolveAssistantSkill(systemSkill);
+      const next = selected.source === "system" ? { ...selected, content: "" } : selected;
       setActiveSkill(next);
       try {
         localStorage.setItem(
@@ -53,6 +56,24 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
     },
     [projectId],
   );
+  useEffect(() => {
+    if (activeSkill.source !== "system" || activeSkill.content?.trim()) {
+      return;
+    }
+    const metadata = systemSkillForVersion(activeSkill.id.split(":")[1] ?? "");
+    const fiber = Effect.runFork(
+      getSkillMarkdown(metadata.href).pipe(
+        Effect.match({
+          onSuccess: (content) =>
+            setActiveSkill((current) => (current.id === metadata.id ? { ...current, content } : current)),
+          onFailure: () => setChatError(`Could not load ${metadata.name}.`),
+        }),
+      ),
+    );
+    return () => {
+      Effect.runFork(Fiber.interrupt(fiber));
+    };
+  }, [activeSkill]);
   const assistantRef = useRef<{
     send(content: string, provider: AssistantProvider, modelId: string): Promise<void>;
     setSkill(skill: ActiveAssistantSkill): void;

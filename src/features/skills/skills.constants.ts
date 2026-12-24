@@ -1,10 +1,17 @@
 export const SKILL_DOWNLOADS = [
   {
-    version: "0.0.2v",
+    version: "0.1v",
+    status: "Stable",
+    description: "Stable Archboard diagram generation skill.",
+    href: "/skills/archboard-diagram-0.1v.md",
+    filename: "archboard-diagram-0.1v.md",
+  },
+  {
+    version: "0.2v",
     status: "Latest",
-    description: "Diagram JSON Schema generated from the renderer contract.",
-    href: "/skills/archboard-diagram-0.0.2v.md",
-    filename: "archboard-diagram-0.0.2v.md",
+    description: "Latest Archboard diagram generation skill.",
+    href: "/skills/archboard-diagram-0.2v.md",
+    filename: "archboard-diagram-0.2v.md",
   },
 ] as const;
 

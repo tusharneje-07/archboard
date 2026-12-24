@@ -386,6 +386,65 @@ function drawingPreviewPoints(gesture: DrawingGesture): Array<CanvasPoint> {
   return points;
 }
 
+function smoothStrokePath(points: ReadonlyArray<CanvasPoint>): string {
+  const first = points[0];
+  if (!first) {
+    return "";
+  }
+  if (points.length === 1) {
+    return `M ${first.x} ${first.y}`;
+  }
+  const segments = [`M ${first.x} ${first.y}`];
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const start = points[index];
+    const end = points[index + 1];
+    const afterEnd = points[index + 2] ?? end;
+    if (!start || !end || !afterEnd) {
+      continue;
+    }
+    const control1 = {
+      x: start.x + (end.x - (points[index - 1]?.x ?? start.x)) / 6,
+      y: start.y + (end.y - (points[index - 1]?.y ?? start.y)) / 6,
+    };
+    const control2 = { x: end.x - (afterEnd.x - start.x) / 6, y: end.y - (afterEnd.y - start.y) / 6 };
+    segments.push(`C ${control1.x} ${control1.y} ${control2.x} ${control2.y} ${end.x} ${end.y}`);
+  }
+  return segments.join(" ");
+}
+
+function resampleStroke(points: ReadonlyArray<CanvasPoint>, spacing: number): Array<CanvasPoint> {
+  const first = points[0];
+  if (!first) {
+    return [];
+  }
+  const result = [first];
+  let carry = 0;
+  for (let index = 1; index < points.length; index += 1) {
+    const start = points[index - 1];
+    const end = points[index];
+    if (!start || !end) {
+      continue;
+    }
+    const distance = Math.hypot(end.x - start.x, end.y - start.y);
+    if (distance === 0) {
+      continue;
+    }
+    let offset = spacing - carry;
+    while (offset <= distance) {
+      const ratio = offset / distance;
+      result.push({ x: start.x + (end.x - start.x) * ratio, y: start.y + (end.y - start.y) * ratio });
+      offset += spacing;
+    }
+    carry = (carry + distance) % spacing;
+  }
+  const last = points.at(-1);
+  const sampledLast = result.at(-1);
+  if (last && sampledLast && Math.hypot(last.x - sampledLast.x, last.y - sampledLast.y) > 0.01) {
+    result.push(last);
+  }
+  return result;
+}
+
 function pencilStrokeDash(style: PencilSettings["style"], thickness: number): string | undefined {
   if (style === "dotted") {
     return `${Math.max(1, thickness)} ${Math.max(2, thickness * 2.2)}`;
@@ -429,10 +488,8 @@ function DrawingPreviewOverlay({ overlayRef }: { overlayRef: RefObject<DrawingPr
         className="pointer-events-none absolute inset-0 z-[18] h-full w-full overflow-visible [.canvas-stage.exporting_&]:hidden"
         aria-hidden="true"
       >
-        <polyline
-          points={drawingPreviewPoints(drawingPreview)
-            .map((point) => `${point.x},${point.y}`)
-            .join(" ")}
+        <path
+          d={smoothStrokePath(drawingPreviewPoints(drawingPreview))}
           fill="none"
           stroke={drawingPreview.pencil?.color ?? "#176b7d"}
           strokeWidth={drawingPreview.pencil?.thickness ?? 2}
@@ -1766,7 +1823,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       const zoom = reactFlow.getZoom();
       if (gesture.tool === "pencil") {
         const settings = gesture.pencil ?? { color: "#176b7d", thickness: 2, style: "solid" };
-        const points = [...(gesture.flowPoints ?? [gesture.flowStart])];
+        const points = resampleStroke(gesture.flowPoints ?? [gesture.flowStart], 1.5 / zoom);
         const lastPoint = points.at(-1);
         if (!lastPoint || Math.hypot(end.x - lastPoint.x, end.y - lastPoint.y) > 0.01) {
           points.push(end);
@@ -2601,25 +2658,49 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     event.preventDefault();
     event.stopPropagation();
     const bounds = event.currentTarget.getBoundingClientRect();
-    const rawFlowPoint = reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    const flowPoint = gesture.tool === "pencil" ? rawFlowPoint : snapDrawingPoint(rawFlowPoint, snap);
-    const snappedScreenPoint = reactFlow.flowToScreenPosition(flowPoint);
-    const screenPoint =
-      gesture.tool === "pencil"
-        ? { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
-        : { x: snappedScreenPoint.x - bounds.left, y: snappedScreenPoint.y - bounds.top };
+    const pointerSamples =
+      gesture.tool === "pencil" && "getCoalescedEvents" in event.nativeEvent
+        ? event.nativeEvent.getCoalescedEvents()
+        : [];
+    const samples = [...pointerSamples, event];
+    let flowPoints = gesture.flowPoints;
+    let screenPoints = gesture.screenPoints;
+    let flowEnd = gesture.flowEnd;
+    let screenEnd = gesture.screenEnd;
+    let constrain = gesture.constrain;
+    for (const sample of samples) {
+      const rawFlowPoint = reactFlow.screenToFlowPosition({ x: sample.clientX, y: sample.clientY });
+      const flowPoint = gesture.tool === "pencil" ? rawFlowPoint : snapDrawingPoint(rawFlowPoint, snap);
+      const snappedScreenPoint = reactFlow.flowToScreenPosition(flowPoint);
+      const screenPoint =
+        gesture.tool === "pencil"
+          ? { x: sample.clientX - bounds.left, y: sample.clientY - bounds.top }
+          : { x: snappedScreenPoint.x - bounds.left, y: snappedScreenPoint.y - bounds.top };
+      flowEnd = flowPoint;
+      screenEnd = screenPoint;
+      constrain = sample.shiftKey;
+      if (gesture.tool === "pencil") {
+        const lastScreenPoint = screenPoints?.at(-1);
+        if (
+          !lastScreenPoint ||
+          Math.hypot(screenPoint.x - lastScreenPoint.x, screenPoint.y - lastScreenPoint.y) >= 1.5
+        ) {
+          flowPoints = [...(flowPoints ?? [gesture.flowStart]), flowPoint];
+          screenPoints = [...(screenPoints ?? [gesture.screenStart]), screenPoint];
+        }
+      }
+    }
     const nextGesture: DrawingGesture = {
       ...gesture,
-      flowEnd: flowPoint,
-      screenEnd: screenPoint,
-      constrain: event.shiftKey,
+      flowEnd,
+      screenEnd,
+      constrain,
     };
-    if (gesture.tool === "pencil") {
-      const lastScreenPoint = gesture.screenPoints?.at(-1);
-      if (!lastScreenPoint || Math.hypot(screenPoint.x - lastScreenPoint.x, screenPoint.y - lastScreenPoint.y) >= 1.5) {
-        nextGesture.flowPoints = [...(gesture.flowPoints ?? [gesture.flowStart]), flowPoint];
-        nextGesture.screenPoints = [...(gesture.screenPoints ?? [gesture.screenStart]), screenPoint];
-      }
+    if (flowPoints) {
+      nextGesture.flowPoints = flowPoints;
+    }
+    if (screenPoints) {
+      nextGesture.screenPoints = screenPoints;
     }
     drawingGesture.current = nextGesture;
     drawingPreviewRef.current?.setPreview(nextGesture);
@@ -3562,8 +3643,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                     skillChoices={[
                       ...SKILL_DOWNLOADS.map((skill) => ({
                         id: `system:${skill.version}`,
-                        name:
-                          skill.version === "0.0.2v" ? "Diagram generation (Latest)" : "Diagram generation (Stable)",
+                        name: skill.status === "Latest" ? "Diagram generation (Latest)" : "Diagram generation (Stable)",
                         source: "system" as const,
                         href: skill.href,
                       })),

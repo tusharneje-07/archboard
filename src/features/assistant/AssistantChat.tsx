@@ -889,7 +889,7 @@ export function AssistantChat({
             variant="text"
             onClick={() => {
               const skill = skillChoices.find((choice) => choice.name === skillName);
-              setPreviewMarkdown(skill?.content ?? "Loading skill…");
+              setPreviewMarkdown(skill?.content ?? "");
               setSkillPreviewOpen(true);
               if (skill?.href) {
                 Effect.runFork(
@@ -921,7 +921,7 @@ export function AssistantChat({
             >
               <section
                 ref={previewRef}
-                className="relative inset-[auto] right-4 bottom-20.5 z-[15] flex h-[min(86vh,_900px)] max-h-[none] w-[min(900px,_calc(100vw_-_48px))] flex-col overflow-hidden rounded-[18px] bg-white p-0 text-ui-blue-130 shadow-[0_24px_70px_rgb(12_32_39_/_30%)] [border:1px_solid_var(--color-ui-teal-290)] max-[600px]:h-[calc(100dvh_-_20px)] max-[600px]:w-[calc(100vw_-_20px)] max-[600px]:rounded-[14px] [&>header]:flex [&>header]:[flex:0_0_auto] [&>header]:items-center [&>header]:justify-between [&>header]:gap-5 [&>header]:p-[22px_28px] [&>header]:[border-bottom:1px_solid_#e2eaec] max-[600px]:[&>header]:p-4 [&>header_h3]:m-0 [&>header_h3]:text-ui-20 [&>header_p]:m-[4px_0_0] [&>header_p]:text-ui-12 [&>header_p]:text-ui-slate-160 [&>header>button]:[float:none] [&>header>button]:grid [&>header>button]:h-9.5 [&>header>button]:w-9.5 [&>header>button]:[flex:0_0_38px] [&>header>button]:place-items-center [&>header>button]:rounded-[10px] [&>header>button]:bg-[#f2f7f8] [&>header>button]:text-[26px]"
+                className="relative z-[15] flex h-[min(86vh,_900px)] max-h-[none] w-[min(900px,_calc(100vw_-_48px))] flex-col overflow-hidden rounded-[18px] bg-white p-0 text-ui-blue-130 shadow-[0_24px_70px_rgb(12_32_39_/_30%)] [border:1px_solid_var(--color-ui-teal-290)] max-[600px]:h-[calc(100dvh_-_20px)] max-[600px]:w-[calc(100vw_-_20px)] max-[600px]:rounded-[14px] [&>header]:flex [&>header]:[flex:0_0_auto] [&>header]:items-center [&>header]:justify-between [&>header]:gap-5 [&>header]:p-[22px_28px] [&>header]:[border-bottom:1px_solid_#e2eaec] max-[600px]:[&>header]:p-4 [&>header_h3]:m-0 [&>header_h3]:text-ui-20 [&>header_p]:m-[4px_0_0] [&>header_p]:text-ui-12 [&>header_p]:text-ui-slate-160 [&>header>button]:[float:none] [&>header>button]:grid [&>header>button]:h-9.5 [&>header>button]:w-9.5 [&>header>button]:[flex:0_0_38px] [&>header>button]:place-items-center [&>header>button]:rounded-[10px] [&>header>button]:bg-[#f2f7f8] [&>header>button]:text-[26px]"
                 role="dialog"
                 aria-modal="true"
                 aria-label={`${skillName} skill`}

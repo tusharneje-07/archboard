@@ -189,10 +189,8 @@ export function isOption<T extends string>(value: string, ...options: Array<T>):
   return options.some((option) => option === value);
 }
 
-// This older normalization path treats freehand as a rectangle.
-const legacyKinds = new Set<ShapeKind>(shapeKinds.filter((kind) => kind !== "freehand"));
 export const normalizeDiamondNode = (node: Node<NodeData>): Node<NodeData> => {
-  const kind = legacyKinds.has(node.data?.kind) ? node.data.kind : "rectangle";
+  const kind = shapeKinds.includes(node.data?.kind) ? node.data.kind : "rectangle";
   const data = { ...baseData(kind), ...node.data, kind };
   if (kind !== "diamond") {
     return { ...node, type: node.type ?? "shape", data };

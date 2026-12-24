@@ -75,6 +75,31 @@ function required<T>(value: T | null | undefined, message: string): NonNullable<
 }
 
 type LinePoint = { x: number; y: number };
+function freehandPath(points: ReadonlyArray<LinePoint>): string {
+  const first = points[0];
+  if (!first) {
+    return "";
+  }
+  const path = [`M ${first.x * 100} ${first.y * 100}`];
+  if (points.length === 1) {
+    return path[0] ?? "";
+  }
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const start = points[index];
+    const end = points[index + 1];
+    const previous = points[index - 1] ?? start;
+    const afterEnd = points[index + 2] ?? end;
+    if (!start || !end || !previous || !afterEnd) {
+      continue;
+    }
+    const control1 = { x: start.x + (end.x - previous.x) / 6, y: start.y + (end.y - previous.y) / 6 };
+    const control2 = { x: end.x - (afterEnd.x - start.x) / 6, y: end.y - (afterEnd.y - start.y) / 6 };
+    path.push(
+      `C ${control1.x * 100} ${control1.y * 100} ${control2.x * 100} ${control2.y * 100} ${end.x * 100} ${end.y * 100}`,
+    );
+  }
+  return path.join(" ");
+}
 type LineControl = "start" | "midpoint" | "end";
 type LineControlDrag = {
   pointerId: number;
@@ -484,8 +509,8 @@ export const ShapeNode = memo(function ShapeNode({
           preserveAspectRatio="none"
           aria-hidden="true"
         >
-          <polyline
-            points={freehandPoints.map((point) => `${point.x * 100},${point.y * 100}`).join(" ")}
+          <path
+            d={freehandPath(freehandPoints)}
             fill="none"
             stroke={border}
             strokeWidth={data.borderWidth}

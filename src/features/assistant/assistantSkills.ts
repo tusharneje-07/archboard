@@ -1,6 +1,5 @@
 import { Schema, Option } from "effect";
 
-import { generatedDiagramSkill } from "../../lib/diagramContract";
 import { SKILL_DOWNLOADS } from "../skills/skills.constants";
 
 const selectionSchema = Schema.Struct({
@@ -12,15 +11,31 @@ const selectionSchema = Schema.Struct({
 export type ActiveAssistantSkill = typeof selectionSchema.Type;
 
 export const systemAssistantSkill = {
-  id: `system:${SKILL_DOWNLOADS[0].version}`,
+  id: `system:${SKILL_DOWNLOADS[1].version}`,
   name: "Diagram generation (Latest)",
   source: "system" as const,
-  content: generatedDiagramSkill(),
+  content: "",
 };
+
+export function systemSkillForVersion(version: string) {
+  const download = SKILL_DOWNLOADS.find((skill) => skill.version === version) ?? SKILL_DOWNLOADS[1];
+  return {
+    id: `system:${download.version}`,
+    name: `Diagram generation (${download.status})`,
+    source: "system" as const,
+    href: download.href,
+  };
+}
 
 export function resolveAssistantSkill(value: unknown) {
   const parsed = Schema.decodeUnknownOption(selectionSchema)(value);
-  if (Option.isNone(parsed) || parsed.value.source === "system" || !parsed.value.content?.trim()) {
+  if (Option.isNone(parsed)) {
+    return systemAssistantSkill;
+  }
+  if (parsed.value.source === "system") {
+    return { ...systemSkillForVersion(parsed.value.id.split(":")[1] ?? ""), content: parsed.value.content ?? "" };
+  }
+  if (!parsed.value.content?.trim()) {
     return systemAssistantSkill;
   }
   return parsed.value;
