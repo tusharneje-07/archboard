@@ -82,12 +82,12 @@ export function CommunitySkillsSection({
             </article>
           ))}
         {!isLoading && published.length === 0 && (
-          <p className="rounded-xl border border-dashed border-ui-teal-470 p-5 text-sm text-ui-slate-160">
+          <p className="col-span-full rounded-xl border border-dashed border-ui-teal-470 p-5 text-sm text-ui-slate-160">
             No community skills have been published yet.
           </p>
         )}
         {!isLoading && published.length > 0 && filtered.length === 0 && (
-          <p className="rounded-xl border border-dashed border-ui-teal-470 p-5 text-sm text-ui-slate-160">
+          <p className="col-span-full rounded-xl border border-dashed border-ui-teal-470 p-5 text-sm text-ui-slate-160">
             No community skills match “{query}”.
           </p>
         )}
@@ -213,7 +213,7 @@ export function MySkillsSection({
           </article>
         ))}
         {saved.length === 0 && (
-          <p className="rounded-xl border border-dashed border-ui-teal-470 p-5 text-sm text-ui-slate-160">
+          <p className="col-span-full rounded-xl border border-dashed border-ui-teal-470 p-5 text-sm text-ui-slate-160">
             Your saved skill versions will appear here.
           </p>
         )}
