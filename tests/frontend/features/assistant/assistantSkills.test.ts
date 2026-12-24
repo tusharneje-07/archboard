@@ -17,17 +17,24 @@ const custom = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("project assistant skills", () => {
-  it("migrates old built-in selections to the current generated contract without fetching the removed file", () => {
-    const migrated = resolveAssistantSkill({
-      id: "system:0.0.1v",
-      name: "Stable",
+  it("resolves built-in selections to their public skill versions", () => {
+    const stable = resolveAssistantSkill({
+      id: "system:0.1v",
+      name: "Diagram generation (Stable)",
       source: "system",
-      href: "/skills/archboard-diagram-0.0.1v.md",
     });
-    expect(migrated).toBe(systemAssistantSkill);
-    expect(migrated.content).toContain('"$schema"');
-    expect(migrated.id).toBe("system:0.0.2v");
-    expect(customSkillContext(migrated)).toBe("");
+    expect(stable.id).toBe("system:0.1v");
+    expect(stable.name).toBe("Diagram generation (Stable)");
+    expect(stable.content).toBe("");
+
+    const latest = resolveAssistantSkill({
+      id: "system:0.2v",
+      name: "Diagram generation (Latest)",
+      source: "system",
+    });
+    expect(latest.id).toBe("system:0.2v");
+    expect(latest.name).toBe("Diagram generation (Latest)");
+    expect(customSkillContext(latest)).toBe("");
   });
 
   it("keeps custom guidance separate from the built-in schema and preserves custom selections", () => {
