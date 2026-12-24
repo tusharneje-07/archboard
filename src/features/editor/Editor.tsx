@@ -3643,9 +3643,13 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                     skillChoices={[
                       ...SKILL_DOWNLOADS.map((skill) => ({
                         id: `system:${skill.version}`,
-                        name: skill.status === "Latest" ? "Diagram generation (Latest)" : "Diagram generation (Stable)",
+                        name:
+                          skill.section === "specialized"
+                            ? "Use case diagrams (Specialized)"
+                            : `Diagram generation (${skill.status})`,
                         source: "system" as const,
                         href: skill.href,
+                        section: skill.section,
                       })),
                       ...readLocalSkills().map((skill) => ({
                         id: `mine:${skill.id}:${skill.version}`,

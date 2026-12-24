@@ -86,7 +86,14 @@ export type AssistantChatProps = {
   onStop: () => void;
   skillName: string;
   skillId: string;
-  skillChoices: Array<{ id: string; name: string; source: "system" | "mine"; content?: string; href?: string }>;
+  skillChoices: Array<{
+    id: string;
+    name: string;
+    source: "system" | "mine";
+    content?: string;
+    href?: string;
+    section?: "core" | "specialized";
+  }>;
   onSelectSkill: (skill: {
     id: string;
     name: string;
@@ -798,15 +805,40 @@ export function AssistantChat({
                         ) : (
                           <>
                             <p className="m-[10px_12px_4px] text-ui-10 font-bold tracking-[0.04em] text-ui-slate-160 uppercase">
-                              Archboard system skills
+                              Core diagram skills
                             </p>
                             {skillChoices
-                              .filter((skill) => skill.source === "system")
+                              .filter((skill) => skill.source === "system" && skill.section !== "specialized")
                               .map((skill) => (
                                 <button
                                   key={skill.id}
                                   type="button"
                                   className={`grid min-h-12 w-full cursor-pointer grid-cols-[minmax(0,_1fr)_18px] items-center [justify-content:stretch] gap-ui-9 [column-gap:12px] rounded-(--ui-radius) bg-transparent p-[9px_12px] text-left [font-family:inherit] text-ui-12 leading-[1.35] whitespace-nowrap text-inherit [border:0] hover:bg-ui-teal-130 hover:text-ui-teal-840 [&_svg:last-child]:ml-auto [&_svg:last-child]:[transform:rotate(-90deg)] [&.selected]:bg-ui-teal-170 [&.selected]:font-bold [&.selected]:text-ui-teal-840 [&>span]:[justify-self:start] [&>span]:text-left [&>span]:whitespace-nowrap [&>svg:not(.assistant-config-chevron)]:[flex:0_0_18px] assistant-config-item${skill.id === skillId ? " selected" : ""}`}
+                                  onClick={() => {
+                                    onSelectSkill(skill);
+                                    setConfigOpen(false);
+                                    setSkillStep("root");
+                                  }}
+                                >
+                                  <span>{skill.name}</span>
+                                  {skill.id === skillId && (
+                                    <CircleCheck
+                                      className="[.assistant-config-item_&]:[grid-column:2] [.assistant-config-item_&]:m-0! [.assistant-config-item_&]:[transform:none]! [.assistant-config-item_&]:[justify-self:end]"
+                                      size={17}
+                                    />
+                                  )}
+                                </button>
+                              ))}
+                            <p className="m-[10px_12px_4px] text-ui-10 font-bold tracking-[0.04em] text-ui-slate-160 uppercase">
+                              Specialized skills
+                            </p>
+                            {skillChoices
+                              .filter((skill) => skill.source === "system" && skill.section === "specialized")
+                              .map((skill) => (
+                                <button
+                                  key={skill.id}
+                                  type="button"
+                                  className={`grid min-h-12 w-full cursor-pointer grid-cols-[minmax(0,_1fr)_18px] items-center [justify-content:stretch] gap-ui-9 [column-gap:12px] rounded-(--ui-radius) bg-transparent p-[9px_12px] text-left [font-family:inherit] text-ui-12 leading-[1.35] whitespace-nowrap text-inherit [border:0] hover:bg-ui-teal-130 hover:text-ui-teal-840 [&_svg:last-child]:ml-auto [&_svg:last-child]:[transform:rotate(-90deg)] [&.selected]:bg-ui-teal-130 [&.selected]:font-bold [&.selected]:text-ui-teal-840 [&>span]:[justify-self:start] [&>span]:text-left [&>span]:whitespace-nowrap [&>svg:not(.assistant-config-chevron)]:[flex:0_0_18px] assistant-config-item${skill.id === skillId ? " selected" : ""}`}
                                   onClick={() => {
                                     onSelectSkill(skill);
                                     setConfigOpen(false);
