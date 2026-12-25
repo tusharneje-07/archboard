@@ -3,6 +3,16 @@ import { Effect, Schema } from "effect";
 import { remoteProjectSchema } from "../../lib/projectContract";
 import type { RemoteProject } from "../../lib/projectContract";
 import { projectRequest, ProjectRequestError, readResponseMetadata } from "./projectRequest";
+import type { WorkspaceState } from "./types";
+
+export const getRemoteWorkspaceState = (getAccessToken: () => Promise<string | null>) =>
+  projectRequest(Schema.Struct({ ok: Schema.Literal(true), state: Schema.Unknown }), getAccessToken, "/api/workspaces");
+
+export const saveRemoteWorkspaceState = (getAccessToken: () => Promise<string | null>, state: WorkspaceState) =>
+  projectRequest(Schema.Struct({ ok: Schema.Literal(true) }), getAccessToken, "/api/workspaces", {
+    method: "PUT",
+    body: JSON.stringify(state),
+  });
 
 export const listRemoteProjects = (getAccessToken: () => Promise<string | null>) =>
   projectRequest(

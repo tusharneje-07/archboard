@@ -8,6 +8,13 @@
       "when": 1798084470318,
       "tag": "0000_groovy_toro",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798200000000,
+      "tag": "0001_user_workspace_state",
+      "breakpoints": true
     }
   ]
 }

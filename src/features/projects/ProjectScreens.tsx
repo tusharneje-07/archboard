@@ -46,7 +46,12 @@ const AssistantSettings = lazy(() =>
 import { normalizeDiagramEdges, normalizeDiagramNodes, useInitialFocus } from "../diagram/editorModel";
 import type { Project } from "../diagram/types";
 import type { ThemePreference } from "../themes/themePreference";
-import { deleteRemoteProjects, saveRemoteProject } from "./project-api";
+import {
+  deleteRemoteProjects,
+  getRemoteWorkspaceState,
+  saveRemoteProject,
+  saveRemoteWorkspaceState,
+} from "./project-api";
 import { projectRequest, ProjectRequestError } from "./projectRequest";
 import {
   compressProject,
@@ -65,6 +70,7 @@ import {
   renameProjectRecord,
   renameWorkspaceRecord,
   storeProjectRecords,
+  writeWorkspaces,
 } from "./projectStorage";
 import type { ProjectDialog, ProjectSummary, WorkspaceState } from "./types";
 
@@ -692,6 +698,7 @@ export function HomeScreen({
     [],
   );
   const [workspaceState, setWorkspaceState] = useState<WorkspaceState>(readWorkspaces);
+  const [workspaceStateLoaded, setWorkspaceStateLoaded] = useState(false);
   const [openWorkspaceId, setOpenWorkspaceId] = useState("");
   const [homeMenu, setHomeMenu] = useState<{ x: number; y: number; projectId?: string; workspaceId?: string } | null>(
     null,
@@ -735,7 +742,49 @@ export function HomeScreen({
   const openWorkspace = openWorkspaceId ? (workspaceById.get(openWorkspaceId) ?? null) : null;
   const openWorkspaceProjects = openWorkspace ? projectsInWorkspace(openWorkspace.id) : [];
   const selectedInOpenWorkspace = openWorkspaceProjects.filter((project) => selectedIds.has(project.id));
-  const syncWorkspaces = () => setWorkspaceState(readWorkspaces());
+  const syncWorkspaces = () => {
+    const state = readWorkspaces();
+    setWorkspaceState(state);
+    if (workspaceStateLoaded) {
+      Effect.runFork(saveRemoteWorkspaceState(getAccessToken, state));
+    }
+  };
+  useEffect(() => {
+    let active = true;
+    Effect.runPromise(getRemoteWorkspaceState(getAccessToken))
+      .then((result) => {
+        if (!active) {
+          return;
+        }
+        const state = Schema.decodeUnknownSync(
+          Schema.Struct({
+            workspaces: Schema.mutable(
+              Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.Finite })),
+            ),
+            membership: Schema.Record(Schema.String, Schema.String),
+          }),
+        )(result.state);
+        if (state.workspaces.length || Object.keys(state.membership).length) {
+          // Merge server memberships with current project rows, retaining only known workspace IDs.
+          const ids = new Set(state.workspaces.map((workspace) => workspace.id));
+          const membership = Object.fromEntries(Object.entries(state.membership).filter(([, id]) => ids.has(id)));
+          const restored = { ...state, membership };
+          writeWorkspaces(restored);
+          setWorkspaceState(restored);
+        } else {
+          Effect.runFork(saveRemoteWorkspaceState(getAccessToken, readWorkspaces()));
+        }
+        setWorkspaceStateLoaded(true);
+      })
+      .catch(() => {
+        if (active) {
+          setWorkspaceStateLoaded(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [getAccessToken]);
   const draggedProjectIds = (event: React.DragEvent) => {
     try {
       const parsed: unknown = JSON.parse(event.dataTransfer.getData("application/archboard-projects") || "null");

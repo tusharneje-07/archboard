@@ -4,6 +4,7 @@ import { index, integer, primaryKey, sqliteTable, text, unique } from "drizzle-o
 export const users = sqliteTable("users", {
   id: text("id").primaryKey(),
   email: text("email"),
+  workspaceState: text("workspace_state"),
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
 });
