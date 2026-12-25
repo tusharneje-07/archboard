@@ -252,6 +252,13 @@ export function lintDiagram(diagram: Diagram): Array<string> {
     checkEnum(errors, `node ${label}`, "data.imageFit", node.data.imageFit, ["cover", "contain", "fill"]);
     checkEnum(errors, `node ${label}`, "data.imageSource", node.data.imageSource, ["url", "upload", "store"]);
     checkEnum(errors, `node ${label}`, "data.imageAssetSource", node.data.imageAssetSource, [
+      "svgl",
+      "aws",
+      "gcp",
+      "uml",
+      "iconify-logos",
+      "iconify-3d",
+      "noto-emoji",
       "simple-icons",
       "svg-logos",
       "iconify",

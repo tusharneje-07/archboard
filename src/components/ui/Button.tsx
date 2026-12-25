@@ -20,6 +20,7 @@ const variants = {
   tinted: "border-ui-teal-300 bg-ui-teal-150 text-ui-teal-840 enabled:hover:bg-ui-teal-220",
   quiet:
     "border-transparent bg-transparent text-(--text-secondary) enabled:hover:bg-(--surface-hover) enabled:hover:text-(--button-hover-color)",
+  static: "border-0 bg-transparent text-(--text-primary)",
   text: "bg-transparent px-0.5 text-xs text-ui-teal-840 hover:underline dark:text-ui-teal-510",
   link: "border-transparent bg-transparent text-(--button-hover-color) underline underline-offset-2",
 };
@@ -45,12 +46,14 @@ type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className"> & 
   variant?: keyof typeof variants;
   size?: keyof typeof sizes;
   iconOnly?: boolean;
+  fullWidth?: boolean;
 };
 
 export function Button({
   variant = "secondary",
   size = "default",
   iconOnly = false,
+  fullWidth = false,
   type = "button",
   ...props
 }: ButtonProps) {
@@ -58,7 +61,7 @@ export function Button({
     <ButtonPrimitive
       {...props}
       type={type}
-      className={`inline-flex items-center ${variant === "menu" ? "justify-start text-left" : "justify-center"} gap-ui-7 ${variant === "pill" ? "rounded-full" : "rounded-(--ui-radius)"} ${variant === "ghost" || variant === "text" ? "border-0" : "border"} font-semibold [transition:var(--control-transition)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-teal-670 enabled:active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 ${variants[variant]} ${iconOnly ? icons[size] + " text-xs" : variant === "text" ? "" : sizes[size]}`}
+      className={`inline-flex items-center ${fullWidth ? "w-full" : ""} ${variant === "menu" ? "justify-start text-left" : "justify-center"} gap-ui-7 ${variant === "pill" ? "rounded-full" : "rounded-(--ui-radius)"} ${variant === "ghost" || variant === "text" || variant === "static" ? "border-0" : "border"} font-semibold [transition:var(--control-transition)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-teal-670 ${variant === "static" ? "" : "enabled:active:translate-y-px"} disabled:cursor-not-allowed disabled:opacity-55 ${variants[variant]} ${iconOnly ? icons[size] + " text-xs" : variant === "text" ? "" : sizes[size]}`}
     />
   );
 }
