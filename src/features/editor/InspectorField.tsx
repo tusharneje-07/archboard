@@ -14,18 +14,28 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-export function SectionLabel({ children, subtle = false }: { children: ReactNode; subtle?: boolean }) {
-  return (
-    <div
-      className={
-        subtle
-          ? "pt-0.5 text-ui-10 font-semibold text-ui-slate-150 dark:text-[#a6babf]"
-          : "section-label mt-ui-5 flex items-center gap-ui-9 pt-ui-11 tracking-[0.9px] text-[#58747d] uppercase [font:600_11px_'Google_Sans',_monospace] dark:text-(--text-secondary) [&::after]:hidden"
-      }
-    >
-      {children}
-    </div>
-  );
+export function SectionLabel({
+  children,
+  subtle = false,
+  onClick,
+  expanded,
+}: {
+  children: ReactNode;
+  subtle?: boolean;
+  onClick?: () => void;
+  expanded?: boolean;
+}) {
+  const className = subtle
+    ? `pt-0.5 text-ui-10 font-semibold text-ui-slate-150 dark:text-[#a6babf] ${onClick ? "inline-flex items-center gap-ui-9 [background:transparent] [border:0] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-teal-670" : ""}`
+    : `section-label ${onClick ? "flex items-center gap-ui-9 tracking-[0.9px] text-[#58747d] uppercase [font:600_11px_'Google_Sans',_monospace] dark:text-(--text-secondary) [&::after]:hidden [background:transparent] [border:0] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ui-teal-670" : "mt-ui-5 flex items-center gap-ui-9 pt-ui-11 tracking-[0.9px] text-[#58747d] uppercase [font:600_11px_'Google_Sans',_monospace] dark:text-(--text-secondary) [&::after]:hidden"}`;
+  if (onClick) {
+    return (
+      <button type="button" className={className} aria-expanded={expanded} onClick={onClick}>
+        {children}
+      </button>
+    );
+  }
+  return <div className={className}>{children}</div>;
 }
 
 export function InspectorTabButton({

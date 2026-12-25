@@ -1668,7 +1668,7 @@ export function HomeScreen({
                 </Button>
               </div>
             )}
-            <div className="workspace-popup-body mt-4.5 [min-height:0] [overflow-y:auto]">
+            <div className="workspace-popup-body mt-4.5 [min-height:0] [overflow-y:auto] pt-2.5">
               {draggingIds.length > 0 && (
                 <button
                   type="button"

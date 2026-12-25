@@ -29,6 +29,7 @@ import { ImageUploadArea } from "./ImageUploadArea";
 import { LabelShapeArtwork } from "./LabelShapeArtwork";
 import { DEFAULT_LABEL_APPEARANCE, labelSurfaceStyle, labelTextStyle } from "./labelShapes";
 import { lineConnectorData } from "./lineData";
+import { recolorSvg, svgDataUrl } from "./svgColors";
 import type { ConnectionSide, EdgeData, NodeData } from "./types";
 
 const connectionSidePosition = (side: ConnectionSide) =>
@@ -247,7 +248,11 @@ export const ShapeNode = memo(function ShapeNode({
 }: NodeProps<Node<NodeData>>) {
   const theme = useRenderedTheme();
   const imageEditable = theme !== "export" && (selectable || draggable);
-  const imageUrl = data.imageUrl === IMAGE_UPLOAD_PLACEHOLDER_URL ? "" : (data.imageUrl ?? "");
+  const sourceImageUrl = data.imageUrl === IMAGE_UPLOAD_PLACEHOLDER_URL ? "" : (data.imageUrl ?? "");
+  const imageUrl =
+    data.imageSvgSource && Object.keys(data.imageSvgColors ?? {}).length > 0
+      ? svgDataUrl(recolorSvg(data.imageSvgSource, data.imageSvgColors ?? {}))
+      : sourceImageUrl;
   const [imageUploadError, setImageUploadError] = useState("");
   const [imageDragActive, setImageDragActive] = useState(false);
   const canvasColor = theme === "dark" ? "#171d20" : "#f7fafb";
@@ -415,13 +420,21 @@ export const ShapeNode = memo(function ShapeNode({
   if (data.kind === "image") {
     Object.assign(labelStyle, {
       display: "flex",
-      flex: "1 1 auto",
       width: "auto",
       minWidth: 0,
       minHeight: 0,
       alignItems: textAlignItems,
       justifyContent: textJustifyContent,
     });
+    if (imageCentered) {
+      Object.assign(labelStyle, {
+        position: "absolute",
+        inset: 0,
+        zIndex: 1,
+      });
+    } else {
+      labelStyle.flex = "1 1 auto";
+    }
   }
   const lineLabelData = data.kind === "line" ? lineConnectorData(data) : null;
   const lineLabelFillSource = lineLabelData?.labelFill ?? DEFAULT_LABEL_APPEARANCE.labelFill;

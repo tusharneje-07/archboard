@@ -24,7 +24,7 @@ import { isError, isRecord } from "../src/lib/validation.js";
 
 type DiagramNode = {
   id: string;
-  type: "shape";
+  type: "shape" | "freehand";
   position: { x: number; y: number };
   parentId?: string | undefined;
   extent?: string | undefined;
