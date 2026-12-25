@@ -2,12 +2,12 @@ import { eq } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 
 import type { WorkspaceState } from "../src/features/projects/types.js";
+import { query } from "./_db.js";
+import { isDev, devUserEmail, devUserId } from "./_env.js";
 import type { ApiRequest, ApiResponse } from "./_request-stream.js";
 import { RequestError, readBody, runHandler, sendJson, badRequest } from "./_request-stream.js";
-import { query } from "./db.js";
-import { isDev, devUserEmail, devUserId } from "./env.js";
-import { users } from "./schema.js";
-import { authenticate } from "./workos-user.js";
+import { users } from "./_schema.js";
+import { authenticate } from "./_workos-user.js";
 
 const workspaceStateSchema = Schema.Struct({
   workspaces: Schema.mutable(

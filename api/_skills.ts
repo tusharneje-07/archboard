@@ -3,11 +3,11 @@ import { randomUUID } from "node:crypto";
 import { and, countDistinct, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 
+import { query } from "./_db.js";
+import { isDev } from "./_env.js";
 import type { ApiRequest, ApiResponse } from "./_request-stream.js";
 import { readBody, badRequest } from "./_request-stream.js";
-import { query } from "./db.js";
-import { isDev } from "./env.js";
-import { userSkills, users } from "./schema.js";
+import { userSkills, users } from "./_schema.js";
 type Authenticator = (req: ApiRequest) => Effect.Effect<{ userId: string; email: string | null }, Error>;
 const HOSTED_SKILL_LIMIT = 2;
 const SKILL_CONTENT_LIMIT_BYTES = 512 * 1024;

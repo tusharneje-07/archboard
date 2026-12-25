@@ -1,12 +1,12 @@
 import { Effect, Schema } from "effect";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { query } from "../../api/_db.js";
+import { userSkills, users } from "../../api/_schema.js";
 import { handleSkills } from "../../api/_skills.js";
-import { query } from "../../api/db.js";
-import { userSkills, users } from "../../api/schema.js";
 import { skillVersionSchema } from "../../src/features/skills/skills.model";
 
-vi.mock("../../api/env.js", () => ({ isDev: true, devUserId: "dev", devUserEmail: "dev@example.test" }));
+vi.mock("../../api/_env.js", () => ({ isDev: true, devUserId: "dev", devUserEmail: "dev@example.test" }));
 vi.stubEnv("ARCHBOARD_DEV_DB_PATH", ":memory:");
 
 beforeEach(() =>

@@ -1,12 +1,12 @@
 import { and, eq } from "drizzle-orm";
 import { Effect } from "effect";
 
+import { query } from "./_db.js";
+import { devProfileHash, devUserEmail, devUserId, isDev } from "./_env.js";
 import type { ApiRequest, ApiResponse } from "./_request-stream.js";
 import { RequestError, readBody, runHandler, sendJson as json, decodeMetadata } from "./_request-stream.js";
-import { query } from "./db.js";
-import { devProfileHash, devUserEmail, devUserId, isDev } from "./env.js";
-import { projectShares, projects } from "./schema.js";
-import { authenticate } from "./workos-user.js";
+import { projectShares, projects } from "./_schema.js";
+import { authenticate } from "./_workos-user.js";
 type ShareFormat = "png" | "svg";
 function normalizeSvgArtifact(value: string) {
   let svg = value;

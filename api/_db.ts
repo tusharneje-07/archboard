@@ -7,8 +7,8 @@ import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { Data, Effect, Semaphore } from "effect";
 
-import { isDev, devUserEmail, devUserId } from "./env.js";
-import { projects, schema, users } from "./schema.js";
+import { isDev, devUserEmail, devUserId } from "./_env.js";
+import { projects, schema, users } from "./_schema.js";
 
 class DatabaseError extends Data.TaggedError("DatabaseError")<{ message: string; cause?: unknown }> {}
 

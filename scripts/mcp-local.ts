@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 
-import { createArchboardMcpHandler } from "../api/mcp";
+import { createArchboardMcpHandler } from "../api/_mcp";
 import { logger } from "./logger.mjs";
 
 const port = Number(process.env.PORT ?? 3000);
@@ -31,7 +31,7 @@ createServer((request, response) => {
     return;
   }
   response.statusCode = 404;
-  response.end("Archboard MCP server: use /api/mcp");
+  response.end("Archboard MCP server: us../api/_mcp");
 }).listen(port, "127.0.0.1", () => {
   logger.log(`Archboard MCP listening at http://127.0.0.1:${port}/api/mcp`);
 });

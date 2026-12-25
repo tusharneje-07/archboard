@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { Data, Effect, Schedule } from "effect";
 
-import { query } from "./db.js";
-import { userAuthTokens } from "./schema.js";
+import { query } from "./_db.js";
+import { userAuthTokens } from "./_schema.js";
 
 class TokenError extends Data.TaggedError("TokenError")<{ message: string }> {}
 

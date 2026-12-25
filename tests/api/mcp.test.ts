@@ -2,7 +2,7 @@ import { Schema } from "effect";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import handler, { loadCanonicalSkill, loadDiagramContract, renderArchitectureDiagram } from "../../api/mcp.js";
+import handler, { loadCanonicalSkill, loadDiagramContract, renderArchitectureDiagram } from "../../api/_mcp.js";
 import { metadataSchema } from "../../src/lib/validation";
 
 const input = {
