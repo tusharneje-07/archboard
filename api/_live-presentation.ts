@@ -6,12 +6,12 @@ import { and, eq } from "drizzle-orm";
 import { Effect } from "effect";
 import { inflateSync, strFromU8 } from "fflate";
 
+import { query } from "./_db.js";
+import { devUserId, isDev } from "./_env.js";
 import type { ApiRequest, ApiResponse } from "./_request-stream.js";
 import { readBody, runHandler, sendJson, header, decodeMetadata, badRequest } from "./_request-stream.js";
-import { query } from "./db.js";
-import { devUserId, isDev } from "./env.js";
-import { projectLiveShares, projects } from "./schema.js";
-import { authenticate } from "./workos-user.js";
+import { projectLiveShares, projects } from "./_schema.js";
+import { authenticate } from "./_workos-user.js";
 const indexFile = resolve(process.cwd(), "dist/index.html");
 function requestUrl(req: ApiRequest) {
   return new URL(req.url ?? "/", "https://archboard.local");

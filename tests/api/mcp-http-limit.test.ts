@@ -3,7 +3,7 @@ import { Readable } from "node:stream";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { createArchboardMcpHandler } from "../../api/mcp.js";
+import { createArchboardMcpHandler } from "../../api/_mcp.js";
 
 const BODY_LIMIT = 1024 * 1024;
 

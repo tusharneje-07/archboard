@@ -25,7 +25,7 @@ const markerSchema = z
   .strict();
 const nodeDataSchema = z
   .object({
-    kind: z.enum(["rectangle", "rounded", "ellipse", "diamond", "text", "image", "container"]),
+    kind: z.enum(["rectangle", "rounded", "ellipse", "diamond", "text", "image", "container", "freehand"]),
     label: z.string().optional(),
     html: z.boolean().optional(),
     fill: z.string().optional(),
@@ -61,12 +61,16 @@ const nodeDataSchema = z
     imageAssetId: z.string().optional(),
     imageAssetSource: z.string().optional(),
     imageAssetName: z.string().optional(),
+    imageSvgSource: z.string().optional(),
+    imageSvgColors: z.record(z.string(), z.string()).optional(),
+    freehandPoints: z.array(z.object({ x: finiteNumber, y: finiteNumber }).strict()).optional(),
+    freehandStyle: z.enum(["solid", "dashed", "dotted"]).optional(),
   })
   .passthrough();
 export const diagramNodeSchema = z
   .object({
     id: z.string().min(1),
-    type: z.literal("shape"),
+    type: z.enum(["shape", "freehand"]),
     position: z.object({ x: coordinateNumber, y: coordinateNumber }).strict(),
     parentId: z.string().optional(),
     extent: z.string().optional(),

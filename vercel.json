@@ -1,22 +1,7 @@
 {
   "functions": {
-    "api/mcp.ts": {
-      "includeFiles": "{SKILL.md,api/fonts/**,api/mcp-app.html}"
-    },
-    "api/view-archboard-dig.ts": {
-      "includeFiles": "dist/index.html"
-    },
-    "api/live-presentation.ts": {
-      "includeFiles": "dist/index.html"
-    },
-    "api/projects.ts": {
-      "includeFiles": "dist/index.html"
-    },
-    "api/profile.ts": {
-      "includeFiles": "dist/index.html"
-    },
-    "api/project-share.ts": {
-      "includeFiles": "dist/index.html"
+    "api/index.ts": {
+      "includeFiles": "{SKILL.md,api/fonts/**,api/mcp-app.html,dist/index.html}"
     }
   },
   "rewrites": [
@@ -33,16 +18,8 @@
       "destination": "/api/view-archboard-dig"
     },
     {
-      "source": "/api/skills",
-      "destination": "/api/projects?resource=skills"
-    },
-    {
-      "source": "/api/projects",
-      "destination": "/api/projects"
-    },
-    {
-      "source": "/api/project-share",
-      "destination": "/api/project-share"
+      "source": "/api/(.*)",
+      "destination": "/api/index?route=$1"
     },
     {
       "source": "/([a-f0-9]{32})/live/img/(svg|png)/(.+)\\.(svg|png)",

@@ -24,7 +24,7 @@ import { ensureBundledFonts } from "./_mcp-fonts.js";
 
 type DiagramNode = {
   id: string;
-  type: "shape";
+  type: "shape" | "freehand";
   position: { x: number; y: number };
   parentId?: string | undefined;
   extent?: string | undefined;

@@ -1712,7 +1712,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       }
       const node: Node<NodeData> = {
         id,
-        type: "shape",
+        type: kind === "freehand" ? "freehand" : "shape",
         position: framePosition ? { x: pos.x - framePosition.x, y: pos.y - framePosition.y } : pos,
         zIndex: kind === "container" ? 0 : 2,
         style: { width, height },

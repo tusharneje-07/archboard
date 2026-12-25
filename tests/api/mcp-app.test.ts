@@ -6,7 +6,7 @@ import { Schema } from "effect";
 import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod";
 
-import { createArchboardMcpHandler } from "../../api/mcp.js";
+import { createArchboardMcpHandler } from "../../api/_mcp.js";
 import type { Metadata } from "../../src/lib/validation";
 import { metadataSchema } from "../../src/lib/validation";
 

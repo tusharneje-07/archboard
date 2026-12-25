@@ -3,13 +3,13 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { Effect } from "effect";
 
+import { getOrCreateAuthToken } from "./_auth-tokens.js";
+import { projectCount, query } from "./_db.js";
+import { devProfileHash, devUserEmail, devUserId, isDev, workosApiBaseUrl } from "./_env.js";
 import type { ApiRequest, ApiResponse } from "./_request-stream.js";
 import { runHandler, sendJson, header } from "./_request-stream.js";
-import { getOrCreateAuthToken } from "./auth-tokens.js";
-import { projectCount, query } from "./db.js";
-import { devProfileHash, devUserEmail, devUserId, isDev, workosApiBaseUrl } from "./env.js";
-import { userAuthTokens, users } from "./schema.js";
-import { verifyUser, resolveWorkOSUserEmail } from "./workos-user.js";
+import { userAuthTokens, users } from "./_schema.js";
+import { verifyUser, resolveWorkOSUserEmail } from "./_workos-user.js";
 const FREE_PROJECT_LIMIT = 25;
 const projectLimit = isDev ? Number.POSITIVE_INFINITY : FREE_PROJECT_LIMIT;
 function normalizedEmail(value: unknown) {

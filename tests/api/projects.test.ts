@@ -2,15 +2,15 @@ import { eq } from "drizzle-orm";
 import { Effect } from "effect";
 import { afterAll, afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import presentation from "../../api/live-presentation.js";
-import profile from "../../api/profile.js";
-import share from "../../api/project-share.js";
-import handler from "../../api/projects.js";
-import { projects, users, userAuthTokens } from "../../api/schema.js";
+import presentation from "../../api/_live-presentation.js";
+import profile from "../../api/_profile.js";
+import share from "../../api/_project-share.js";
+import handler from "../../api/_projects.js";
+import { projects, users, userAuthTokens } from "../../api/_schema.js";
 
-const db = await import("../../api/db.js");
+const db = await import("../../api/_db.js");
 
-vi.mock("../../api/env.js", () => ({
+vi.mock("../../api/_env.js", () => ({
   isDev: true,
   devProfileHash: "098f6bcd4621d373cade4e832627b4f6",
   devUserId: "current-account",

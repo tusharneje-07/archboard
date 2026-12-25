@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod";
 
-import handler from "../../api/view-archboard-dig.js";
+import handler from "../../api/_view-archboard-dig.js";
 
-vi.mock("../../api/env.js", () => ({ isDev: true }));
+vi.mock("../../api/_env.js", () => ({ isDev: true }));
 
 type RequestOptions = {
   method?: string;

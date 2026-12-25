@@ -7,13 +7,14 @@ import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite-plus";
 import { defineConfig, lazyPlugins } from "vite-plus";
 
-import { environment, workosClientId } from "./api/env.js";
-import fontsApi from "./api/fonts";
-import livePresentationApi from "./api/live-presentation";
-import profileApi from "./api/profile";
-import projectShareApi from "./api/project-share";
-import projectsApi from "./api/projects";
-import viewArchboardDig from "./api/view-archboard-dig";
+import { environment, workosClientId } from "./api/_env.js";
+import fontsApi from "./api/_fonts";
+import livePresentationApi from "./api/_live-presentation";
+import profileApi from "./api/_profile";
+import projectShareApi from "./api/_project-share";
+import projectsApi from "./api/_projects";
+import viewArchboardDig from "./api/_view-archboard-dig";
+import workspacesApi from "./api/_workspaces";
 import { generatedDiagramSkill } from "./src/lib/diagramContract.ts";
 import { logger } from "./src/lib/logger";
 import { startChatGPTCallbackServer } from "./tools/chatgpt-callback-server";
@@ -31,7 +32,6 @@ function syncDiagramSkill(): Plugin {
     },
   };
 }
-
 function viewArchboardDigDevApi(): Plugin {
   return {
     name: "view-archboard-dig-dev-api",
@@ -94,6 +94,25 @@ function projectsDevApi(): Plugin {
           res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
           res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
           await projectsApi(req, res);
+        })().catch(next);
+      });
+    },
+  };
+}
+function workspacesDevApi(): Plugin {
+  return {
+    name: "workspaces-dev-api",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        void (async () => {
+          const [pathname = ""] = (req.url ?? "").split("?");
+          if (pathname !== "/api/workspaces") {
+            return next();
+          }
+          res.setHeader("Access-Control-Allow-Origin", "*");
+          res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+          res.setHeader("Access-Control-Allow-Methods", "GET, PUT, OPTIONS");
+          await workspacesApi(req, res);
         })().catch(next);
       });
     },
@@ -445,6 +464,7 @@ export default defineConfig(() => {
       react(),
       viewArchboardDigDevApi(),
       projectsDevApi(),
+      workspacesDevApi(),
       fontsDevApi(),
       profileDevApi(),
       projectShareDevApi(),

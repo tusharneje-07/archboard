@@ -3,11 +3,11 @@ import { createHash } from "node:crypto";
 import { Effect, Schema } from "effect";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
+import { query } from "./_db.js";
+import { workosApiBaseUrl, workosApiKey, workosClientId } from "./_env.js";
 import { header, RequestError } from "./_request-stream.js";
 import type { ApiRequest } from "./_request-stream.js";
-import { query } from "./db.js";
-import { workosApiBaseUrl, workosApiKey, workosClientId } from "./env.js";
-import { users } from "./schema.js";
+import { users } from "./_schema.js";
 
 function authError(cause: unknown) {
   return new RequestError({

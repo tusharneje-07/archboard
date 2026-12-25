@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 
-import { createArchboardMcpHandler } from "../api/mcp";
+import { createArchboardMcpHandler } from "../api/_mcp";
 import { logger } from "../src/lib/logger";
 
 const port = Number(process.env.PORT ?? 3000);
