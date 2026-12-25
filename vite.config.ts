@@ -13,6 +13,7 @@ import profileApi from "./api/profile";
 import projectShareApi from "./api/project-share";
 import projectsApi from "./api/projects";
 import viewArchboardDig from "./api/view-archboard-dig";
+import workspacesApi from "./api/workspaces";
 import { startChatGPTCallbackServer } from "./scripts/chatgpt-callback-server.mjs";
 import { logger } from "./scripts/logger.mjs";
 
@@ -78,6 +79,25 @@ function projectsDevApi(): Plugin {
           res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
           res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
           await projectsApi(req, res);
+        })().catch(next);
+      });
+    },
+  };
+}
+function workspacesDevApi(): Plugin {
+  return {
+    name: "workspaces-dev-api",
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        void (async () => {
+          const [pathname = ""] = (req.url ?? "").split("?");
+          if (pathname !== "/api/workspaces") {
+            return next();
+          }
+          res.setHeader("Access-Control-Allow-Origin", "*");
+          res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+          res.setHeader("Access-Control-Allow-Methods", "GET, PUT, OPTIONS");
+          await workspacesApi(req, res);
         })().catch(next);
       });
     },
@@ -407,6 +427,7 @@ export default defineConfig(() => {
       react(),
       viewArchboardDigDevApi(),
       projectsDevApi(),
+      workspacesDevApi(),
       fontsDevApi(),
       profileDevApi(),
       projectShareDevApi(),

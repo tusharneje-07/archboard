@@ -180,6 +180,8 @@ export function extractSvgMarkup(value: string): string | undefined {
 export function withUploadedImage(data: NodeData, image: UploadedImage): NodeData {
   const next = { ...data, ...image };
   delete next.imageAssetSource;
+  delete next.imageSvgSource;
+  delete next.imageSvgColors;
   return next;
 }
 
@@ -188,5 +190,7 @@ export function withoutImageContent(data: NodeData): NodeData {
   delete next.imageAssetId;
   delete next.imageAssetName;
   delete next.imageAssetSource;
+  delete next.imageSvgSource;
+  delete next.imageSvgColors;
   return next;
 }

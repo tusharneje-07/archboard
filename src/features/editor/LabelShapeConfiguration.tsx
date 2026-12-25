@@ -49,7 +49,7 @@ export function LabelShapeConfiguration({ data, update, onBack }: LabelShapeConf
   };
 
   return (
-    <InspectorContent>
+    <InspectorContent storageKey={`label-shape:${shape}`}>
       <button
         type="button"
         className="inline-flex w-fit items-center gap-1.5 text-ui-11 font-semibold text-ui-teal-840"

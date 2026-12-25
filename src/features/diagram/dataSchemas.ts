@@ -73,6 +73,8 @@ export const nodeDataSchema = extensibleStruct({
     ]),
   ),
   imageAssetName: Schema.optional(Schema.String),
+  imageSvgSource: Schema.optional(Schema.String),
+  imageSvgColors: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   lineArrow: Schema.optional(Schema.Literals(["none", "single", "double"])),
   lineAngle: Schema.optional(Schema.Finite),
   lineStroke: Schema.optional(Schema.String),

@@ -1,5 +1,5 @@
 import type { Edge, Node } from "@xyflow/react";
-import { Effect, Fiber, Schema } from "effect";
+import { Data, Effect, Fiber, Schema } from "effect";
 import {
   AlignCenter,
   AlignLeft,
@@ -12,6 +12,7 @@ import {
   Grid3X3,
   Group,
   Maximize2,
+  RotateCcw,
   Settings2,
   Upload,
   Waypoints,
@@ -36,7 +37,7 @@ import { connectionPointCount, connectionPointOptions } from "../diagram/dataSch
 import { CodeEditor } from "./CodeEditor";
 import { ColorGradientPicker, gradientValues } from "./ColorGradientPicker";
 import { Field, SectionLabel } from "./InspectorField";
-import { InspectorColumns, InspectorContent, EditorHint } from "./InspectorLayout";
+import { InspectorColumns, InspectorContent, EditorHint, useInspectorSectionState } from "./InspectorLayout";
 export { ColorGradientPicker } from "./ColorGradientPicker";
 export { Field } from "./InspectorField";
 export { ThemePanel } from "./ThemePanel";
@@ -44,6 +45,7 @@ import { layerShapeIcons } from "../diagram/diagramShapes";
 import { IMAGE_UPLOAD_PLACEHOLDER_URL, isOption, useInitialFocus } from "../diagram/editorModel";
 import { readImageUpload } from "../diagram/imageUpload";
 import { DEFAULT_LABEL_APPEARANCE } from "../diagram/labelShapes";
+import { readSvgColors, readSvgDataUrl, recolorSvg, svgDataUrl } from "../diagram/svgColors";
 import type { EdgeData, NodeData } from "../diagram/types";
 import { FontPicker } from "./FontPicker";
 import type { StoreIcon } from "./iconStore";
@@ -110,12 +112,96 @@ function TypographyPicker({
     </div>
   );
 }
-type ImageAssetKey = "imageAssetId" | "imageAssetName" | "imageAssetSource";
-const imageAssetKeys: ReadonlyArray<ImageAssetKey> = ["imageAssetId", "imageAssetName", "imageAssetSource"];
+type ImageAssetKey = "imageAssetId" | "imageAssetName" | "imageAssetSource" | "imageSvgSource" | "imageSvgColors";
+const imageAssetKeys: ReadonlyArray<ImageAssetKey> = [
+  "imageAssetId",
+  "imageAssetName",
+  "imageAssetSource",
+  "imageSvgSource",
+  "imageSvgColors",
+];
+class SvgSourceError extends Data.TaggedError("SvgSourceError")<{ cause: unknown }> {}
 export type NodeUpdate = (
   patch: Partial<NodeData> & { style?: CSSProperties },
   clear?: ReadonlyArray<ImageAssetKey>,
 ) => void;
+function SvgColorControls({ data, update }: { data: NodeData; update: NodeUpdate }) {
+  const [collapsed, toggleCollapsed] = useInspectorSectionState(`text:${data.kind}:svg-colors`, true);
+  const sourceUrl = data.imageUrl ?? "";
+  useEffect(() => {
+    if (data.imageSvgSource || !sourceUrl || sourceUrl === IMAGE_UPLOAD_PLACEHOLDER_URL) {
+      return;
+    }
+    const inlineSvg = readSvgDataUrl(sourceUrl);
+    if (inlineSvg) {
+      update({ imageSvgSource: inlineSvg, imageSvgColors: {} });
+      return;
+    }
+    const loadSvg = Effect.gen(function* () {
+      const response = yield* Effect.tryPromise({
+        try: (signal) => fetch(sourceUrl, { signal }),
+        catch: (cause) => new SvgSourceError({ cause }),
+      });
+      if (!response.ok) {
+        return;
+      }
+      const svg = yield* Effect.tryPromise({
+        try: () => response.text(),
+        catch: (cause) => new SvgSourceError({ cause }),
+      });
+      if (/<svg[\s>]/i.test(svg)) {
+        update({ imageSvgSource: svg, imageSvgColors: {} });
+      }
+    });
+    const fiber = Effect.runFork(loadSvg);
+    return () => {
+      void Effect.runPromise(Fiber.interrupt(fiber));
+    };
+  }, [data.imageSvgSource, sourceUrl, update]);
+
+  if (!data.imageSvgSource) {
+    return null;
+  }
+  const colors = readSvgColors(data.imageSvgSource);
+  if (colors.length === 0) {
+    return null;
+  }
+  const replacements = data.imageSvgColors ?? {};
+  return (
+    <div className={collapsed ? "[margin-bottom:-14px] grid" : "grid gap-ui-9"}>
+      <div className="flex items-center justify-between gap-2">
+        <SectionLabel onClick={toggleCollapsed} expanded={!collapsed}>
+          SVG colors {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+        </SectionLabel>
+        <Button
+          type="button"
+          variant="ghost"
+          size="compact"
+          disabled={Object.keys(replacements).length === 0}
+          onClick={() => update({ imageSvgColors: {} })}
+        >
+          <RotateCcw size={13} /> Reset
+        </Button>
+      </div>
+      {!collapsed && (
+        <div className="grid grid-cols-2 gap-2">
+          {colors.map(({ source, value }) => (
+            <Field key={source} label={replacements[source] ?? value}>
+              <ColorPicker
+                value={replacements[source] ?? value}
+                showOpacity={false}
+                size="compact"
+                aria-label={`Change SVG color ${source}`}
+                onChange={(color) => update({ imageSvgColors: { ...replacements, [source]: color } })}
+              />
+            </Field>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ExpandedContentModal({
   value,
   html,
@@ -220,39 +306,35 @@ export const TextPanel = memo(function TextPanel({ data, update }: { data: NodeD
   const [uploadError, setUploadError] = useState("");
   const uploadInput = useRef<HTMLInputElement>(null);
   const contentFormatControl = (
-    <>
-      <SectionLabel subtle={data.kind === "image"}>Content Format</SectionLabel>
-      <Segmented label="Content format">
-        <button
-          type="button"
-          className={!html ? "active" : ""}
-          onClick={() => {
-            setHtml(false);
-            update(data.kind === "line" ? { html: false, lineLabelHtml: false } : { html: false });
-          }}
-        >
-          Text
-        </button>
-        <button
-          type="button"
-          className={html ? "active" : ""}
-          onClick={() => {
-            setHtml(true);
-            update(data.kind === "line" ? { html: true, lineLabelHtml: true } : { html: true });
-          }}
-        >
-          HTML source
-        </button>
-      </Segmented>
-    </>
+    <Segmented label="Content format">
+      <button
+        type="button"
+        className={!html ? "active" : ""}
+        onClick={() => {
+          setHtml(false);
+          update(data.kind === "line" ? { html: false, lineLabelHtml: false } : { html: false });
+        }}
+      >
+        Text
+      </button>
+      <button
+        type="button"
+        className={html ? "active" : ""}
+        onClick={() => {
+          setHtml(true);
+          update(data.kind === "line" ? { html: true, lineLabelHtml: true } : { html: true });
+        }}
+      >
+        HTML source
+      </button>
+    </Segmented>
   );
   const uploadImage = (file: File) => {
     setUploadError("");
-    readImageUpload(file, (image) => update(image, ["imageAssetSource"]), setUploadError);
+    readImageUpload(file, (image) => update(image, imageAssetKeys), setUploadError);
   };
   return (
-    <InspectorContent>
-      {data.kind !== "image" && contentFormatControl}
+    <InspectorContent storageKey={`text:${data.kind}`}>
       {data.kind === "image" && (
         <>
           <SectionLabel>Content</SectionLabel>
@@ -293,7 +375,14 @@ export const TextPanel = memo(function TextPanel({ data, update }: { data: NodeD
           </div>
           {data.imageUrl && data.imageUrl !== IMAGE_UPLOAD_PLACEHOLDER_URL && (
             <div className="flex [min-width:0] items-center gap-2 [border-radius:var(--ui-radius)] [padding:7px] [background:var(--color-ui-blue-20)] [border:1px_solid_var(--color-ui-teal-320)] [&_img]:h-7.5 [&_img]:w-7.5 [&_img]:[flex:0_0_30px] [&_img]:rounded-(--ui-radius) [&_img]:bg-white [&_img]:[object-fit:contain] [&_span]:flex-1 [&_span]:overflow-hidden [&_span]:text-ui-10 [&_span]:text-ellipsis [&_span]:whitespace-nowrap [&_span]:text-ui-slate-230">
-              <img src={data.imageUrl} alt={data.imageAssetName ?? "Selected image"} />
+              <img
+                src={
+                  data.imageSvgSource && Object.keys(data.imageSvgColors ?? {}).length > 0
+                    ? svgDataUrl(recolorSvg(data.imageSvgSource, data.imageSvgColors ?? {}))
+                    : data.imageUrl
+                }
+                alt={data.imageAssetName ?? "Selected image"}
+              />
               <span>{data.imageAssetName ?? (data.imageSource === "store" ? "Store icon" : "Remote image")}</span>
               <Button
                 variant="destructive"
@@ -311,17 +400,22 @@ export const TextPanel = memo(function TextPanel({ data, update }: { data: NodeD
               {...(data.imageAssetId === undefined ? {} : { selectedId: data.imageAssetId })}
               onClose={() => setStoreOpen(false)}
               onSelect={(icon) => {
-                update({
-                  imageUrl: icon.url,
-                  imageSource: "store",
-                  imageAssetId: icon.id,
-                  imageAssetName: icon.name,
-                  imageAssetSource: icon.source,
-                });
+                update(
+                  {
+                    imageUrl: icon.url,
+                    imageSource: "store",
+                    imageAssetId: icon.id,
+                    imageAssetName: icon.name,
+                    imageAssetSource: icon.source,
+                  },
+                  imageAssetKeys,
+                );
                 setStoreOpen(false);
               }}
             />
           )}
+          <SvgColorControls data={data} update={update} />
+          <SectionLabel>Position</SectionLabel>
           <InspectorColumns>
             <Field label="Image position">
               <Select
@@ -387,8 +481,8 @@ export const TextPanel = memo(function TextPanel({ data, update }: { data: NodeD
           </Field>
         </>
       )}
-      {data.kind !== "image" && <SectionLabel>Content</SectionLabel>}
-      {data.kind === "image" && contentFormatControl}
+      <SectionLabel>{data.kind === "image" ? "Text" : "Content"}</SectionLabel>
+      {contentFormatControl}
       <Field label="Content">
         <Textarea value={data.label} onChange={(e) => update({ label: e.target.value })} rows={6} />
       </Field>
@@ -960,7 +1054,7 @@ export const AppearancePanel = memo(function AppearancePanel({
   const hasFillGradient = data.kind !== "text" && gradientValues(data.fill) !== null;
 
   return (
-    <InspectorContent>
+    <InspectorContent storageKey={`appearance:${data.kind}`}>
       <SectionLabel>Colors</SectionLabel>
       <div
         className={`grid min-w-0 grid-cols-[repeat(auto-fit,_minmax(min(100%,_98px),_1fr))]! items-start gap-ui-9${hasFillGradient ? " color-row-gradient" : " color-row-solid"}`}
@@ -1257,7 +1351,7 @@ export const ConnectorPanel = memo(function ConnectorPanel({
   }
 
   return (
-    <InspectorContent>
+    <InspectorContent storageKey="edge-label">
       <SectionLabel>Content format</SectionLabel>
       <Segmented label="Connector label format">
         <button type="button" className={!data.labelHtml ? "active" : ""} onClick={() => update({ labelHtml: false })}>
