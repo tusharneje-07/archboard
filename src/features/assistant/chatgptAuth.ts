@@ -426,14 +426,16 @@ export function chatGPTModelIds() {
             Schema.Struct({ slug: Schema.optional(Schema.String), visibility: Schema.optional(Schema.String) }),
           ),
         ),
+        data: Schema.optional(Schema.Array(Schema.Struct({ id: Schema.optional(Schema.String) }))),
       }),
     );
-    const accountModels = new Set(
-      (data.models ?? []).flatMap((model) =>
-        model.visibility === "list" && typeof model.slug === "string" ? [model.slug] : [],
-      ),
+    const listedModels = (data.models ?? []).flatMap((model) =>
+      model.visibility === "list" && typeof model.slug === "string" ? [model.slug] : [],
     );
-    return accountModels;
+    if (listedModels.length > 0) {
+      return new Set(listedModels);
+    }
+    return new Set((data.data ?? []).flatMap((model) => (typeof model.id === "string" ? [model.id] : [])));
   })
     .pipe(Effect.catchDefect((cause) => Effect.fail(authFailure(cause))))
     .pipe(Effect.withSpan("chatgpt.chatGPTModelIds"));

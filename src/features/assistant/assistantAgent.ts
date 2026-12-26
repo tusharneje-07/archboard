@@ -1,23 +1,30 @@
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { createProvider, Type } from "@earendil-works/pi-ai";
-import type { Model } from "@earendil-works/pi-ai";
-import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
-import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
-import { createModels } from "@earendil-works/pi-ai/models";
-import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
-import { openaiProvider } from "@earendil-works/pi-ai/providers/openai";
-import { createRegistry, defineExtension, defineTool, Harness, section } from "@earendil-works/pi-durable";
-import { JsonlStorage } from "@earendil-works/pi-durable/storage/jsonl";
-import { Effect, Schema, Option } from "effect";
+import { Effect, Option, Schema } from "effect";
 
 import { loadDiagramContract } from "../../lib/diagramContract";
 import { logger } from "../../lib/logger";
 import type { Metadata } from "../../lib/validation";
-import { isRecord, metadataSchema } from "../../lib/validation";
+import { metadataSchema } from "../../lib/validation";
 import type { AssistantProvider } from "../projects/projectStorage";
-import { idbVolume, openFiles } from "./assistantFiles";
+import { streamAssistantTurn } from "./assistantProviders";
 import { customSkillContext, systemAssistantSkill } from "./assistantSkills";
 import type { ActiveAssistantSkill } from "./assistantSkills";
+import { deleteAllAssistantDatabases, openAssistantStore } from "./assistantStore";
+import type { AssistantStore, StoredUsage } from "./assistantStore";
+import type {
+  AssistantApiFormat,
+  AssistantContentPart,
+  AssistantImagePart,
+  AssistantModelMessage,
+  AssistantRequestModel,
+  AssistantTextPart,
+  AssistantToolAction,
+  AssistantToolCallPart,
+  AssistantToolDefinition,
+  AssistantToolName,
+  AssistantView,
+  AssistantViewEntry,
+} from "./assistantTypes";
+import { AssistantError } from "./assistantTypes";
 import {
   beginChatGPTSignIn,
   chatGPTAccessToken,
@@ -30,23 +37,50 @@ import {
   openAIAuthMethod,
 } from "./chatgptAuth";
 
-export type AssistantToolName = "read_diagram" | "edit_diagram" | "look_diagram";
-export type AssistantToolAction = (name: AssistantToolName, args: Metadata) => Promise<Metadata>;
-export type AssistantView = {
-  entries: ReadonlyArray<{
-    id: number;
-    kind: string;
-    data?: unknown;
-    model?: ReadonlyArray<{ role: string; content: unknown }>;
-  }>;
-};
+export type { AssistantApiFormat, AssistantToolAction, AssistantToolName, AssistantView };
+
+const MAX_TOOL_ITERATIONS = 24;
 
 const keys: Record<"openai" | "anthropic", string> = {
   openai: "archboard-assistant-key-openai",
   anthropic: "archboard-assistant-key-anthropic",
 };
 
-export type AssistantApiFormat = "openai-completions" | "anthropic-messages";
+const OPENAI_DEFAULT_BASE_URL = "https://api.openai.com/v1";
+const ANTHROPIC_DEFAULT_BASE_URL = "https://api.anthropic.com/v1";
+
+type BuiltInModel = {
+  id: string;
+  supportsImages: boolean;
+  maxTokens: number;
+};
+
+const BUILT_IN_OPENAI_MODELS: ReadonlyArray<BuiltInModel> = [
+  { id: "gpt-4o-mini", supportsImages: true, maxTokens: 16_384 },
+  { id: "gpt-4o", supportsImages: true, maxTokens: 16_384 },
+  { id: "gpt-4.1", supportsImages: true, maxTokens: 32_768 },
+  { id: "gpt-4.1-mini", supportsImages: true, maxTokens: 32_768 },
+  { id: "gpt-4.1-nano", supportsImages: true, maxTokens: 32_768 },
+  { id: "gpt-5", supportsImages: true, maxTokens: 32_768 },
+  { id: "gpt-5-mini", supportsImages: true, maxTokens: 32_768 },
+  { id: "gpt-5-nano", supportsImages: true, maxTokens: 32_768 },
+  { id: "gpt-5.1", supportsImages: true, maxTokens: 32_768 },
+  { id: "gpt-5.2", supportsImages: true, maxTokens: 32_768 },
+  { id: "o3", supportsImages: true, maxTokens: 32_768 },
+  { id: "o3-mini", supportsImages: false, maxTokens: 32_768 },
+  { id: "o4-mini", supportsImages: true, maxTokens: 32_768 },
+  { id: "gpt-4-turbo", supportsImages: true, maxTokens: 4096 },
+  { id: "gpt-4", supportsImages: false, maxTokens: 8192 },
+];
+
+const BUILT_IN_ANTHROPIC_MODELS: ReadonlyArray<BuiltInModel> = [
+  { id: "claude-sonnet-4-5", supportsImages: true, maxTokens: 16_384 },
+  { id: "claude-sonnet-4-6", supportsImages: true, maxTokens: 16_384 },
+  { id: "claude-haiku-4-5", supportsImages: true, maxTokens: 8192 },
+  { id: "claude-opus-4-5", supportsImages: true, maxTokens: 16_384 },
+  { id: "claude-opus-4-6", supportsImages: true, maxTokens: 16_384 },
+];
+
 export type AssistantApiConfiguration = typeof apiConfigurationSchema.Type;
 export type AssistantApiConfigurationSummary = Omit<AssistantApiConfiguration, "apiKey"> & { hasApiKey: boolean };
 export type AssistantApiConfigurationDraft = Omit<AssistantApiConfiguration, "apiKey"> & { apiKey?: string };
@@ -67,7 +101,7 @@ const apiConfigurationSchema = Schema.Struct({
       );
     }),
   ),
-  apiFormat: Schema.Literals(["openai-completions", "anthropic-messages"]),
+  apiFormat: Schema.Literals(["openai-completions", "openai-responses", "anthropic-messages"]),
   modelId: Schema.Trim.check(Schema.isBetweenLength(1, 200)),
   contextWindow: Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 10_000_000 })),
   maxTokens: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 1_000_000 })),
@@ -103,126 +137,58 @@ function getKey(provider: AssistantProvider): string {
   }
 }
 
-function resolveProviderKey(provider: AssistantProvider) {
+function resolveProviderKey(provider: AssistantProvider): Promise<string> {
   return provider === "openai" && openAIAuthMethod() === "chatgpt"
     ? Effect.runPromise(chatGPTAccessToken())
-    : getKey(provider);
+    : Promise.resolve(getKey(provider));
 }
 
-const auth = (provider: AssistantProvider): ReturnType<typeof openaiProvider>["auth"] => ({
-  apiKey: {
-    name: `${provider} browser key`,
-    resolve: async (_input) => {
-      const key = await resolveProviderKey(provider);
-      return key ? { auth: { apiKey: key }, source: "this browser" } : undefined;
-    },
-  },
-});
-
-function configuredApiProvider(configuration: AssistantApiConfiguration) {
-  const modelBase = {
-    id: configuration.modelId,
-    name: configuration.modelId,
-    provider: configuration.id,
-    baseUrl: configuration.baseUrl,
-    input: configuration.supportsImages ? (["text", "image"] as const) : (["text"] as const),
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-    reasoning: false,
-    contextWindow: configuration.contextWindow,
-    maxTokens: configuration.maxTokens,
-  };
-
-  if (configuration.apiFormat === "anthropic-messages") {
-    const model: Model<"anthropic-messages"> = {
-      ...modelBase,
-      api: "anthropic-messages",
-      input: [...modelBase.input],
-    };
-    return createProvider({
-      id: configuration.id,
-      name: configuration.name,
-      baseUrl: configuration.baseUrl,
-      auth: auth(configuration.id),
-      models: [model],
-      api: anthropicMessagesApi(),
-    });
-  }
-
-  const model: Model<"openai-completions"> = {
-    ...modelBase,
-    api: "openai-completions",
-    input: [...modelBase.input],
-  };
-  return createProvider({
-    id: configuration.id,
-    name: configuration.name,
-    baseUrl: configuration.baseUrl,
-    auth: auth(configuration.id),
-    models: [model],
-    api: openAICompletionsApi(),
-  });
-}
-
-function registerApiProviders(models: ReturnType<typeof createModels>) {
-  const configurations = readApiConfigurations();
-  const configuredIds = new Set<string>(configurations.map((configuration) => configuration.id));
-  for (const provider of models.getProviders()) {
-    if (provider.id.startsWith("custom-") && !configuredIds.has(provider.id)) {
-      models.deleteProvider(provider.id);
+function resolveRequestModel(provider: AssistantProvider, modelId: string): AssistantRequestModel | undefined {
+  if (provider.startsWith("custom-")) {
+    const configuration = readApiConfigurations().find((item) => item.id === provider);
+    if (!configuration || configuration.modelId !== modelId) {
+      return undefined;
     }
+    return {
+      id: configuration.modelId,
+      baseUrl: configuration.baseUrl,
+      apiFormat: configuration.apiFormat,
+      maxTokens: configuration.maxTokens,
+      supportsImages: configuration.supportsImages,
+    };
   }
-  for (const configuration of configurations) {
-    models.setProvider(configuredApiProvider(configuration));
+  if (provider === "anthropic") {
+    const match = BUILT_IN_ANTHROPIC_MODELS.find((item) => item.id === modelId);
+    if (!match) {
+      return undefined;
+    }
+    return {
+      id: match.id,
+      baseUrl: ANTHROPIC_DEFAULT_BASE_URL,
+      apiFormat: "anthropic-messages",
+      maxTokens: match.maxTokens,
+      supportsImages: match.supportsImages,
+    };
   }
+  const match = BUILT_IN_OPENAI_MODELS.find((item) => item.id === modelId);
+  const apiFormat: AssistantApiFormat = openAIAuthMethod() === "chatgpt" ? "openai-responses" : "openai-completions";
+  if (match) {
+    return {
+      id: match.id,
+      baseUrl: OPENAI_DEFAULT_BASE_URL,
+      apiFormat,
+      maxTokens: match.maxTokens,
+      supportsImages: match.supportsImages,
+    };
+  }
+  return {
+    id: modelId,
+    baseUrl: OPENAI_DEFAULT_BASE_URL,
+    apiFormat,
+    maxTokens: 32_768,
+    supportsImages: !/^o3-mini$|^gpt-4$/.test(modelId),
+  };
 }
-
-function buildModels() {
-  const models = createModels({
-    authContext: { env: async () => undefined, fileExists: async () => false },
-  });
-  const openai = openaiProvider();
-  models.setProvider({ ...openai, auth: auth("openai") });
-  const anthropic = anthropicProvider();
-  models.setProvider({ ...anthropic, auth: auth("anthropic") });
-  registerApiProviders(models);
-  return models;
-}
-
-const textResult = (value: Metadata) => ({
-  content: [{ type: "text" as const, text: JSON.stringify(value) }],
-});
-
-const patchOperationSchema = Type.Union([
-  Type.Object({
-    op: Type.Literal("add"),
-    path: Type.String({ minLength: 1 }),
-    value: Type.Unknown(),
-  }),
-  Type.Object({
-    op: Type.Literal("remove"),
-    path: Type.String({ minLength: 1 }),
-  }),
-  Type.Object({
-    op: Type.Literal("replace"),
-    path: Type.String({ minLength: 1 }),
-    value: Type.Unknown(),
-  }),
-  Type.Object({
-    op: Type.Literal("move"),
-    path: Type.String({ minLength: 1 }),
-    from: Type.String({ minLength: 1 }),
-  }),
-  Type.Object({
-    op: Type.Literal("copy"),
-    path: Type.String({ minLength: 1 }),
-    from: Type.String({ minLength: 1 }),
-  }),
-  Type.Object({
-    op: Type.Literal("test"),
-    path: Type.String({ minLength: 1 }),
-    value: Type.Unknown(),
-  }),
-]);
 
 const assistantSystemPrompt = (
   projectName: string,
@@ -236,73 +202,187 @@ The renderer JSON Schema follows.
 
 ${loadDiagramContract()}`;
 
-function createDiagramExtension(projectName: string, dispatch: AssistantToolAction, skill: () => ActiveAssistantSkill) {
-  const diagramPrompt = assistantSystemPrompt(projectName);
-  const invoke = (name: AssistantToolName) => async (args: Metadata) => textResult(await dispatch(name, args));
-  const tools = [
-    defineTool({
-      name: "read_diagram",
-      description:
-        "Read the current diagram JSON exactly as stored: { nodes, edges }, with transient measured, selected, and dragging fields removed. Node positions are relative to parentId, and root nodes use absolute coordinates. Size lives in both style.width/height and data.width/height. Parents appear before their children in the nodes array.",
-      replay: "safe",
-      parameters: Type.Object({}),
-      execute: async (args, _api, _context) => invoke("read_diagram")(Schema.decodeUnknownSync(metadataSchema)(args)),
-    }),
-    defineTool({
-      name: "edit_diagram",
-      description: `Apply an RFC 6902 JSON Patch array. The typed patch schema and diagram linter reject invalid changes without modifying the current diagram and return every error. A successful patch creates one undo entry. Use exact IDs from read_diagram.
+const diagramTools: ReadonlyArray<AssistantToolDefinition> = [
+  {
+    name: "read_diagram",
+    description:
+      "Read the current diagram JSON exactly as stored: { nodes, edges }, with transient measured, selected, and dragging fields removed. Node positions are relative to parentId, and root nodes use absolute coordinates. Size lives in both style.width/height and data.width/height. Parents appear before their children in the nodes array.",
+    parameters: {
+      type: "object",
+      properties: {},
+    },
+  },
+  {
+    name: "edit_diagram",
+    description: `Apply an RFC 6902 JSON Patch array. The typed patch schema and diagram linter reject invalid changes without modifying the current diagram and return every error. A successful patch creates one undo entry. Use exact IDs from read_diagram.
 
 Example: {"patch":[{"op":"replace","path":"/edges/3/data/arrow","value":"single"}]}`,
-      replay: "unsafe",
-      parameters: Type.Object({ patch: Type.Array(patchOperationSchema, { minItems: 1 }) }),
-      execute: async (args, _api, _context) => invoke("edit_diagram")(args),
-    }),
-    defineTool({
-      name: "look_diagram",
-      description:
-        "Render at the requested pixel size and scale without fitting to the viewport. Defaults are 1200x800 pixels, scale 1, origin (0,0). The result returns the actual transform mapping canvas coordinates to image pixels and renderer-measured text overflow node IDs.",
-      replay: "safe",
-      parameters: Type.Object({
-        showIds: Type.Optional(Type.Boolean()),
-        region: Type.Optional(
-          Type.Object({ x: Type.Number(), y: Type.Number(), width: Type.Number(), height: Type.Number() }),
-        ),
-        width: Type.Optional(Type.Number({ minimum: 1, maximum: 8192 })),
-        height: Type.Optional(Type.Number({ minimum: 1, maximum: 8192 })),
-        scale: Type.Optional(Type.Number({ minimum: 0.05, maximum: 8 })),
-        originX: Type.Optional(Type.Number()),
-        originY: Type.Optional(Type.Number()),
-        showReference: Type.Optional(Type.Boolean()),
-      }),
-      execute: async (args, _api, _context) => {
-        const result = await dispatch("look_diagram", args);
-        const image = typeof result.image === "string" ? result.image : "";
-        if (!image.startsWith("data:image/png;base64,")) {
-          return { content: [{ type: "text" as const, text: JSON.stringify(result) }], isError: true };
-        }
-        return {
-          content: [
-            { type: "text" as const, text: JSON.stringify({ ...result, image: undefined }) },
-            { type: "image" as const, data: image.slice("data:image/png;base64,".length), mimeType: "image/png" },
-          ],
-        };
+    parameters: {
+      type: "object",
+      properties: {
+        patch: {
+          type: "array",
+          minItems: 1,
+          items: {
+            oneOf: [
+              {
+                type: "object",
+                properties: {
+                  op: { const: "add" },
+                  path: { type: "string", minLength: 1 },
+                  value: {},
+                },
+                required: ["op", "path", "value"],
+              },
+              {
+                type: "object",
+                properties: {
+                  op: { const: "remove" },
+                  path: { type: "string", minLength: 1 },
+                },
+                required: ["op", "path"],
+              },
+              {
+                type: "object",
+                properties: {
+                  op: { const: "replace" },
+                  path: { type: "string", minLength: 1 },
+                  value: {},
+                },
+                required: ["op", "path", "value"],
+              },
+              {
+                type: "object",
+                properties: {
+                  op: { const: "move" },
+                  path: { type: "string", minLength: 1 },
+                  from: { type: "string", minLength: 1 },
+                },
+                required: ["op", "path", "from"],
+              },
+              {
+                type: "object",
+                properties: {
+                  op: { const: "copy" },
+                  path: { type: "string", minLength: 1 },
+                  from: { type: "string", minLength: 1 },
+                },
+                required: ["op", "path", "from"],
+              },
+              {
+                type: "object",
+                properties: {
+                  op: { const: "test" },
+                  path: { type: "string", minLength: 1 },
+                  value: {},
+                },
+                required: ["op", "path", "value"],
+              },
+            ],
+          },
+        },
       },
-    }),
-  ];
-  return defineExtension({
-    name: "archboard-diagram",
-    sections: [
-      section("archboard-tools", () => diagramPrompt, { tag: false }),
-      section("archboard-user-skill", () => customSkillContext(skill()) || undefined, { tag: false }),
-    ],
-    tools,
-  });
+      required: ["patch"],
+    },
+  },
+  {
+    name: "look_diagram",
+    description:
+      "Render at the requested pixel size and scale without fitting to the viewport. Defaults are 1200x800 pixels, scale 1, origin (0,0). The result returns the actual transform mapping canvas coordinates to image pixels and renderer-measured text overflow node IDs.",
+    parameters: {
+      type: "object",
+      properties: {
+        showIds: { type: "boolean" },
+        region: {
+          type: "object",
+          properties: {
+            x: { type: "number" },
+            y: { type: "number" },
+            width: { type: "number" },
+            height: { type: "number" },
+          },
+          required: ["x", "y", "width", "height"],
+        },
+        width: { type: "number", minimum: 1, maximum: 8192 },
+        height: { type: "number", minimum: 1, maximum: 8192 },
+        scale: { type: "number", minimum: 0.05, maximum: 8 },
+        originX: { type: "number" },
+        originY: { type: "number" },
+        showReference: { type: "boolean" },
+      },
+    },
+  },
+];
+
+function isToolName(name: string): name is AssistantToolName {
+  return name === "read_diagram" || name === "edit_diagram" || name === "look_diagram";
+}
+
+function toMetadata(args: Metadata): Metadata {
+  const result = Schema.decodeUnknownOption(metadataSchema)(args);
+  return Option.isSome(result) ? result.value : {};
+}
+
+async function executeToolCall(
+  call: AssistantToolCallPart,
+  dispatch: AssistantToolAction,
+): Promise<{ content: Array<AssistantTextPart | AssistantImagePart>; isError: boolean }> {
+  if (!isToolName(call.name)) {
+    return {
+      content: [{ type: "text", text: JSON.stringify({ ok: false, error: `Unknown tool: ${call.name}` }) }],
+      isError: true,
+    };
+  }
+  try {
+    const args = toMetadata(call.arguments);
+    const result = await dispatch(call.name, args);
+    if (call.name === "look_diagram") {
+      const image = typeof result.image === "string" ? result.image : "";
+      if (!image.startsWith("data:image/png;base64,")) {
+        return {
+          content: [{ type: "text", text: JSON.stringify(result) }],
+          isError: true,
+        };
+      }
+      return {
+        content: [
+          { type: "text", text: JSON.stringify({ ...result, image: undefined }) },
+          { type: "image", data: image.slice("data:image/png;base64,".length), mimeType: "image/png" },
+        ],
+        isError: false,
+      };
+    }
+    return {
+      content: [{ type: "text", text: JSON.stringify(result) }],
+      isError: result.ok === false,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Tool execution failed.";
+    return {
+      content: [{ type: "text", text: JSON.stringify({ ok: false, error: message }) }],
+      isError: true,
+    };
+  }
+}
+
+function flattenMessages(entries: ReadonlyArray<AssistantViewEntry>): Array<AssistantModelMessage> {
+  return entries.map((entry) => entry.message);
+}
+
+function isAbortError(error: unknown): boolean {
+  if (error instanceof DOMException && error.name === "AbortError") {
+    return true;
+  }
+  if (error instanceof AssistantError && error.cause instanceof DOMException && error.cause.name === "AbortError") {
+    return true;
+  }
+  return error instanceof Error && error.name === "AbortError";
 }
 
 type AssistantInstance = {
   setSkill(skill: ActiveAssistantSkill): void;
   send(
-    content: string | Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }>,
+    content: string | Array<AssistantTextPart | AssistantImagePart>,
     provider: AssistantProvider,
     modelId: string,
   ): Promise<void>;
@@ -312,26 +392,11 @@ type AssistantInstance = {
   stop(): Promise<void>;
   close(): Promise<void>;
 };
-const instances = new Map<string, AssistantInstance>();
-const assistantStoragePrefix = "archboard-pi-durable-assistant-v1-";
 
-export async function forgetAllAssistantHistory() {
-  if (typeof indexedDB === "undefined" || typeof indexedDB.databases !== "function") {
-    throw new Error("This browser can't clear assistant storage automatically. Clear this site's data instead.");
-  }
-  const databases = await indexedDB.databases();
-  const names = databases
-    .map((database) => database.name)
-    .filter((name): name is string => Boolean(name?.startsWith(assistantStoragePrefix)));
-  for (const name of names) {
-    await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.deleteDatabase(name);
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error ?? new Error("Could not delete assistant storage."));
-      request.onblocked = () => reject(new Error("Close other Archboard tabs using the assistant, then try again."));
-    });
-  }
-  return names.length;
+const instances = new Map<string, AssistantInstance>();
+
+export async function forgetAllAssistantHistory(): Promise<number> {
+  return Effect.runPromise(deleteAllAssistantDatabases());
 }
 
 export async function openArchboardAssistant(options: {
@@ -344,8 +409,8 @@ export async function openArchboardAssistant(options: {
   if (existing) {
     return existing;
   }
-  const storageName = `${assistantStoragePrefix}${encodeURIComponent(options.projectId)}`;
-  const lockName = `${storageName}-lock`;
+
+  const lockName = `archboard-assistant-v1-${encodeURIComponent(options.projectId)}-lock`;
   let releaseLock: (() => void) | undefined;
   let acquireLock: (() => void) | undefined;
   const lockReady = new Promise<void>((resolve) => {
@@ -353,7 +418,9 @@ export async function openArchboardAssistant(options: {
   });
   const lockRequest = navigator.locks.request(lockName, { ifAvailable: true }, async (lock) => {
     if (!lock) {
-      throw new Error("The Archboard assistant is open in another tab. Close it there, then try again.");
+      throw new AssistantError({
+        message: "The Archboard assistant is open in another tab. Close it there, then try again.",
+      });
     }
     acquireLock?.();
     await new Promise<void>((resolve) => {
@@ -364,106 +431,238 @@ export async function openArchboardAssistant(options: {
   await Promise.race([
     lockReady,
     lockRequest.then(() => {
-      throw new Error("The assistant storage lock was released unexpectedly.");
+      throw new AssistantError({ message: "The assistant storage lock was released unexpectedly." });
     }),
   ]);
 
   let activeSkill: ActiveAssistantSkill = systemAssistantSkill;
-  let volume: Awaited<ReturnType<typeof idbVolume>> | undefined;
-  let harness: Harness | undefined;
+  let activeController: AbortController | null = null;
+  let store: AssistantStore | undefined;
+
   try {
-    volume = await idbVolume(storageName);
-    const fs = await openFiles(volume);
-    const models = buildModels();
-    const registry = createRegistry();
-    registry.install(createDiagramExtension(options.projectName, options.dispatch, () => activeSkill));
-    const storage = await JsonlStorage.open("/archboard-assistant", fs, BACKGROUND_CONTEXT);
-    harness = await Harness.open(
-      storage,
-      {
-        models,
-        registry,
-        settings: {
-          extensions: registry.snapshot().installed(),
-          retry: { maxRetries: 0 },
-          stream: { timeoutMs: 120_000 },
-        },
-        onReport: (error) => logger.warn("Archboard assistant:", error),
-      },
-      BACKGROUND_CONTEXT,
-    );
-    harness.resume();
-    const conversation = await harness.root(BACKGROUND_CONTEXT);
-    const view = await conversation.viewState(BACKGROUND_CONTEXT);
-    let queued = false;
-    const unsubscribeView = view.subscribe((next) => {
-      if (queued) {
+    store = await Effect.runPromise(openAssistantStore(options.projectId));
+    const loaded = await Effect.runPromise(store.load());
+    const entries: Array<AssistantViewEntry> = loaded.entries;
+    let nextId = entries.reduce((max, entry) => Math.max(max, entry.id), 0) + 1;
+    let usage: StoredUsage = loaded.usage;
+
+    let closed = false;
+    let notifyQueued = false;
+    const notify = () => {
+      if (closed || notifyQueued) {
         return;
       }
-      queued = true;
+      notifyQueued = true;
       queueMicrotask(() => {
-        queued = false;
-        options.onView(next);
+        notifyQueued = false;
+        if (!closed) {
+          options.onView({ entries: [...entries] });
+        }
       });
-    });
-    options.onView(view.value);
+    };
 
-    const opened = {
-      conversation,
-      models,
+    const persistEntry = (entry: AssistantViewEntry) => {
+      if (!store) {
+        return Promise.resolve();
+      }
+      return Effect.runPromise(store.putEntry(entry)).catch((error: unknown) => {
+        logger.warn("Archboard assistant failed to save entry:", error);
+      });
+    };
+
+    const persistUsage = (next: StoredUsage) => {
+      usage = next;
+      if (!store) {
+        return Promise.resolve();
+      }
+      return Effect.runPromise(store.putUsage(next)).catch((error: unknown) => {
+        logger.warn("Archboard assistant failed to save usage:", error);
+      });
+    };
+
+    const buildSystemPrompt = () => {
+      const base = assistantSystemPrompt(options.projectName);
+      const skillText = customSkillContext(activeSkill);
+      return skillText ? `${base}\n\n${skillText}` : base;
+    };
+
+    options.onView({ entries: [...entries] });
+
+    const opened: AssistantInstance = {
       setSkill(skill: ActiveAssistantSkill) {
         activeSkill = skill;
       },
-      async send(content: string, provider: AssistantProvider, modelId: string) {
-        registerApiProviders(models);
-        const model = models.getModel(provider, modelId);
+
+      async send(
+        content: string | Array<AssistantTextPart | AssistantImagePart>,
+        provider: AssistantProvider,
+        modelId: string,
+      ) {
+        const model = resolveRequestModel(provider, modelId);
         if (!model) {
-          throw new Error(`Model ${provider}/${modelId} is unavailable.`);
+          throw new AssistantError({ message: `Model ${provider}/${modelId} is unavailable.` });
         }
-        const key = await resolveProviderKey(provider);
-        if (!key) {
-          throw new Error(`Add a ${provider} API key in assistant settings.`);
+        const apiKey = await resolveProviderKey(provider);
+        if (!apiKey) {
+          throw new AssistantError({ message: `Add a ${provider} API key in assistant settings.` });
         }
-        await conversation.configure({ model: { provider, modelId }, thinkingLevel: "low" }, BACKGROUND_CONTEXT);
-        const submission = await conversation.submit(
-          { type: "input", content, whenBusy: "followUp" },
-          BACKGROUND_CONTEXT,
-        );
-        await submission.wait(BACKGROUND_CONTEXT);
+
+        const controller = new AbortController();
+        activeController?.abort();
+        activeController = controller;
+
+        const userEntry: AssistantViewEntry = {
+          id: nextId++,
+          message: { role: "user", content },
+        };
+        entries.push(userEntry);
+        notify();
+        await persistEntry(userEntry);
+
+        try {
+          for (let iteration = 0; iteration < MAX_TOOL_ITERATIONS; iteration++) {
+            if (controller.signal.aborted) {
+              return;
+            }
+
+            const assistantEntry: AssistantViewEntry = {
+              id: nextId++,
+              message: { role: "assistant", content: [] },
+            };
+            const assistantIndex = entries.length;
+            entries.push(assistantEntry);
+
+            const history = flattenMessages(entries.slice(0, assistantIndex));
+            let streamedParts: Array<AssistantContentPart> = [];
+
+            try {
+              const result = await Effect.runPromise(
+                streamAssistantTurn({
+                  model,
+                  apiKey,
+                  systemPrompt: buildSystemPrompt(),
+                  messages: history,
+                  tools: diagramTools,
+                  signal: controller.signal,
+                  onUpdate: (nextParts) => {
+                    streamedParts = nextParts;
+                    entries[assistantIndex] = {
+                      ...assistantEntry,
+                      message: { role: "assistant", content: nextParts },
+                    };
+                    notify();
+                  },
+                }),
+              );
+
+              streamedParts = result.content;
+              entries[assistantIndex] = {
+                ...assistantEntry,
+                message: { role: "assistant", content: streamedParts },
+              };
+              notify();
+              await persistEntry(entries[assistantIndex]);
+              await persistUsage({
+                inputTokens: usage.inputTokens + result.usage.inputTokens,
+                outputTokens: usage.outputTokens + result.usage.outputTokens,
+                totalCost: usage.totalCost + result.usage.totalCost,
+              });
+            } catch (error) {
+              if (isAbortError(error) || controller.signal.aborted) {
+                if (streamedParts.length === 0) {
+                  entries.splice(assistantIndex, 1);
+                } else {
+                  entries[assistantIndex] = {
+                    ...assistantEntry,
+                    message: { role: "assistant", content: streamedParts },
+                  };
+                  await persistEntry(entries[assistantIndex]);
+                }
+                notify();
+                return;
+              }
+              const message = error instanceof Error ? error.message : "The assistant request failed.";
+              entries[assistantIndex] = {
+                ...assistantEntry,
+                message: { role: "assistant", content: streamedParts, errorMessage: message },
+              };
+              notify();
+              await persistEntry(entries[assistantIndex]);
+              throw error;
+            }
+
+            const toolCalls = streamedParts.filter((part): part is AssistantToolCallPart => part.type === "toolCall");
+            if (toolCalls.length === 0) {
+              return;
+            }
+
+            for (const call of toolCalls) {
+              if (controller.signal.aborted) {
+                return;
+              }
+              const toolResult = await executeToolCall(call, options.dispatch);
+              const resultEntry: AssistantViewEntry = {
+                id: nextId++,
+                message: {
+                  role: "toolResult",
+                  toolCallId: call.id,
+                  toolName: call.name,
+                  content: toolResult.content,
+                  isError: toolResult.isError,
+                },
+              };
+              entries.push(resultEntry);
+              notify();
+              await persistEntry(resultEntry);
+            }
+          }
+        } finally {
+          if (activeController === controller) {
+            activeController = null;
+          }
+        }
       },
+
       async reset() {
-        await conversation.reset(undefined, BACKGROUND_CONTEXT);
-      },
-      async spendToDate() {
-        if (!harness) {
-          throw new Error("Assistant harness is not available.");
+        activeController?.abort();
+        activeController = null;
+        entries.length = 0;
+        nextId = 1;
+        usage = { inputTokens: 0, outputTokens: 0, totalCost: 0 };
+        if (store) {
+          await Effect.runPromise(store.clear());
         }
-        const usage = await harness.usage(BACKGROUND_CONTEXT);
-        return Object.values(usage.models).reduce((total, item) => {
-          const cost = "cost" in item && isRecord(item.cost) ? item.cost.total : undefined;
-          return total + (typeof cost === "number" ? cost : 0);
-        }, 0);
+        options.onView({ entries: [] });
       },
+
+      async spendToDate() {
+        return usage.totalCost;
+      },
+
       async stop() {
-        await conversation.abort(BACKGROUND_CONTEXT);
+        activeController?.abort();
+        activeController = null;
       },
+
       async close() {
-        unsubscribeView();
-        view.dispose();
-        await harness?.close(BACKGROUND_CONTEXT).catch(() => {});
-        volume?.close();
+        closed = true;
+        activeController?.abort();
+        activeController = null;
+        store?.close();
         releaseLock?.();
         await lockRequest;
         if (instances.get(options.projectId) === opened) {
           instances.delete(options.projectId);
         }
       },
+
       async forget() {
-        unsubscribeView();
-        view.dispose();
-        await conversation.abort(BACKGROUND_CONTEXT).catch(() => {});
-        await harness?.close(BACKGROUND_CONTEXT).catch(() => {});
-        await volume?.destroy();
+        closed = true;
+        activeController?.abort();
+        activeController = null;
+        if (store) {
+          await Effect.runPromise(store.destroy());
+        }
         releaseLock?.();
         await lockRequest;
         if (instances.get(options.projectId) === opened) {
@@ -471,10 +670,11 @@ export async function openArchboardAssistant(options: {
         }
       },
     };
+
     instances.set(options.projectId, opened);
     return opened;
   } catch (error) {
-    volume?.close();
+    store?.close();
     releaseLock?.();
     throw error;
   }
@@ -483,6 +683,7 @@ export async function openArchboardAssistant(options: {
 export function savedAssistantKey(provider: AssistantProvider) {
   return getKey(provider);
 }
+
 export function saveAssistantKey(provider: AssistantProvider, key: string) {
   if (provider !== "openai" && provider !== "anthropic") {
     return false;
@@ -541,6 +742,7 @@ export function removeAssistantApiConfiguration(provider: `custom-${string}`): b
 }
 
 const providerKey = "archboard-assistant-provider";
+
 export function savedAssistantProvider(): AssistantProvider {
   try {
     const saved = localStorage.getItem(providerKey);
@@ -552,6 +754,7 @@ export function savedAssistantProvider(): AssistantProvider {
     return "openai";
   }
 }
+
 export function saveAssistantProvider(provider: AssistantProvider) {
   try {
     localStorage.setItem(providerKey, provider);
@@ -560,6 +763,7 @@ export function saveAssistantProvider(provider: AssistantProvider) {
     return false;
   }
 }
+
 export function savedAssistantModel(provider: AssistantProvider) {
   try {
     return localStorage.getItem(`archboard-assistant-model-${provider}`) ?? "";
@@ -567,6 +771,7 @@ export function savedAssistantModel(provider: AssistantProvider) {
     return "";
   }
 }
+
 export function saveAssistantModel(provider: AssistantProvider, modelId: string) {
   try {
     localStorage.setItem(`archboard-assistant-model-${provider}`, modelId);
@@ -575,14 +780,23 @@ export function saveAssistantModel(provider: AssistantProvider, modelId: string)
     return false;
   }
 }
-export function availableAssistantModels(provider: AssistantProvider) {
-  const models = buildModels();
-  return models.getModels(provider).map((model) => model.id);
+
+export function availableAssistantModels(provider: AssistantProvider): Array<string> {
+  if (provider.startsWith("custom-")) {
+    const custom = readApiConfigurations().find((configuration) => configuration.id === provider);
+    return custom ? [custom.modelId] : [];
+  }
+  if (provider === "anthropic") {
+    return BUILT_IN_ANTHROPIC_MODELS.map((model) => model.id);
+  }
+  return BUILT_IN_OPENAI_MODELS.map((model) => model.id);
 }
-export function assistantModelSupportsImages(provider: AssistantProvider, modelId: string) {
-  return buildModels().getModel(provider, modelId)?.input.includes("image") ?? false;
+
+export function assistantModelSupportsImages(provider: AssistantProvider, modelId: string): boolean {
+  return resolveRequestModel(provider, modelId)?.supportsImages ?? false;
 }
-export function assistantDefaultModel(provider: AssistantProvider) {
+
+export function assistantDefaultModel(provider: AssistantProvider): string {
   const custom = provider.startsWith("custom-")
     ? readApiConfigurations().find((configuration) => configuration.id === provider)
     : undefined;
@@ -607,9 +821,6 @@ export {
 export function availableChatGPTAssistantModels() {
   return Effect.gen(function* () {
     const accountModels = yield* chatGPTModelIds();
-    return buildModels()
-      .getModels("openai")
-      .filter((model) => accountModels.has(model.id))
-      .map((model) => model.id);
+    return [...accountModels];
   }).pipe(Effect.withSpan("assistant.accountModels"));
 }

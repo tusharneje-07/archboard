@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { assistantContentParts } from "../../../../src/features/assistant/contentParts";
 import { initialEdges, initialNodes } from "../../../../src/features/diagram/editorModel";
 import { huffmanCompress } from "../../../../src/features/diagram/huffman";
 import type { Project } from "../../../../src/features/diagram/types";
@@ -108,13 +107,6 @@ describe("stored input compatibility", () => {
     const expected = [current, { ...summary, presentation: false }, summary];
     expect(readProjectSummaries()).toEqual(expected);
     expect(localStorage.getItem(key)).toBe(JSON.stringify(expected));
-  });
-
-  it("retains object entries in mixed assistant content", () => {
-    const part = { type: "text", text: "hello" };
-    expect(assistantContentParts([null, 1, [], part])).toEqual([[], part]);
-    expect(assistantContentParts(part)).toEqual([part]);
-    expect(assistantContentParts("text")).toEqual([]);
   });
 });
 

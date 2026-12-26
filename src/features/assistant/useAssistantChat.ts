@@ -1,4 +1,4 @@
-import { Effect, Fiber, Schema } from "effect";
+import { Effect, Fiber } from "effect";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Metadata } from "../../lib/validation";
@@ -12,16 +12,6 @@ import { loadAssistantModule } from "./assistantLoader";
 import { assistantModelSelection } from "./assistantModels";
 import { readActiveSkill, resolveAssistantSkill, systemSkillForVersion } from "./assistantSkills";
 import type { ActiveAssistantSkill } from "./assistantSkills";
-import { assistantContentParts } from "./contentParts";
-
-const assistantMessageSchema = Schema.Struct({
-  role: Schema.String,
-  content: Schema.Unknown,
-  errorMessage: Schema.optional(Schema.String),
-  toolCallId: Schema.optional(Schema.String),
-  toolName: Schema.optional(Schema.String),
-  isError: Schema.optional(Schema.Boolean),
-});
 
 export type AssistantDispatch = (name: string, args: Metadata) => Promise<Metadata>;
 
@@ -170,125 +160,85 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
         onView: (view) => {
           const next: Array<ChatMessage> = [];
           for (const entry of view.entries) {
-            for (const [messageIndex, rawMessage] of (entry.model ?? []).entries()) {
-              const message = Schema.decodeUnknownSync(assistantMessageSchema)(rawMessage);
-              const rawParts = assistantContentParts(message.content);
-              if (message.role === "user" || message.role === "assistant") {
-                const parts: Array<ChatPart> = [];
-                if (typeof message.content === "string") {
-                  parts.push(...assistantTextParts(message.content));
-                } else {
-                  for (const part of rawParts) {
-                    if (part.type === "text" && typeof part.text === "string") {
-                      parts.push(...assistantTextParts(part.text));
-                    } else if (
-                      (part.type === "thinking" || part.type === "reasoning") &&
-                      (typeof part.thinking === "string" || typeof part.text === "string")
-                    ) {
-                      parts.push({ type: "reasoning", text: String(part.thinking ?? part.text) });
-                    } else if (part.type === "toolCall") {
-                      parts.push({
-                        type: "tool-call",
-                        id: String(part.id ?? `${entry.id}-${messageIndex}-${parts.length}`),
-                        name: String(part.name ?? "unknown_tool"),
-                        args: part.arguments ?? {},
-                        status: "running",
-                      });
-                    } else if (part.type === "image" && typeof part.data === "string") {
-                      parts.push({
-                        type: "image",
-                        data: part.data,
-                        mimeType: String(part.mimeType ?? "image/png"),
-                        alt: "Attached image",
-                      });
-                    } else if (part.type === "file") {
-                      const size = Number(part.size);
-                      const filePart: ChatPart = {
-                        type: "file",
-                        name: String(part.name ?? "Attachment"),
-                        mimeType: String(part.mimeType ?? ""),
-                      };
-                      if (size) {
-                        filePart.size = size;
-                      }
-                      parts.push(filePart);
-                    }
+            const message = entry.message;
+            if (message.role === "user" || message.role === "assistant") {
+              const parts: Array<ChatPart> = [];
+              if (typeof message.content === "string") {
+                parts.push(...assistantTextParts(message.content));
+              } else {
+                for (const part of message.content) {
+                  if (part.type === "text") {
+                    parts.push(...assistantTextParts(part.text));
+                  } else if (part.type === "reasoning") {
+                    parts.push({ type: "reasoning", text: part.text });
+                  } else if (part.type === "toolCall") {
+                    parts.push({
+                      type: "tool-call",
+                      id: part.id,
+                      name: part.name,
+                      args: part.arguments,
+                      status: "running",
+                    });
+                  } else if (part.type === "image") {
+                    parts.push({
+                      type: "image",
+                      data: part.data,
+                      mimeType: part.mimeType,
+                      alt: "Attached image",
+                    });
                   }
                 }
-                if (!parts.length && message.errorMessage) {
-                  parts.push({
-                    type: "text",
-                    text: `The assistant could not complete this response: ${message.errorMessage}`,
-                  });
-                }
-                if (parts.length) {
-                  next.push({ id: `${entry.id}-${messageIndex}`, role: message.role, parts });
-                }
+              }
+              if (message.role === "assistant" && !parts.length && message.errorMessage) {
+                parts.push({
+                  type: "text",
+                  text: `The assistant could not complete this response: ${message.errorMessage}`,
+                });
+              }
+              if (parts.length) {
+                next.push({ id: `${entry.id}`, role: message.role, parts });
+              }
+              continue;
+            }
+            const result: Array<ChatPart> = message.content.map((part): ChatPart =>
+              part.type === "text"
+                ? { type: "text", text: part.text }
+                : { type: "image", data: part.data, mimeType: part.mimeType, alt: "Diagram export" },
+            );
+            const toolFailed =
+              Boolean(message.isError) ||
+              result.some((part) => part.type === "text" && /"ok"\s*:\s*false/.test(part.text));
+            let found = false;
+            for (let index = next.length - 1; index >= 0 && !found; index--) {
+              const assistant = next[index];
+              if (assistant?.role !== "assistant") {
                 continue;
               }
-              if (message.role === "toolResult" || message.role === "tool_result" || message.role === "tool") {
-                const result: Array<ChatPart> = rawParts.flatMap((part): Array<ChatPart> => {
-                  if (part.type === "text" && typeof part.text === "string") {
-                    return [{ type: "text", text: part.text }];
-                  }
-                  if (part.type === "image" && typeof part.data === "string") {
-                    return [
-                      {
-                        type: "image",
-                        data: part.data,
-                        mimeType: String(part.mimeType ?? "image/png"),
-                        alt: "Diagram export",
-                      },
-                    ];
-                  }
-                  return [];
-                });
-                if (!result.length && typeof message.content === "string") {
-                  result.push({ type: "text", text: message.content });
-                }
-                if (!result.length && (message.errorMessage || message.isError)) {
-                  result.push({
-                    type: "text",
-                    text: message.errorMessage ?? "The diagram tool failed without returning a result.",
-                  });
-                }
-                const toolFailed =
-                  Boolean(message.isError) ||
-                  result.some((part) => part.type === "text" && /"ok"\s*:\s*false/.test(part.text));
-                const callId = String(message.toolCallId ?? "");
-                let found = false;
-                for (let index = next.length - 1; index >= 0 && !found; index--) {
-                  const assistant = next[index];
-                  if (assistant?.role !== "assistant") {
-                    continue;
-                  }
-                  const callIndex = assistant.parts.findIndex(
-                    (part) => part.type === "tool-call" && part.id === callId,
-                  );
-                  const call = assistant.parts[callIndex];
-                  if (call?.type !== "tool-call") {
-                    continue;
-                  }
-                  assistant.parts[callIndex] = { ...call, result, status: toolFailed ? "error" : "done" };
-                  found = true;
-                }
-                if (!found) {
-                  next.push({
-                    id: `${entry.id}-${messageIndex}`,
-                    role: "assistant",
-                    parts: [
-                      {
-                        type: "tool-call",
-                        id: callId || `${entry.id}-${messageIndex}`,
-                        name: String(message.toolName ?? "tool"),
-                        args: {},
-                        result,
-                        status: toolFailed ? "error" : "done",
-                      },
-                    ],
-                  });
-                }
+              const callIndex = assistant.parts.findIndex(
+                (part) => part.type === "tool-call" && part.id === message.toolCallId,
+              );
+              const call = assistant.parts[callIndex];
+              if (call?.type !== "tool-call") {
+                continue;
               }
+              assistant.parts[callIndex] = { ...call, result, status: toolFailed ? "error" : "done" };
+              found = true;
+            }
+            if (!found) {
+              next.push({
+                id: `${entry.id}`,
+                role: "assistant",
+                parts: [
+                  {
+                    type: "tool-call",
+                    id: message.toolCallId,
+                    name: message.toolName,
+                    args: {},
+                    result,
+                    status: toolFailed ? "error" : "done",
+                  },
+                ],
+              });
             }
           }
           setChatMessages((previous) => {
