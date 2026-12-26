@@ -74,7 +74,9 @@ import { isError, isRecord } from "../../lib/validation";
 import { ASSISTANT_OPERATIONS_ENABLED } from "../assistant/assistant.constants";
 import type { AssistantShapeMention } from "../assistant/AssistantChat";
 import { connectionPointCount } from "../diagram/dataSchemas";
+import { drawScribbleTrail, hitTestNodeSegment, pointInBounds } from "../diagram/eraser";
 import { flowClassName } from "../diagram/flowStyles";
+import { buildFreehandPathData, isPenPressure } from "../diagram/freehand";
 import { ProjectRequestError } from "../projects/projectRequest";
 import { copyText, copyPng } from "./clipboard";
 import { InspectorTabButton } from "./InspectorField";
@@ -324,8 +326,9 @@ type DrawingGesture = {
   screenStart: CanvasPoint;
   screenEnd: CanvasPoint;
   constrain: boolean;
-  flowPoints?: Array<CanvasPoint>;
-  screenPoints?: Array<CanvasPoint>;
+  flowPoints?: Array<{ x: number; y: number; pressure?: number }>;
+  screenPoints?: Array<{ x: number; y: number; pressure?: number }>;
+  isPen?: boolean;
   pencil?: PencilSettings;
 };
 type ShapePlacement = {
@@ -333,6 +336,7 @@ type ShapePlacement = {
   height?: number;
   lineArrow?: "none" | "single";
   lineAngle?: number;
+  select?: boolean;
   freehand?: {
     points: Array<CanvasPoint>;
     color: string;
@@ -377,84 +381,6 @@ function drawingPreviewStyle(gesture: DrawingGesture): CSSProperties {
   };
 }
 
-function drawingPreviewPoints(gesture: DrawingGesture): Array<CanvasPoint> {
-  const points = [...(gesture.screenPoints ?? [gesture.screenStart])];
-  const lastPoint = points.at(-1);
-  if (!lastPoint || Math.hypot(gesture.screenEnd.x - lastPoint.x, gesture.screenEnd.y - lastPoint.y) > 0.01) {
-    points.push(gesture.screenEnd);
-  }
-  return points;
-}
-
-function smoothStrokePath(points: ReadonlyArray<CanvasPoint>): string {
-  const first = points[0];
-  if (!first) {
-    return "";
-  }
-  if (points.length === 1) {
-    return `M ${first.x} ${first.y}`;
-  }
-  const segments = [`M ${first.x} ${first.y}`];
-  for (let index = 0; index < points.length - 1; index += 1) {
-    const start = points[index];
-    const end = points[index + 1];
-    const afterEnd = points[index + 2] ?? end;
-    if (!start || !end || !afterEnd) {
-      continue;
-    }
-    const control1 = {
-      x: start.x + (end.x - (points[index - 1]?.x ?? start.x)) / 6,
-      y: start.y + (end.y - (points[index - 1]?.y ?? start.y)) / 6,
-    };
-    const control2 = { x: end.x - (afterEnd.x - start.x) / 6, y: end.y - (afterEnd.y - start.y) / 6 };
-    segments.push(`C ${control1.x} ${control1.y} ${control2.x} ${control2.y} ${end.x} ${end.y}`);
-  }
-  return segments.join(" ");
-}
-
-function resampleStroke(points: ReadonlyArray<CanvasPoint>, spacing: number): Array<CanvasPoint> {
-  const first = points[0];
-  if (!first) {
-    return [];
-  }
-  const result = [first];
-  let carry = 0;
-  for (let index = 1; index < points.length; index += 1) {
-    const start = points[index - 1];
-    const end = points[index];
-    if (!start || !end) {
-      continue;
-    }
-    const distance = Math.hypot(end.x - start.x, end.y - start.y);
-    if (distance === 0) {
-      continue;
-    }
-    let offset = spacing - carry;
-    while (offset <= distance) {
-      const ratio = offset / distance;
-      result.push({ x: start.x + (end.x - start.x) * ratio, y: start.y + (end.y - start.y) * ratio });
-      offset += spacing;
-    }
-    carry = (carry + distance) % spacing;
-  }
-  const last = points.at(-1);
-  const sampledLast = result.at(-1);
-  if (last && sampledLast && Math.hypot(last.x - sampledLast.x, last.y - sampledLast.y) > 0.01) {
-    result.push(last);
-  }
-  return result;
-}
-
-function pencilStrokeDash(style: PencilSettings["style"], thickness: number): string | undefined {
-  if (style === "dotted") {
-    return `${Math.max(1, thickness)} ${Math.max(2, thickness * 2.2)}`;
-  }
-  if (style === "dashed") {
-    return `${Math.max(5, thickness * 4)} ${Math.max(4, thickness * 3)}`;
-  }
-  return undefined;
-}
-
 function withSelection<T extends { id: string; selected?: boolean }>(
   items: Array<T>,
   selectedId: string | null,
@@ -473,42 +399,112 @@ function withSelection<T extends { id: string; selected?: boolean }>(
 
 type DrawingPreviewHandle = {
   setPreview: (gesture: DrawingGesture | null) => void;
+  updatePencilPath: (gesture: DrawingGesture | null) => void;
+  updateEraserTrail: (points: ReadonlyArray<CanvasPoint> | null) => void;
+};
+
+type EraserGesture = {
+  pointerId: number;
+  lastFlowPoint: CanvasPoint;
+  trail: Array<CanvasPoint>;
+  excludedIds: Set<string>;
+  erasingIds: Set<string>;
+  frame: number | null;
 };
 
 function DrawingPreviewOverlay({ overlayRef }: { overlayRef: RefObject<DrawingPreviewHandle | null> }) {
   const [drawingPreview, setDrawingPreview] = useState<DrawingGesture | null>(null);
-  useImperativeHandle(overlayRef, () => ({ setPreview: setDrawingPreview }), []);
+  const pencilSvgRef = useRef<SVGSVGElement | null>(null);
+  const pencilPathRef = useRef<SVGPathElement | null>(null);
+  const eraserCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  useImperativeHandle(
+    overlayRef,
+    () => ({
+      setPreview: setDrawingPreview,
+      updatePencilPath: (gesture) => {
+        const svg = pencilSvgRef.current;
+        const path = pencilPathRef.current;
+        if (!svg || !path) {
+          return;
+        }
+        if (!gesture || gesture.tool !== "pencil") {
+          svg.style.display = "none";
+          path.setAttribute("d", "");
+          return;
+        }
+        const settings = gesture.pencil ?? { color: "#176b7d", thickness: 2, style: "solid" };
+        const points = gesture.screenPoints ?? [gesture.screenStart];
+        const pathData = buildFreehandPathData(points, {
+          strokeWidth: settings.thickness,
+          style: settings.style,
+          isPen: gesture.isPen ?? false,
+          last: false,
+        });
+        svg.style.display = pathData.d ? "block" : "none";
+        path.setAttribute("d", pathData.d);
+        if (pathData.mode === "fill") {
+          path.setAttribute("fill", settings.color);
+          path.setAttribute("stroke", "none");
+          path.removeAttribute("stroke-width");
+          path.removeAttribute("stroke-dasharray");
+        } else {
+          path.setAttribute("fill", "none");
+          path.setAttribute("stroke", settings.color);
+          path.setAttribute("stroke-width", String(pathData.strokeWidth));
+          path.setAttribute("stroke-linecap", "round");
+          path.setAttribute("stroke-linejoin", "round");
+          if (pathData.strokeDasharray) {
+            path.setAttribute("stroke-dasharray", pathData.strokeDasharray);
+          } else {
+            path.removeAttribute("stroke-dasharray");
+          }
+        }
+      },
+      updateEraserTrail: (points) => {
+        const canvas = eraserCanvasRef.current;
+        if (!canvas) {
+          return;
+        }
+        const rect = canvas.parentElement?.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        if (rect) {
+          const width = Math.max(1, Math.floor(rect.width * dpr));
+          const height = Math.max(1, Math.floor(rect.height * dpr));
+          if (canvas.width !== width) {
+            canvas.width = width;
+          }
+          if (canvas.height !== height) {
+            canvas.height = height;
+          }
+        }
+        drawScribbleTrail(canvas, points ?? [], "rgba(120, 140, 148, 0.36)", 12);
+      },
+    }),
+    [],
+  );
 
-  if (!drawingPreview) {
-    return null;
-  }
-  if (drawingPreview.tool === "pencil") {
-    return (
+  return (
+    <>
       <svg
-        className="pointer-events-none absolute inset-0 z-[18] h-full w-full overflow-visible [.canvas-stage.exporting_&]:hidden"
+        ref={pencilSvgRef}
+        className="pointer-events-none absolute inset-0 z-[18] hidden h-full w-full overflow-visible [.canvas-stage.exporting_&]:hidden"
         aria-hidden="true"
       >
-        <path
-          d={smoothStrokePath(drawingPreviewPoints(drawingPreview))}
-          fill="none"
-          stroke={drawingPreview.pencil?.color ?? "#176b7d"}
-          strokeWidth={drawingPreview.pencil?.thickness ?? 2}
-          strokeDasharray={pencilStrokeDash(
-            drawingPreview.pencil?.style ?? "solid",
-            drawingPreview.pencil?.thickness ?? 2,
-          )}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
+        <path ref={pencilPathRef} />
       </svg>
-    );
-  }
-  return (
-    <div
-      className={`pointer-events-none absolute z-[18] box-border [background:rgb(22_135_155_/_12%)] [border:2px_dashed_var(--color-ui-teal-770)] dark:border-ui-teal-610 dark:[background:rgb(74_174_189_/_16%)] [&.drawing-arrow::after]:absolute [&.drawing-arrow::after]:top-[50%] [&.drawing-arrow::after]:right-[-1px] [&.drawing-arrow::after]:h-0 [&.drawing-arrow::after]:w-0 [&.drawing-arrow::after]:[transform:translateY(-50%)] [&.drawing-arrow::after]:[content:''] [&.drawing-arrow::after]:[border-bottom:5px_solid_transparent] [&.drawing-arrow::after]:[border-left:8px_solid_var(--color-ui-teal-770)] [&.drawing-arrow::after]:[border-top:5px_solid_transparent] dark:[&.drawing-arrow::after]:[border-left-color:var(--color-ui-teal-610)] [&.drawing-container]:[background:rgb(22_135_155_/_4%)] dark:[&.drawing-container]:[background:rgb(74_174_189_/_5%)] [&.drawing-diamond]:[clip-path:polygon(50%_0,_100%_50%,_50%_100%,_0_50%)] [&.drawing-ellipse]:rounded-full [&:is(.drawing-arrow,_.drawing-line)]:h-0.5 [&:is(.drawing-arrow,_.drawing-line)]:[transform-origin:center] [&:is(.drawing-arrow,_.drawing-line)]:bg-ui-teal-770 [&:is(.drawing-arrow,_.drawing-line)]:[border:0] dark:[&:is(.drawing-arrow,_.drawing-line)]:bg-ui-teal-610 [.canvas-stage.exporting_&]:hidden drawing-${drawingPreview.tool}`}
-      style={drawingPreviewStyle(drawingPreview)}
-      aria-hidden="true"
-    />
+      <canvas
+        ref={eraserCanvasRef}
+        className="pointer-events-none absolute inset-0 z-[18] h-full w-full [.canvas-stage.exporting_&]:hidden"
+        aria-hidden="true"
+      />
+      {drawingPreview && drawingPreview.tool !== "pencil" && drawingPreview.tool !== "eraser" && (
+        <div
+          className={`pointer-events-none absolute z-[18] box-border [background:rgb(22_135_155_/_12%)] [border:2px_dashed_var(--color-ui-teal-770)] dark:border-ui-teal-610 dark:[background:rgb(74_174_189_/_16%)] [&.drawing-arrow::after]:absolute [&.drawing-arrow::after]:top-[50%] [&.drawing-arrow::after]:right-[-1px] [&.drawing-arrow::after]:h-0 [&.drawing-arrow::after]:w-0 [&.drawing-arrow::after]:[transform:translateY(-50%)] [&.drawing-arrow::after]:[content:''] [&.drawing-arrow::after]:[border-bottom:5px_solid_transparent] [&.drawing-arrow::after]:[border-left:8px_solid_var(--color-ui-teal-770)] [&.drawing-arrow::after]:[border-top:5px_solid_transparent] dark:[&.drawing-arrow::after]:[border-left-color:var(--color-ui-teal-610)] [&.drawing-container]:[background:rgb(22_135_155_/_4%)] dark:[&.drawing-container]:[background:rgb(74_174_189_/_5%)] [&.drawing-diamond]:[clip-path:polygon(50%_0,_100%_50%,_50%_100%,_0_50%)] [&.drawing-ellipse]:rounded-full [&:is(.drawing-arrow,_.drawing-line)]:h-0.5 [&:is(.drawing-arrow,_.drawing-line)]:[transform-origin:center] [&:is(.drawing-arrow,_.drawing-line)]:bg-ui-teal-770 [&:is(.drawing-arrow,_.drawing-line)]:[border:0] dark:[&:is(.drawing-arrow,_.drawing-line)]:bg-ui-teal-610 [.canvas-stage.exporting_&]:hidden drawing-${drawingPreview.tool}`}
+          style={drawingPreviewStyle(drawingPreview)}
+          aria-hidden="true"
+        />
+      )}
+    </>
   );
 }
 
@@ -685,6 +681,8 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     style: "solid",
   });
   const drawingPreviewRef = useRef<DrawingPreviewHandle | null>(null);
+  const pencilPreviewFrame = useRef<number | null>(null);
+  const eraserGesture = useRef<EraserGesture | null>(null);
   const draggingSnapshotTaken = useRef(false);
   const [leftWidth, setLeftWidth] = useState(250);
   const [rightWidth, setRightWidth] = useState(250);
@@ -1208,6 +1206,29 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     setDiagram,
     syncProjectToRemote,
   });
+  const setNodeErasingVisual = useCallback((id: string, erasing: boolean) => {
+    const stage = canvas.current;
+    if (!stage) {
+      return;
+    }
+    const element = stage.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(id)}"]`);
+    if (element) {
+      element.style.opacity = erasing ? "0.3" : "";
+    }
+  }, []);
+  const clearEraserVisuals = useCallback(
+    (gesture: EraserGesture) => {
+      for (const id of gesture.erasingIds) {
+        setNodeErasingVisual(id, false);
+      }
+      if (gesture.frame !== null) {
+        cancelAnimationFrame(gesture.frame);
+        gesture.frame = null;
+      }
+      drawingPreviewRef.current?.updateEraserTrail(null);
+    },
+    [setNodeErasingVisual],
+  );
   const deleteDiagramObjects = useCallback(
     (nodeIds: Array<string>, edgeIds: Array<string>) => {
       if (!nodeIds.length && !edgeIds.length) {
@@ -1363,6 +1384,18 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       if (!typing && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
         const key = e.key.toLowerCase();
         if (key === "escape") {
+          const erasing = eraserGesture.current;
+          if (erasing) {
+            clearEraserVisuals(erasing);
+            eraserGesture.current = null;
+          }
+          if (pencilPreviewFrame.current !== null) {
+            cancelAnimationFrame(pencilPreviewFrame.current);
+            pencilPreviewFrame.current = null;
+          }
+          drawingGesture.current = null;
+          drawingPreviewRef.current?.updatePencilPath(null);
+          drawingPreviewRef.current?.setPreview(null);
           setActiveTool("select");
         } else {
           const tool = canvasToolShortcuts.get(key);
@@ -1429,7 +1462,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       window.removeEventListener("copy", onCopy);
       window.removeEventListener("cut", onCut);
     };
-  }, [redoDiagram, undoDiagram, copySelectedShapes, deleteSelected, deleteShapes]);
+  }, [redoDiagram, undoDiagram, copySelectedShapes, deleteSelected, deleteShapes, clearEraserVisuals]);
   const selected = nodes.find((n) => n.id === selectedId);
   const selectedEdge = edges.find((e) => e.id === selectedId);
   const inspectorPopupVisible = Boolean(selected || selectedEdge);
@@ -1729,11 +1762,16 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
         node.parentId = frame.id;
         node.extent = "parent";
       }
+      const shouldSelect = placement.select !== false;
       setNodes((ns) => {
-        const next = [...ns.map((item) => ({ ...item, selected: false })), { ...node, selected: true }];
+        const next = shouldSelect
+          ? [...ns.map((item) => ({ ...item, selected: false })), { ...node, selected: true }]
+          : [...ns, { ...node, selected: false }];
         return frame ? arrangeFrame(frame.id, next) : next;
       });
-      setSelectedId(id);
+      if (shouldSelect) {
+        setSelectedId(id);
+      }
       return id;
     },
     [setNodes, snapshot, frameAt, absolutePosition, arrangeFrame, setSelectedId],
@@ -1824,15 +1862,12 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
   }, [pasteImageIntoDiagram, pasteShapes]);
   const createShapeFromDrag = useCallback(
     (gesture: DrawingGesture, end: CanvasPoint, screenEnd: CanvasPoint, constrain: boolean) => {
-      if (Math.hypot(screenEnd.x - gesture.screenStart.x, screenEnd.y - gesture.screenStart.y) < 4) {
-        return false;
-      }
       const zoom = reactFlow.getZoom();
       if (gesture.tool === "pencil") {
         const settings = gesture.pencil ?? { color: "#176b7d", thickness: 2, style: "solid" };
-        const points = resampleStroke(gesture.flowPoints ?? [gesture.flowStart], 1.5 / zoom);
+        const points = gesture.flowPoints ? [...gesture.flowPoints] : [gesture.flowStart];
         const lastPoint = points.at(-1);
-        if (!lastPoint || Math.hypot(end.x - lastPoint.x, end.y - lastPoint.y) > 0.01) {
+        if (!lastPoint || Math.hypot(end.x - lastPoint.x, end.y - lastPoint.y) > 0.01 / zoom) {
           points.push(end);
         }
         const bounds = points.reduce(
@@ -1844,7 +1879,9 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
           }),
           { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity },
         );
-        const padding = Math.max(5, settings.thickness / 2 + 2) / zoom;
+        // Match the screen-pixel thickness visually at the current zoom level (like tldraw dynamic resize).
+        const strokeWidth = Math.max(0.5, settings.thickness / zoom);
+        const padding = Math.max(4 / zoom, strokeWidth * 1.5);
         const left = bounds.left - padding;
         const top = bounds.top - padding;
         const width = Math.max(padding * 2, bounds.right - bounds.left + padding * 2);
@@ -1859,15 +1896,22 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
           {
             width,
             height,
+            select: false,
             freehand: {
               points: normalizedPoints,
               color: settings.color,
-              thickness: settings.thickness,
+              thickness: strokeWidth,
               style: settings.style,
             },
           },
         );
         return true;
+      }
+      if (gesture.tool === "eraser" || gesture.tool === "select" || gesture.tool === "hand") {
+        return false;
+      }
+      if (Math.hypot(screenEnd.x - gesture.screenStart.x, screenEnd.y - gesture.screenStart.y) < 4) {
+        return false;
       }
       const start = snapDrawingPoint(gesture.flowStart, snap);
       const finish = snapDrawingPoint(end, snap);
@@ -1891,9 +1935,6 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
           },
         );
         return true;
-      }
-      if (gesture.tool === "select" || gesture.tool === "hand") {
-        return false;
       }
       let width = Math.max(8 / zoom, Math.abs(finish.x - start.x));
       let height = Math.max(8 / zoom, Math.abs(finish.y - start.y));
@@ -2608,6 +2649,37 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     setSelectedId(nodeId);
     setContextMenu({ x: event.clientX, y: event.clientY, nodeId, nodeIds });
   };
+  const sweepEraserSegment = (gesture: EraserGesture, from: CanvasPoint, to: CanvasPoint) => {
+    const zoom = reactFlow.getZoom();
+    const margin = 6 / zoom;
+    for (const node of nodes) {
+      if (gesture.excludedIds.has(node.id) || gesture.erasingIds.has(node.id)) {
+        continue;
+      }
+      if (hitTestNodeSegment(node, nodes, from, to, margin)) {
+        gesture.erasingIds.add(node.id);
+        setNodeErasingVisual(node.id, true);
+      }
+    }
+  };
+  const schedulePencilPreview = () => {
+    if (pencilPreviewFrame.current !== null) {
+      return;
+    }
+    pencilPreviewFrame.current = requestAnimationFrame(() => {
+      pencilPreviewFrame.current = null;
+      drawingPreviewRef.current?.updatePencilPath(drawingGesture.current);
+    });
+  };
+  const scheduleEraserTrail = (gesture: EraserGesture) => {
+    if (gesture.frame !== null) {
+      return;
+    }
+    gesture.frame = requestAnimationFrame(() => {
+      gesture.frame = null;
+      drawingPreviewRef.current?.updateEraserTrail(gesture.trail);
+    });
+  };
   const onDrawingPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (activeTool === "select" || activeTool === "hand" || event.button !== 0 || !event.isPrimary) {
       return;
@@ -2625,13 +2697,65 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       return;
     }
     const bounds = event.currentTarget.getBoundingClientRect();
+    if (activeTool === "eraser") {
+      event.preventDefault();
+      event.stopPropagation();
+      const startFlow = reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false });
+      const startScreen = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+      const excludedIds = new Set<string>();
+      for (const node of nodes) {
+        if (node.data.kind === "container") {
+          const pos = absolutePosition(node);
+          const width = Number(node.measured?.width ?? node.width ?? node.style?.width ?? node.data.width ?? 330);
+          const height = Number(node.measured?.height ?? node.height ?? node.style?.height ?? node.data.height ?? 220);
+          if (pointInBounds(startFlow, { minX: pos.x, minY: pos.y, maxX: pos.x + width, maxY: pos.y + height })) {
+            excludedIds.add(node.id);
+          }
+        }
+      }
+      const gesture: EraserGesture = {
+        pointerId: event.pointerId,
+        lastFlowPoint: startFlow,
+        trail: [startScreen],
+        excludedIds,
+        erasingIds: new Set(),
+        frame: null,
+      };
+      eraserGesture.current = gesture;
+      sweepEraserSegment(gesture, startFlow, startFlow);
+      scheduleEraserTrail(gesture);
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
+    if (activeTool === "pencil") {
+      const flowPoint = reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false });
+      const screenPoint = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+      const isPen = isPenPressure(event.pointerType, event.pressure);
+      const pressure = isPen ? event.pressure : undefined;
+      const gesture: DrawingGesture = {
+        pointerId: event.pointerId,
+        tool: "pencil",
+        flowStart: flowPoint,
+        flowEnd: flowPoint,
+        screenStart: screenPoint,
+        screenEnd: screenPoint,
+        constrain: event.shiftKey,
+        isPen,
+        flowPoints: [pressure !== undefined ? { ...flowPoint, pressure } : flowPoint],
+        screenPoints: [pressure !== undefined ? { ...screenPoint, pressure } : screenPoint],
+        pencil: { ...pencilSettings },
+      };
+      event.preventDefault();
+      event.stopPropagation();
+      drawingGesture.current = gesture;
+      drawingPreviewRef.current?.updatePencilPath(gesture);
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
     const rawFlowPoint = reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
-    const flowPoint = activeTool === "pencil" ? rawFlowPoint : snapDrawingPoint(rawFlowPoint, snap);
+    const flowPoint = snapDrawingPoint(rawFlowPoint, snap);
     const snappedScreenPoint = reactFlow.flowToScreenPosition(flowPoint);
-    const screenPoint =
-      activeTool === "pencil"
-        ? { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
-        : { x: snappedScreenPoint.x - bounds.left, y: snappedScreenPoint.y - bounds.top };
+    const screenPoint = { x: snappedScreenPoint.x - bounds.left, y: snappedScreenPoint.y - bounds.top };
     const gesture: DrawingGesture = {
       pointerId: event.pointerId,
       tool: activeTool,
@@ -2641,11 +2765,6 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       screenEnd: screenPoint,
       constrain: event.shiftKey,
     };
-    if (activeTool === "pencil") {
-      gesture.flowPoints = [flowPoint];
-      gesture.screenPoints = [screenPoint];
-      gesture.pencil = { ...pencilSettings };
-    }
     event.preventDefault();
     event.stopPropagation();
     drawingGesture.current = gesture;
@@ -2653,6 +2772,29 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const onDrawingPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const erasing = eraserGesture.current;
+    if (erasing && erasing.pointerId === event.pointerId) {
+      event.preventDefault();
+      event.stopPropagation();
+      const bounds = event.currentTarget.getBoundingClientRect();
+      const nativeSamples = "getCoalescedEvents" in event.nativeEvent ? event.nativeEvent.getCoalescedEvents() : [];
+      const samples = nativeSamples.length > 0 ? nativeSamples : [event.nativeEvent];
+      for (const sample of samples) {
+        const flowPoint = reactFlow.screenToFlowPosition(
+          { x: sample.clientX, y: sample.clientY },
+          { snapToGrid: false },
+        );
+        const screenPoint = { x: sample.clientX - bounds.left, y: sample.clientY - bounds.top };
+        sweepEraserSegment(erasing, erasing.lastFlowPoint, flowPoint);
+        erasing.lastFlowPoint = flowPoint;
+        erasing.trail.push(screenPoint);
+        if (erasing.trail.length > 18) {
+          erasing.trail.shift();
+        }
+      }
+      scheduleEraserTrail(erasing);
+      return;
+    }
     const gesture = drawingGesture.current;
     if (!gesture || gesture.pointerId !== event.pointerId) {
       return;
@@ -2660,54 +2802,66 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     event.preventDefault();
     event.stopPropagation();
     const bounds = event.currentTarget.getBoundingClientRect();
-    const pointerSamples =
-      gesture.tool === "pencil" && "getCoalescedEvents" in event.nativeEvent
-        ? event.nativeEvent.getCoalescedEvents()
-        : [];
-    const samples = [...pointerSamples, event];
-    let flowPoints = gesture.flowPoints;
-    let screenPoints = gesture.screenPoints;
-    let flowEnd = gesture.flowEnd;
-    let screenEnd = gesture.screenEnd;
-    let constrain = gesture.constrain;
-    for (const sample of samples) {
-      const rawFlowPoint = reactFlow.screenToFlowPosition({ x: sample.clientX, y: sample.clientY });
-      const flowPoint = gesture.tool === "pencil" ? rawFlowPoint : snapDrawingPoint(rawFlowPoint, snap);
-      const snappedScreenPoint = reactFlow.flowToScreenPosition(flowPoint);
-      const screenPoint =
-        gesture.tool === "pencil"
-          ? { x: sample.clientX - bounds.left, y: sample.clientY - bounds.top }
-          : { x: snappedScreenPoint.x - bounds.left, y: snappedScreenPoint.y - bounds.top };
-      flowEnd = flowPoint;
-      screenEnd = screenPoint;
-      constrain = sample.shiftKey;
-      if (gesture.tool === "pencil") {
-        const lastScreenPoint = screenPoints?.at(-1);
-        if (
-          !lastScreenPoint ||
-          Math.hypot(screenPoint.x - lastScreenPoint.x, screenPoint.y - lastScreenPoint.y) >= 1.5
-        ) {
-          flowPoints = [...(flowPoints ?? [gesture.flowStart]), flowPoint];
-          screenPoints = [...(screenPoints ?? [gesture.screenStart]), screenPoint];
+    if (gesture.tool === "pencil") {
+      const nativeSamples = "getCoalescedEvents" in event.nativeEvent ? event.nativeEvent.getCoalescedEvents() : [];
+      const samples = nativeSamples.length > 0 ? nativeSamples : [event.nativeEvent];
+      const flowPoints: Array<{ x: number; y: number; pressure?: number }> = gesture.flowPoints ?? [gesture.flowStart];
+      const screenPoints: Array<{ x: number; y: number; pressure?: number }> = gesture.screenPoints ?? [
+        gesture.screenStart,
+      ];
+      gesture.flowPoints = flowPoints;
+      gesture.screenPoints = screenPoints;
+      for (const sample of samples) {
+        const flowPoint = reactFlow.screenToFlowPosition(
+          { x: sample.clientX, y: sample.clientY },
+          { snapToGrid: false },
+        );
+        const screenPoint = { x: sample.clientX - bounds.left, y: sample.clientY - bounds.top };
+        const lastScreen = screenPoints.at(-1);
+        if (!lastScreen || Math.hypot(screenPoint.x - lastScreen.x, screenPoint.y - lastScreen.y) >= 1) {
+          const pressure = gesture.isPen ? sample.pressure : undefined;
+          flowPoints.push(pressure !== undefined ? { ...flowPoint, pressure } : flowPoint);
+          screenPoints.push(pressure !== undefined ? { ...screenPoint, pressure } : screenPoint);
         }
+        gesture.flowEnd = flowPoint;
+        gesture.screenEnd = screenPoint;
+        gesture.constrain = sample.shiftKey;
       }
+      schedulePencilPreview();
+      return;
     }
+    const rawFlowPoint = reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+    const flowPoint = snapDrawingPoint(rawFlowPoint, snap);
+    const snappedScreenPoint = reactFlow.flowToScreenPosition(flowPoint);
+    const screenPoint = { x: snappedScreenPoint.x - bounds.left, y: snappedScreenPoint.y - bounds.top };
     const nextGesture: DrawingGesture = {
       ...gesture,
-      flowEnd,
-      screenEnd,
-      constrain,
+      flowEnd: flowPoint,
+      screenEnd: screenPoint,
+      constrain: event.shiftKey,
     };
-    if (flowPoints) {
-      nextGesture.flowPoints = flowPoints;
-    }
-    if (screenPoints) {
-      nextGesture.screenPoints = screenPoints;
-    }
     drawingGesture.current = nextGesture;
     drawingPreviewRef.current?.setPreview(nextGesture);
   };
   const onDrawingPointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const erasing = eraserGesture.current;
+    if (erasing && erasing.pointerId === event.pointerId) {
+      event.preventDefault();
+      event.stopPropagation();
+      const endFlow = reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false });
+      sweepEraserSegment(erasing, erasing.lastFlowPoint, endFlow);
+      const idsToDelete = [...erasing.erasingIds];
+      clearEraserVisuals(erasing);
+      eraserGesture.current = null;
+      if (idsToDelete.length > 0) {
+        deleteDiagramObjects(idsToDelete, []);
+      }
+      suppressPaneClick.current = true;
+      window.setTimeout(() => {
+        suppressPaneClick.current = false;
+      }, 0);
+      return;
+    }
     const gesture = drawingGesture.current;
     if (!gesture || gesture.pointerId !== event.pointerId) {
       return;
@@ -2716,29 +2870,54 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     event.stopPropagation();
     const bounds = event.currentTarget.getBoundingClientRect();
     const screenEnd = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+    const isPencil = gesture.tool === "pencil";
+    if (pencilPreviewFrame.current !== null) {
+      cancelAnimationFrame(pencilPreviewFrame.current);
+      pencilPreviewFrame.current = null;
+    }
     const created = createShapeFromDrag(
       gesture,
-      reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY }),
+      reactFlow.screenToFlowPosition(
+        { x: event.clientX, y: event.clientY },
+        isPencil ? { snapToGrid: false } : undefined,
+      ),
       screenEnd,
       event.shiftKey,
     );
     drawingGesture.current = null;
-    drawingPreviewRef.current?.setPreview(null);
+    if (isPencil) {
+      drawingPreviewRef.current?.updatePencilPath(null);
+    } else {
+      drawingPreviewRef.current?.setPreview(null);
+    }
     suppressPaneClick.current = true;
     window.setTimeout(() => {
       suppressPaneClick.current = false;
     }, 0);
-    if (created) {
+    if (created && !isPencil) {
       setActiveTool("select");
     }
   };
   const onDrawingPointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const erasing = eraserGesture.current;
+    if (erasing && erasing.pointerId === event.pointerId) {
+      event.preventDefault();
+      event.stopPropagation();
+      clearEraserVisuals(erasing);
+      eraserGesture.current = null;
+      return;
+    }
     if (drawingGesture.current?.pointerId !== event.pointerId) {
       return;
     }
     event.preventDefault();
     event.stopPropagation();
+    if (pencilPreviewFrame.current !== null) {
+      cancelAnimationFrame(pencilPreviewFrame.current);
+      pencilPreviewFrame.current = null;
+    }
     drawingGesture.current = null;
+    drawingPreviewRef.current?.updatePencilPath(null);
     drawingPreviewRef.current?.setPreview(null);
   };
   const suppressDrawingClick = (event: ReactMouseEvent<HTMLDivElement>) => {

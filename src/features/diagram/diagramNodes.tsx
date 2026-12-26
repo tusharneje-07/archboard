@@ -24,6 +24,7 @@ import {
   connectionPointsFor,
   IMAGE_UPLOAD_PLACEHOLDER_URL,
 } from "./editorModel";
+import { buildFreehandPathData } from "./freehand";
 import { readImageUpload, withUploadedImage } from "./imageUpload";
 import { ImageUploadArea } from "./ImageUploadArea";
 import { LabelShapeArtwork } from "./LabelShapeArtwork";
@@ -76,31 +77,6 @@ function required<T>(value: T | null | undefined, message: string): NonNullable<
 }
 
 type LinePoint = { x: number; y: number };
-function freehandPath(points: ReadonlyArray<LinePoint>): string {
-  const first = points[0];
-  if (!first) {
-    return "";
-  }
-  const path = [`M ${first.x * 100} ${first.y * 100}`];
-  if (points.length === 1) {
-    return path[0] ?? "";
-  }
-  for (let index = 0; index < points.length - 1; index += 1) {
-    const start = points[index];
-    const end = points[index + 1];
-    const previous = points[index - 1] ?? start;
-    const afterEnd = points[index + 2] ?? end;
-    if (!start || !end || !previous || !afterEnd) {
-      continue;
-    }
-    const control1 = { x: start.x + (end.x - previous.x) / 6, y: start.y + (end.y - previous.y) / 6 };
-    const control2 = { x: end.x - (afterEnd.x - start.x) / 6, y: end.y - (afterEnd.y - start.y) / 6 };
-    path.push(
-      `C ${control1.x * 100} ${control1.y * 100} ${control2.x * 100} ${control2.y * 100} ${end.x * 100} ${end.y * 100}`,
-    );
-  }
-  return path.join(" ");
-}
 type LineControl = "start" | "midpoint" | "end";
 type LineControlDrag = {
   pointerId: number;
@@ -245,6 +221,8 @@ export const ShapeNode = memo(function ShapeNode({
   selected,
   selectable,
   draggable,
+  width,
+  height,
 }: NodeProps<Node<NodeData>>) {
   const theme = useRenderedTheme();
   const imageEditable = theme !== "export" && (selectable || draggable);
@@ -267,12 +245,19 @@ export const ShapeNode = memo(function ShapeNode({
   const lineStroke =
     theme === "export" ? (data.lineStroke ?? "#27576B") : renderedColor(data.lineStroke ?? "#27576B", canvasColor, 2.5);
   const freehandPoints = data.freehandPoints ?? [];
-  const freehandStrokeDash =
-    data.freehandStyle === "dotted"
-      ? `${Math.max(1, data.borderWidth)} ${Math.max(2, data.borderWidth * 2.2)}`
-      : data.freehandStyle === "dashed"
-        ? `${Math.max(5, data.borderWidth * 4)} ${Math.max(4, data.borderWidth * 3)}`
-        : undefined;
+  const freehandWidth = Math.max(1, width ?? data.width ?? 100);
+  const freehandHeight = Math.max(1, height ?? data.height ?? 100);
+  const freehandPath =
+    data.kind === "freehand" && freehandPoints.length > 0
+      ? buildFreehandPathData(
+          freehandPoints.map((point) => ({ x: point.x * freehandWidth, y: point.y * freehandHeight })),
+          {
+            strokeWidth: Math.max(0.5, data.borderWidth),
+            style: data.freehandStyle ?? "solid",
+            last: true,
+          },
+        )
+      : null;
   const editing = useDiagram((s) => s.editingNodeId === id);
   const reactFlow = useReactFlow<Node<NodeData>, Edge<EdgeData>>();
   const updateNodeInternals = useUpdateNodeInternals();
@@ -515,23 +500,25 @@ export const ShapeNode = memo(function ShapeNode({
         overflow: data.kind === "container" && data.clipContent ? "hidden" : "visible",
       }}
     >
-      {data.kind === "freehand" && freehandPoints.length > 1 && (
+      {data.kind === "freehand" && freehandPath && freehandPath.d && (
         <svg
           className="[pointer-events:none] absolute [inset:0] [z-index:1] [height:100%] [width:100%] overflow-visible"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
+          viewBox={`0 0 ${freehandWidth} ${freehandHeight}`}
           aria-hidden="true"
         >
-          <path
-            d={freehandPath(freehandPoints)}
-            fill="none"
-            stroke={border}
-            strokeWidth={data.borderWidth}
-            strokeDasharray={freehandStrokeDash}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            vectorEffect="non-scaling-stroke"
-          />
+          {freehandPath.mode === "fill" ? (
+            <path d={freehandPath.d} fill={border} />
+          ) : (
+            <path
+              d={freehandPath.d}
+              fill="none"
+              stroke={border}
+              strokeWidth={freehandPath.strokeWidth}
+              strokeDasharray={freehandPath.strokeDasharray}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
         </svg>
       )}
       {data.kind === "line" && (

@@ -1,5 +1,5 @@
 import type { Edge, Node } from "@xyflow/react";
-import { Background, ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
+import { Background, ReactFlow, ReactFlowProvider, useReactFlow, useViewport } from "@xyflow/react";
 import { Effect } from "effect";
 import {
   ChevronDown,
@@ -18,11 +18,15 @@ import { ScreenMessage, ScreenStatus } from "../../components/ScreenState";
 import { Button } from "../../components/ui/Button";
 import { ColorPicker } from "../../components/ui/ColorPicker";
 import { Slider } from "../../components/ui/Slider";
-import { isHtmlElement } from "../../lib/dom";
+import { isDomNode, isHtmlElement } from "../../lib/dom";
 import { loadGoogleFontStylesheets } from "../../lib/googleFonts";
 import { edgeTypes, nodeTypes } from "../diagram/diagramNodeTypes";
 import { connectionPointsFor, useCanvasWheelNavigation } from "../diagram/editorModel";
+import type { Bounds } from "../diagram/eraser";
+import { drawScribbleTrail, hitTestFreehandPoints } from "../diagram/eraser";
 import { flowClassName } from "../diagram/flowStyles";
+import type { FreehandPathData, FreehandPoint } from "../diagram/freehand";
+import { buildFreehandPathData, isPenPressure } from "../diagram/freehand";
 import type { EdgeData, NodeData, Project } from "../diagram/types";
 import { fetchLivePresentation } from "../projects/project-api";
 
@@ -38,6 +42,55 @@ const presentationTools = [
   { id: "eraser", label: "Eraser", shortcut: "E", Icon: Eraser },
 ] as const;
 type PresentationTool = (typeof presentationTools)[number]["id"];
+type PresentationStroke = {
+  id: string;
+  kind: "pencil" | "highlighter";
+  color: string;
+  strokeWidth: number;
+  isPen: boolean;
+  points: Array<FreehandPoint>;
+  bounds: Bounds;
+  path: FreehandPathData;
+};
+type ActivePresentationStroke = {
+  pointerId: number;
+  kind: "pencil" | "highlighter";
+  color: string;
+  strokeWidth: number;
+  isPen: boolean;
+  points: Array<FreehandPoint>;
+  frame: number | null;
+};
+type ActivePresentationEraser = {
+  pointerId: number;
+  lastFlowPoint: { x: number; y: number };
+  trail: Array<{ x: number; y: number }>;
+  erasingIds: Set<string>;
+  frame: number | null;
+};
+
+function computeStrokeBounds(points: ReadonlyArray<FreehandPoint>): Bounds {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const point of points) {
+    if (point.x < minX) {
+      minX = point.x;
+    }
+    if (point.y < minY) {
+      minY = point.y;
+    }
+    if (point.x > maxX) {
+      maxX = point.x;
+    }
+    if (point.y > maxY) {
+      maxY = point.y;
+    }
+  }
+  return { minX, minY, maxX, maxY };
+}
+
 export function PresentationView({
   project,
   showExit = true,
@@ -48,18 +101,30 @@ export function PresentationView({
   showToolbar?: boolean;
 }) {
   const reactFlow = useReactFlow();
+  const viewport = useViewport();
   const [tool, setTool] = useState<PresentationTool>("laser");
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [inkSize, setInkSize] = useState(4);
   const [pencilColor, setPencilColor] = useState("#1f2528");
   const [highlighterColor, setHighlighterColor] = useState("#ffd700");
+  const [strokes, setStrokes] = useState<Array<PresentationStroke>>([]);
+  const [erasingStrokeIds, setErasingStrokeIds] = useState<ReadonlySet<string>>(() => new Set());
   const laserMarkerSize = Math.max(12, inkSize * 3);
   const drawing = useRef<HTMLCanvasElement>(null);
+  const liveStrokePath = useRef<SVGPathElement>(null);
   const laserTrail = useRef<HTMLCanvasElement>(null);
   const laser = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
+  const activeStroke = useRef<ActivePresentationStroke | null>(null);
+  const activeEraser = useRef<ActivePresentationEraser | null>(null);
+  const strokeCounter = useRef(0);
   const clearAnnotations = useCallback(() => {
+    setStrokes([]);
+    setErasingStrokeIds(new Set());
+    if (liveStrokePath.current) {
+      liveStrokePath.current.setAttribute("d", "");
+    }
     const context = drawing.current?.getContext("2d");
     if (context && drawing.current) {
       context.clearRect(0, 0, drawing.current.width, drawing.current.height);
@@ -76,10 +141,6 @@ export function PresentationView({
       ...project.edges.map((edge) => edge.data?.labelFontFamily ?? ""),
     ]);
   }, [project.edges, project.nodes]);
-  const lastPoint = useRef<{ x: number; y: number } | null>(null);
-  const pendingPoint = useRef<{ x: number; y: number } | null>(null);
-  const frame = useRef<number | null>(null);
-  const laserTimeout = useRef<number | null>(null);
   const laserTrailTimeout = useRef<number | null>(null);
   const laserWipeTimeout = useRef<number | null>(null);
   const laserLastPoint = useRef<{ x: number; y: number } | null>(null);
@@ -193,6 +254,33 @@ export function PresentationView({
       window.removeEventListener("blur", onBlur);
     };
   }, []);
+  const clearEraserCanvas = useCallback(() => {
+    const canvas = drawing.current;
+    if (canvas) {
+      drawScribbleTrail(canvas, []);
+    }
+  }, []);
+  const cancelActive = useCallback(() => {
+    const stroke = activeStroke.current;
+    if (stroke) {
+      if (stroke.frame !== null) {
+        cancelAnimationFrame(stroke.frame);
+      }
+      activeStroke.current = null;
+      if (liveStrokePath.current) {
+        liveStrokePath.current.setAttribute("d", "");
+      }
+    }
+    const eraser = activeEraser.current;
+    if (eraser) {
+      if (eraser.frame !== null) {
+        cancelAnimationFrame(eraser.frame);
+      }
+      activeEraser.current = null;
+      setErasingStrokeIds(new Set());
+      clearEraserCanvas();
+    }
+  }, [clearEraserCanvas]);
   useEffect(() => {
     if (!showToolbar) {
       return;
@@ -208,7 +296,9 @@ export function PresentationView({
         return;
       }
       const selected = presentationTools.find(({ shortcut }) => shortcut === event.key.toUpperCase());
-      if (selected) {
+      if (event.key === "Escape") {
+        cancelActive();
+      } else if (selected) {
         setTool(selected.id);
       } else if (event.key.toLowerCase() === "c") {
         clearAnnotations();
@@ -223,7 +313,7 @@ export function PresentationView({
     };
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
-  }, [clearAnnotations, showToolbar]);
+  }, [cancelActive, clearAnnotations, showToolbar]);
   useEffect(() => {
     const canvas = drawing.current;
     const trail = laserTrail.current;
@@ -301,9 +391,6 @@ export function PresentationView({
       if (laser.current) {
         laser.current.style.opacity = "0";
       }
-      if (laserTimeout.current !== null) {
-        window.clearTimeout(laserTimeout.current);
-      }
       if (laserTrailTimeout.current !== null) {
         window.clearTimeout(laserTrailTimeout.current);
       }
@@ -312,7 +399,11 @@ export function PresentationView({
     }
     const move = (event: PointerEvent) => {
       const rect = surface.current?.getBoundingClientRect();
+      const onCanvas =
+        isDomNode(event.target) &&
+        (event.target === drawing.current || Boolean(surface.current?.contains(event.target)));
       if (
+        !onCanvas ||
         !rect ||
         event.clientX < rect.left ||
         event.clientX > rect.right ||
@@ -322,6 +413,7 @@ export function PresentationView({
         if (laser.current) {
           laser.current.style.opacity = "0";
         }
+        laserLastPoint.current = null;
         return;
       }
       const currentPoint = { x: event.clientX - rect.left, y: event.clientY - rect.top };
@@ -355,15 +447,6 @@ export function PresentationView({
         laser.current.style.top = `${event.clientY - laserMarkerSize / 2}px`;
         laser.current.style.opacity = "1";
       }
-      if (laserTimeout.current !== null) {
-        window.clearTimeout(laserTimeout.current);
-      }
-      laserTimeout.current = window.setTimeout(() => {
-        if (laser.current) {
-          laser.current.style.opacity = "0";
-        }
-        laserTimeout.current = null;
-      }, 1000);
       if (isDrawing) {
         if (laserTrailTimeout.current !== null) {
           window.clearTimeout(laserTrailTimeout.current);
@@ -377,9 +460,6 @@ export function PresentationView({
     window.addEventListener("pointermove", move);
     return () => {
       window.removeEventListener("pointermove", move);
-      if (laserTimeout.current !== null) {
-        window.clearTimeout(laserTimeout.current);
-      }
       if (laserTrailTimeout.current !== null) {
         window.clearTimeout(laserTrailTimeout.current);
       }
@@ -389,68 +469,196 @@ export function PresentationView({
       clearTrail();
     };
   }, [inkSize, laserMarkerSize, showToolbar, spaceHeld, tool]);
-  const drawPending = () => {
-    frame.current = null;
-    const point = pendingPoint.current;
-    const previous = lastPoint.current;
-    const context = drawing.current?.getContext("2d");
-    if (!point || !previous || !context) {
+  const renderLiveStroke = () => {
+    const stroke = activeStroke.current;
+    const pathEl = liveStrokePath.current;
+    if (!pathEl) {
       return;
     }
-    context.save();
-    context.strokeStyle =
-      tool === "highlighter" ? `${highlighterColor}5c` : tool === "eraser" ? "rgba(0,0,0,1)" : pencilColor;
-    context.lineWidth = tool === "highlighter" ? inkSize * 4 : tool === "eraser" ? inkSize * 3 : inkSize;
-    context.lineCap = "round";
-    context.lineJoin = "round";
-    context.globalCompositeOperation = tool === "eraser" ? "destination-out" : "source-over";
-    context.beginPath();
-    context.moveTo(previous.x, previous.y);
-    context.lineTo(point.x, point.y);
-    context.stroke();
-    context.restore();
-    lastPoint.current = point;
-    pendingPoint.current = null;
+    if (!stroke) {
+      pathEl.setAttribute("d", "");
+      return;
+    }
+    const pathData = buildFreehandPathData(stroke.points, {
+      strokeWidth: stroke.strokeWidth,
+      style: "solid",
+      isPen: stroke.isPen,
+      isHighlighter: stroke.kind === "highlighter",
+      last: false,
+    });
+    pathEl.setAttribute("d", pathData.d);
+    pathEl.setAttribute("fill", stroke.color);
+    pathEl.setAttribute("fill-opacity", stroke.kind === "highlighter" ? "0.36" : "1");
   };
-  const pointFromEvent = (event: Pick<PointerEvent, "clientX" | "clientY">) => {
+  const scheduleLiveStroke = (stroke: ActivePresentationStroke) => {
+    if (stroke.frame !== null) {
+      return;
+    }
+    stroke.frame = requestAnimationFrame(() => {
+      stroke.frame = null;
+      renderLiveStroke();
+    });
+  };
+  const scheduleEraserTrail = (eraser: ActivePresentationEraser) => {
+    if (eraser.frame !== null) {
+      return;
+    }
+    eraser.frame = requestAnimationFrame(() => {
+      eraser.frame = null;
+      if (drawing.current) {
+        drawScribbleTrail(drawing.current, eraser.trail, "rgba(120, 140, 148, 0.36)", 12);
+      }
+    });
+  };
+  const sweepPresentationEraser = (
+    eraser: ActivePresentationEraser,
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+  ) => {
+    const margin = Math.max(6, inkSize) / Math.max(0.1, reactFlow.getZoom());
+    let changed = false;
+    for (const stroke of strokes) {
+      if (eraser.erasingIds.has(stroke.id)) {
+        continue;
+      }
+      if (hitTestFreehandPoints(stroke.points, stroke.bounds, from, to, margin + stroke.strokeWidth / 2)) {
+        eraser.erasingIds.add(stroke.id);
+        changed = true;
+      }
+    }
+    if (changed) {
+      setErasingStrokeIds(new Set(eraser.erasingIds));
+    }
+  };
+  const flowPointFromEvent = (event: Pick<PointerEvent, "clientX" | "clientY">) =>
+    reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false });
+  const screenPointFromEvent = (event: Pick<PointerEvent, "clientX" | "clientY">) => {
     const rect = surface.current?.getBoundingClientRect();
     return rect ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : null;
   };
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (tool === "laser") {
+    if (tool === "laser" || event.button !== 0 || !event.isPrimary) {
       return;
     }
     event.currentTarget.setPointerCapture(event.pointerId);
-    lastPoint.current = pointFromEvent(event);
-  };
-  const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    const point = pointFromEvent(event);
-    if (!point) {
+    const flowPoint = flowPointFromEvent(event.nativeEvent);
+    if (tool === "eraser") {
+      const screenPoint = screenPointFromEvent(event.nativeEvent);
+      const eraser: ActivePresentationEraser = {
+        pointerId: event.pointerId,
+        lastFlowPoint: flowPoint,
+        trail: screenPoint ? [screenPoint] : [],
+        erasingIds: new Set(),
+        frame: null,
+      };
+      activeEraser.current = eraser;
+      sweepPresentationEraser(eraser, flowPoint, flowPoint);
+      scheduleEraserTrail(eraser);
       return;
     }
+    const isPen = isPenPressure(event.pointerType, event.pressure);
+    const zoom = Math.max(0.1, reactFlow.getZoom());
+    const baseWidth = tool === "highlighter" ? inkSize * 4 : inkSize;
+    const stroke: ActivePresentationStroke = {
+      pointerId: event.pointerId,
+      kind: tool,
+      color: tool === "highlighter" ? highlighterColor : pencilColor,
+      strokeWidth: Math.max(0.5, baseWidth / zoom),
+      isPen,
+      points: [isPen ? { ...flowPoint, pressure: event.pressure } : flowPoint],
+      frame: null,
+    };
+    activeStroke.current = stroke;
+    renderLiveStroke();
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     if (tool === "laser") {
-      if (laser.current) {
-        laser.current.style.left = `${event.clientX - laserMarkerSize / 2}px`;
-        laser.current.style.top = `${event.clientY - laserMarkerSize / 2}px`;
-        laser.current.style.opacity = "1";
+      return;
+    }
+    const eraser = activeEraser.current;
+    if (eraser && eraser.pointerId === event.pointerId) {
+      const nativeSamples = "getCoalescedEvents" in event.nativeEvent ? event.nativeEvent.getCoalescedEvents() : [];
+      const samples = nativeSamples.length > 0 ? nativeSamples : [event.nativeEvent];
+      for (const sample of samples) {
+        const flowPoint = flowPointFromEvent(sample);
+        sweepPresentationEraser(eraser, eraser.lastFlowPoint, flowPoint);
+        eraser.lastFlowPoint = flowPoint;
+        const screenPoint = screenPointFromEvent(sample);
+        if (screenPoint) {
+          eraser.trail.push(screenPoint);
+          if (eraser.trail.length > 18) {
+            eraser.trail.shift();
+          }
+        }
+      }
+      scheduleEraserTrail(eraser);
+      return;
+    }
+    const stroke = activeStroke.current;
+    if (!stroke || stroke.pointerId !== event.pointerId) {
+      return;
+    }
+    const zoom = Math.max(0.1, reactFlow.getZoom());
+    const minDist = 1 / zoom;
+    const nativeSamples = "getCoalescedEvents" in event.nativeEvent ? event.nativeEvent.getCoalescedEvents() : [];
+    const samples = nativeSamples.length > 0 ? nativeSamples : [event.nativeEvent];
+    for (const sample of samples) {
+      const flowPoint = flowPointFromEvent(sample);
+      const last = stroke.points.at(-1);
+      if (!last || Math.hypot(flowPoint.x - last.x, flowPoint.y - last.y) >= minDist) {
+        stroke.points.push(stroke.isPen ? { ...flowPoint, pressure: sample.pressure } : flowPoint);
+      }
+    }
+    scheduleLiveStroke(stroke);
+  };
+  const endStroke = () => {
+    const eraser = activeEraser.current;
+    if (eraser) {
+      if (eraser.frame !== null) {
+        cancelAnimationFrame(eraser.frame);
+      }
+      const idsToDelete = eraser.erasingIds;
+      activeEraser.current = null;
+      clearEraserCanvas();
+      setErasingStrokeIds(new Set());
+      if (idsToDelete.size > 0) {
+        setStrokes((current) => current.filter((item) => !idsToDelete.has(item.id)));
       }
       return;
     }
-    if (!lastPoint.current) {
+    const stroke = activeStroke.current;
+    if (!stroke) {
       return;
     }
-    pendingPoint.current = point;
-    if (frame.current === null) {
-      frame.current = requestAnimationFrame(drawPending);
+    if (stroke.frame !== null) {
+      cancelAnimationFrame(stroke.frame);
     }
-  };
-  const endStroke = () => {
-    lastPoint.current = null;
-    pendingPoint.current = null;
-    if (frame.current !== null) {
-      cancelAnimationFrame(frame.current);
-      frame.current = null;
+    activeStroke.current = null;
+    if (liveStrokePath.current) {
+      liveStrokePath.current.setAttribute("d", "");
     }
+    const path = buildFreehandPathData(stroke.points, {
+      strokeWidth: stroke.strokeWidth,
+      style: "solid",
+      isPen: stroke.isPen,
+      isHighlighter: stroke.kind === "highlighter",
+      last: true,
+    });
+    if (!path.d) {
+      return;
+    }
+    strokeCounter.current += 1;
+    const committed: PresentationStroke = {
+      id: `pstroke-${strokeCounter.current}`,
+      kind: stroke.kind,
+      color: stroke.color,
+      strokeWidth: stroke.strokeWidth,
+      isPen: stroke.isPen,
+      points: stroke.points,
+      bounds: computeStrokeBounds(stroke.points),
+      path,
+    };
+    setStrokes((current) => [...current, committed]);
   };
   const presentationNodes = nodes;
   return (
@@ -569,11 +777,11 @@ export function PresentationView({
       <section
         className="relative [min-height:0] [min-width:0] flex-1 [touch-action:none] overflow-hidden dark:bg-(--surface-page)"
         ref={surface}
-        onPointerMove={showToolbar && tool === "laser" ? onPointerMove : undefined}
         onPointerLeave={() => {
           if (laser.current) {
             laser.current.style.opacity = "0";
           }
+          laserLastPoint.current = null;
         }}
       >
         <ReactFlow
@@ -607,16 +815,40 @@ export function PresentationView({
                   ? "Laser pointer mode is active."
                   : "Drawing mode is active."}
             </p>
+            <svg
+              className="pointer-events-none absolute inset-0 z-[18] h-full w-full overflow-visible"
+              aria-hidden="true"
+            >
+              <g transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}>
+                {strokes.map((stroke) => (
+                  <path
+                    key={stroke.id}
+                    d={stroke.path.d}
+                    fill={stroke.color}
+                    fillOpacity={
+                      erasingStrokeIds.has(stroke.id)
+                        ? stroke.kind === "highlighter"
+                          ? 0.12
+                          : 0.3
+                        : stroke.kind === "highlighter"
+                          ? 0.36
+                          : 1
+                    }
+                  />
+                ))}
+                <path ref={liveStrokePath} />
+              </g>
+            </svg>
             <canvas
               ref={drawing}
-              className={`[pointer-events:none] absolute [inset:0] [z-index:20] [height:100%] [width:100%] [touch-action:none] [&.drawing]:[pointer-events:auto] [&.drawing]:cursor-crosshair [&.laser-active]:[pointer-events:auto] [&.laser-active]:cursor-default [&.space-held]:pointer-events-none [&.space-held]:cursor-grab ${spaceHeld ? "space-held" : tool === "laser" ? "laser-active" : "drawing"}`}
+              className={`[pointer-events:none] absolute [inset:0] [z-index:20] [height:100%] [width:100%] [touch-action:none] [&.drawing]:[pointer-events:auto] [&.drawing]:cursor-crosshair [&.laser-active]:[pointer-events:auto] [&.laser-active]:cursor-none [&.space-held]:pointer-events-none [&.space-held]:cursor-grab ${spaceHeld ? "space-held" : tool === "laser" ? "laser-active" : "drawing"}`}
               role="img"
               aria-label={`Presentation drawing canvas. Active tool: ${tool}.`}
               aria-describedby="presentation-canvas-status"
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={endStroke}
-              onPointerCancel={endStroke}
+              onPointerCancel={cancelActive}
               onPointerLeave={() => {
                 if (laser.current) {
                   laser.current.style.opacity = "0";

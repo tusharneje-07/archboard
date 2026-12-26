@@ -2,6 +2,7 @@ import {
   ArrowRight,
   Circle,
   Diamond,
+  Eraser,
   Frame,
   Hand,
   Image as ImageIcon,
@@ -21,7 +22,7 @@ import type { ShapeKind } from "../diagram/types";
 
 export type PencilStrokeStyle = "solid" | "dashed" | "dotted";
 export type PencilSettings = { color: string; thickness: number; style: PencilStrokeStyle };
-export type CanvasTool = "select" | "hand" | "arrow" | "pencil" | Exclude<ShapeKind, "rounded" | "freehand">;
+export type CanvasTool = "select" | "hand" | "arrow" | "pencil" | "eraser" | Exclude<ShapeKind, "rounded" | "freehand">;
 
 type CanvasToolDefinition = {
   tool: CanvasTool;
@@ -46,6 +47,7 @@ const canvasTools: Array<CanvasToolDefinition> = [
   },
   { tool: "line", label: "Line", shortcut: "L", icon: Minus },
   { tool: "pencil", label: "Pencil", shortcut: "P", icon: Pencil },
+  { tool: "eraser", label: "Eraser", shortcut: "E", icon: Eraser },
   { tool: "text", label: "Text", shortcut: "T", icon: Type, separatorBefore: true },
   { tool: "image", label: "Image", shortcut: "I", icon: ImageIcon },
   { tool: "container", label: "Frame", shortcut: "F", icon: Frame },
