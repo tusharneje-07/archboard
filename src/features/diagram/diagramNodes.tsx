@@ -97,6 +97,17 @@ function lineCurve(data: NodeData, width: number, height: number) {
   return { width, height, start, end, control, midpoint };
 }
 
+function lineLabelPoint(data: NodeData, width: number, height: number) {
+  const { midpoint } = lineCurve(data, width, height);
+  const angle = ((data.lineAngle ?? 0) * Math.PI) / 180;
+  const center = { x: width / 2, y: height / 2 };
+  const offset = { x: midpoint.x - center.x, y: midpoint.y - center.y };
+  return {
+    x: center.x + offset.x * Math.cos(angle) - offset.y * Math.sin(angle),
+    y: center.y + offset.x * Math.sin(angle) + offset.y * Math.cos(angle),
+  };
+}
+
 function lineEndpoints(node: Node<NodeData>, nodes: Array<Node<NodeData>>) {
   const width = Number(node.style?.width ?? node.data.width ?? 170);
   const height = Number(node.style?.height ?? node.data.height ?? 32);
@@ -550,7 +561,7 @@ export const ShapeNode = memo(function ShapeNode({
             const markerId = `line-arrow-${id}`;
             return (
               <svg
-                className="pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+                className="pointer-events-auto absolute inset-0 h-full w-full overflow-visible"
                 viewBox={`0 0 ${curve.width} ${curve.height}`}
               >
                 <defs>
@@ -586,6 +597,15 @@ export const ShapeNode = memo(function ShapeNode({
                   strokeLinecap="round"
                   markerEnd={data.lineArrow !== "none" ? `url(#${markerId})` : undefined}
                   markerStart={data.lineArrow === "double" ? `url(#${markerId}-start)` : undefined}
+                  pointerEvents="none"
+                />
+                <path
+                  d={`M ${curve.start.x} ${curve.start.y} Q ${curve.control.x} ${curve.control.y} ${curve.end.x} ${curve.end.y}`}
+                  fill="none"
+                  stroke="transparent"
+                  strokeWidth={Math.max(12, Number(data.lineWidth ?? 1.5) + 8)}
+                  strokeLinecap="round"
+                  pointerEvents="stroke"
                 />
               </svg>
             );
@@ -616,7 +636,17 @@ export const ShapeNode = memo(function ShapeNode({
       {data.kind === "line" && data.label && lineLabelAppearance && (
         <div
           className="node-copy max-w-[90%] [box-shadow:0_1px_3px_rgb(34_76_87_/_8%)] [.diagram-node_&]:w-full [.diagram-node_&]:[overflow-wrap:anywhere] [.diagram-node_&]:outline-none [.diagram-node.diamond_&]:relative [.diagram-node.diamond_&]:z-[1] [.diagram-node.line_&]:relative [.diagram-node.line_&]:z-[1] [.diagram-node.line_&]:box-border [.diagram-node.line_&]:w-[max-content] [.image-node_&]:overflow-auto [.presentation-flow_&]:pointer-events-none"
-          style={labelSurfaceStyle(lineLabelAppearance)}
+          style={
+            data.kind === "line"
+              ? {
+                  ...labelSurfaceStyle(lineLabelAppearance),
+                  position: "absolute",
+                  left: lineLabelPoint(data, lineWidth, lineHeight).x,
+                  top: lineLabelPoint(data, lineWidth, lineHeight).y,
+                  transform: "translate(-50%, -50%)",
+                }
+              : labelSurfaceStyle(lineLabelAppearance)
+          }
         >
           <LabelShapeArtwork {...lineLabelAppearance} />
           <NodeLabelEditor

@@ -1204,17 +1204,19 @@ export const AppearancePanel = memo(function AppearancePanel({
           />
         </Field>
       </InspectorColumns>
-      <SectionLabel>Border and stroke</SectionLabel>
-      <Field label="Border width">
-        <Slider
-          min="0"
-          max="5"
-          step=".5"
-          value={data.borderWidth}
-          onChange={(e) => update({ borderWidth: +e.target.value })}
-        />
-        <b>{data.borderWidth}px</b>
-      </Field>
+      <SectionLabel>{data.kind === "line" ? "Thickness and Line Style" : "Border and stroke"}</SectionLabel>
+      {data.kind !== "line" && (
+        <Field label="Border width">
+          <Slider
+            min="0"
+            max="5"
+            step=".5"
+            value={data.borderWidth}
+            onChange={(e) => update({ borderWidth: +e.target.value })}
+          />
+          <b>{data.borderWidth}px</b>
+        </Field>
+      )}
       {data.kind === "line" && (
         <Field label="Line thickness">
           <Slider
@@ -1238,59 +1240,41 @@ export const AppearancePanel = memo(function AppearancePanel({
           </Select>
         </Field>
       )}
-      {data.kind === "line" && data.lineDashed && (
+      {data.kind !== "line" && (
         <InspectorColumns>
-          <Field label="Dash length">
-            <Text
-              type="number"
-              min="1"
-              value={data.lineDash ?? 6}
-              onChange={(event) => update({ lineDash: Math.max(1, +event.target.value) })}
-            />
+          <Field label="Border style">
+            <Select
+              value={data.borderStyle}
+              onChange={(e) =>
+                update({ borderStyle: Schema.decodeUnknownSync(Schema.Literals(["solid", "dashed"]))(e.target.value) })
+              }
+            >
+              <option>solid</option>
+              <option>dashed</option>
+            </Select>
           </Field>
-          <Field label="Gap">
-            <Text
-              type="number"
-              min="1"
-              value={data.lineGap ?? 5}
-              onChange={(event) => update({ lineGap: Math.max(1, +event.target.value) })}
-            />
-          </Field>
+          {data.kind === "container" && data.borderStyle === "dashed" && (
+            <>
+              <Field label="Dash length">
+                <Text
+                  type="number"
+                  min="1"
+                  value={data.dashLength ?? 8}
+                  onChange={(e) => update({ dashLength: Math.max(1, +e.target.value) })}
+                />
+              </Field>
+              <Field label="Dash gap">
+                <Text
+                  type="number"
+                  min="1"
+                  value={data.dashGap ?? 5}
+                  onChange={(e) => update({ dashGap: Math.max(1, +e.target.value) })}
+                />
+              </Field>
+            </>
+          )}
         </InspectorColumns>
       )}
-      <InspectorColumns>
-        <Field label="Border style">
-          <Select
-            value={data.borderStyle}
-            onChange={(e) =>
-              update({ borderStyle: Schema.decodeUnknownSync(Schema.Literals(["solid", "dashed"]))(e.target.value) })
-            }
-          >
-            <option>solid</option>
-            <option>dashed</option>
-          </Select>
-        </Field>
-        {data.kind === "container" && data.borderStyle === "dashed" && (
-          <>
-            <Field label="Dash length">
-              <Text
-                type="number"
-                min="1"
-                value={data.dashLength ?? 8}
-                onChange={(e) => update({ dashLength: Math.max(1, +e.target.value) })}
-              />
-            </Field>
-            <Field label="Dash gap">
-              <Text
-                type="number"
-                min="1"
-                value={data.dashGap ?? 5}
-                onChange={(e) => update({ dashGap: Math.max(1, +e.target.value) })}
-              />
-            </Field>
-          </>
-        )}
-      </InspectorColumns>
       <SectionLabel>Padding and radius</SectionLabel>
       <Field label="Radius">
         <Text type="number" value={data.radius} onChange={(e) => update({ radius: +e.target.value })} />
