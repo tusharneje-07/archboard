@@ -4,8 +4,8 @@ import { Effect } from "effect";
 import {
   ChevronDown,
   Eraser,
+  Hand,
   Highlighter,
-  MousePointer2,
   PenLine,
   Presentation as PresentationIcon,
   Trash2,
@@ -35,8 +35,39 @@ type LivePresentationProps = {
   projectFromViewPayload: (payload: unknown, id: string) => Project | null;
 };
 
+function LaserBeamIcon({
+  size = 19,
+  "aria-hidden": ariaHidden,
+}: {
+  size?: number;
+  "aria-hidden"?: boolean | "true" | "false";
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={ariaHidden}
+    >
+      <path d="M4 20L14 10" />
+      <circle cx="17" cy="7" r="2.2" fill="currentColor" stroke="none" />
+      <path d="M17 2v1.6" />
+      <path d="M22 7h-1.6" />
+      <path d="M20.6 3.4l-1.2 1.2" />
+      <path d="M13.4 3.4l1.2 1.2" />
+      <path d="M20.6 10.6l-1.2-1.2" />
+    </svg>
+  );
+}
+
 const presentationTools = [
-  { id: "laser", label: "Laser pointer", shortcut: "L", Icon: MousePointer2 },
+  { id: "hand", label: "Hand", shortcut: "M", Icon: Hand },
+  { id: "laser", label: "Laser pointer", shortcut: "L", Icon: LaserBeamIcon },
   { id: "pencil", label: "Pencil", shortcut: "P", Icon: PenLine },
   { id: "highlighter", label: "Highlighter", shortcut: "H", Icon: Highlighter },
   { id: "eraser", label: "Eraser", shortcut: "E", Icon: Eraser },
@@ -537,7 +568,7 @@ export function PresentationView({
     return rect ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : null;
   };
   const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (tool === "laser" || event.button !== 0 || !event.isPrimary) {
+    if (tool === "laser" || tool === "hand" || event.button !== 0 || !event.isPrimary) {
       return;
     }
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -572,7 +603,7 @@ export function PresentationView({
     renderLiveStroke();
   };
   const onPointerMove = (event: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (tool === "laser") {
+    if (tool === "laser" || tool === "hand") {
       return;
     }
     const eraser = activeEraser.current;
@@ -741,7 +772,7 @@ export function PresentationView({
                     aria-label="Annotation color"
                     showOpacity={false}
                     value={tool === "highlighter" ? highlighterColor : pencilColor}
-                    disabled={tool === "laser" || tool === "eraser"}
+                    disabled={tool === "hand" || tool === "laser" || tool === "eraser"}
                     onChange={(color) => (tool === "highlighter" ? setHighlighterColor(color) : setPencilColor(color))}
                   />
                 </div>
@@ -785,7 +816,7 @@ export function PresentationView({
         }}
       >
         <ReactFlow
-          className={`${flowClassName} presentation-flow h-full w-full`}
+          className={`${flowClassName} presentation-flow h-full w-full${tool === "hand" || spaceHeld ? " [&_.react-flow__pane]:cursor-grab [&_.react-flow__pane.dragging]:cursor-grabbing" : ""}`}
           nodes={presentationNodes}
           edges={edges}
           nodeTypes={nodeTypes}
@@ -809,8 +840,8 @@ export function PresentationView({
           <>
             <p id="presentation-canvas-status" className="sr-only" role="status" aria-live="polite">
               Active presentation tool: {tool}.{" "}
-              {spaceHeld
-                ? "Canvas navigation is enabled while Space is held."
+              {spaceHeld || tool === "hand"
+                ? "Canvas panning is enabled. Drag to move around the diagram."
                 : tool === "laser"
                   ? "Laser pointer mode is active."
                   : "Drawing mode is active."}
@@ -841,7 +872,7 @@ export function PresentationView({
             </svg>
             <canvas
               ref={drawing}
-              className={`[pointer-events:none] absolute [inset:0] [z-index:20] [height:100%] [width:100%] [touch-action:none] [&.drawing]:[pointer-events:auto] [&.drawing]:cursor-crosshair [&.laser-active]:[pointer-events:auto] [&.laser-active]:cursor-none [&.space-held]:pointer-events-none [&.space-held]:cursor-grab ${spaceHeld ? "space-held" : tool === "laser" ? "laser-active" : "drawing"}`}
+              className={`[pointer-events:none] absolute [inset:0] [z-index:20] [height:100%] [width:100%] [touch-action:none] [&.drawing]:[pointer-events:auto] [&.drawing]:cursor-crosshair [&.laser-active]:[pointer-events:auto] [&.laser-active]:cursor-none [&.space-held]:pointer-events-none [&.space-held]:cursor-grab ${spaceHeld || tool === "hand" ? "space-held" : tool === "laser" ? "laser-active" : "drawing"}`}
               role="img"
               aria-label={`Presentation drawing canvas. Active tool: ${tool}.`}
               aria-describedby="presentation-canvas-status"

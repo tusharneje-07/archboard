@@ -1042,15 +1042,104 @@ export function IconStoreModal({
     document.body,
   );
 }
+const FREEHAND_COLOR_PRESETS = [
+  "#1F2528",
+  "#176B7D",
+  "#2563EB",
+  "#16A34A",
+  "#CA8A04",
+  "#EA580C",
+  "#DC2626",
+  "#7C3AED",
+] as const;
+
+const FREEHAND_STROKE_STYLES: ReadonlyArray<{ style: "solid" | "dashed" | "dotted"; label: string }> = [
+  { style: "solid", label: "Solid" },
+  { style: "dashed", label: "Dashed" },
+  { style: "dotted", label: "Dotted" },
+];
+
 export const AppearancePanel = memo(function AppearancePanel({
   data,
   update,
   arrange,
+  onPencilColorChange,
 }: {
   data: NodeData;
   update: NodeUpdate;
   arrange: () => void;
+  onPencilColorChange?: (color: string) => void;
 }) {
+  if (data.kind === "freehand") {
+    const applyFreehandColor = (color: string, opacity = 100) => {
+      update({ border: color, borderOpacity: opacity });
+      onPencilColorChange?.(color);
+    };
+    const strokeStyle = data.freehandStyle ?? "solid";
+    const activeColor = data.border.trim().toUpperCase();
+    return (
+      <InspectorContent storageKey="appearance:freehand">
+        <SectionLabel>Color</SectionLabel>
+        <Field label="Stroke color">
+          <ColorPicker
+            value={data.border}
+            {...(data.borderOpacity === undefined ? {} : { opacity: data.borderOpacity })}
+            onChange={(color, opacity) => applyFreehandColor(color, opacity)}
+          />
+        </Field>
+        <div className="grid grid-cols-4 gap-2" role="group" aria-label="Predefined stroke colors">
+          {FREEHAND_COLOR_PRESETS.map((preset) => {
+            const isSelected = activeColor === preset.toUpperCase();
+            return (
+              <button
+                key={preset}
+                type="button"
+                className={`h-7 w-full rounded-(--ui-radius) border transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--control-border-hover) ${isSelected ? "border-(--text-primary) ring-2 ring-(--control-border-hover) ring-offset-1 ring-offset-(--surface-panel)" : "border-(--border-subtle)"}`}
+                style={{ backgroundColor: preset }}
+                title={preset}
+                aria-label={`Set stroke color to ${preset}`}
+                aria-pressed={isSelected}
+                onClick={() => applyFreehandColor(preset, 100)}
+              />
+            );
+          })}
+        </div>
+        <SectionLabel>Stroke style</SectionLabel>
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Stroke style">
+          {FREEHAND_STROKE_STYLES.map(({ style: optionStyle, label }) => {
+            const active = strokeStyle === optionStyle;
+            return (
+              <button
+                key={optionStyle}
+                type="button"
+                className={`grid h-9 place-items-center rounded-(--ui-radius) border bg-(--surface-control) text-(--text-primary) transition-colors hover:border-(--button-hover-border) hover:bg-(--button-hover-background) hover:text-(--button-hover-color) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--control-border-hover) ${active ? "border-(--button-hover-border) bg-(--button-hover-background) text-(--button-hover-color)" : "border-transparent"}`}
+                title={label}
+                aria-label={label}
+                aria-pressed={active}
+                onClick={() => update({ freehandStyle: optionStyle })}
+              >
+                <span
+                  className={`block w-6 border-t-2 border-current ${optionStyle === "dashed" ? "border-dashed" : optionStyle === "dotted" ? "border-dotted" : "border-solid"}`}
+                  aria-hidden="true"
+                />
+              </button>
+            );
+          })}
+        </div>
+        <SectionLabel>Thickness</SectionLabel>
+        <Field label="Thickness">
+          <Slider
+            min="0.5"
+            max="12"
+            step="0.5"
+            value={data.borderWidth}
+            onChange={(event) => update({ borderWidth: +event.target.value })}
+          />
+          <b>{data.borderWidth}px</b>
+        </Field>
+      </InspectorContent>
+    );
+  }
   const hasFillGradient = data.kind !== "text" && gradientValues(data.fill) !== null;
 
   return (

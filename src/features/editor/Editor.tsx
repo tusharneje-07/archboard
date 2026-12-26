@@ -670,7 +670,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
   const [tab, setTab] = useState<InspectorTab>(readInspectorTab);
   const [canvasGridStyle, setCanvasGridStyle] = useState(readCanvasGridStylePreference);
   const [canvasBackgroundColor, setCanvasBackgroundColor] = useState(readCanvasBackgroundColorPreference);
-  const [snap] = useState(true);
+  const [snap] = useState(false);
   const [leftTab, setLeftTab] = useState<"layers" | "code">("layers");
   const [leftPanelOpen, setLeftPanelOpen] = useState(false);
   const [miniMapOpen, setMiniMapOpen] = useState(false);
@@ -1474,7 +1474,9 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     ? ["connector"]
     : selected?.data.kind === "line"
       ? ["connector", "appearance"]
-      : ["text", "appearance", "themes"];
+      : selected?.data.kind === "freehand"
+        ? ["appearance"]
+        : ["text", "appearance", "themes"];
   const activeTab = availableTabs.includes(tab) ? tab : availableTabs[0];
   useEffect(() => {
     const node = inspectorScrollRef.current;
@@ -3614,7 +3616,12 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                   <TextPanel data={selected.data} update={updateSelected} />
                 )}
                 {selected && !selectedEdge && activeTab === "appearance" && (
-                  <AppearancePanel data={selected.data} update={updateSelected} arrange={arrangeSelectedFrame} />
+                  <AppearancePanel
+                    data={selected.data}
+                    update={updateSelected}
+                    arrange={arrangeSelectedFrame}
+                    onPencilColorChange={(color) => setPencilSettings((prev) => ({ ...prev, color }))}
+                  />
                 )}
                 {selected && !selectedEdge && activeTab === "themes" && (
                   <ThemePanel
