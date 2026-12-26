@@ -80,7 +80,12 @@ export function labelSurfaceStyle(data: Partial<EdgeData>): CSSProperties {
     fontFamily: data.labelFontFamily ?? DEFAULT_LABEL_APPEARANCE.labelFontFamily,
     fontSize: data.labelFontSize ?? DEFAULT_LABEL_APPEARANCE.labelFontSize,
     fontWeight: data.labelFontWeight ?? DEFAULT_LABEL_APPEARANCE.labelFontWeight,
-    textAlign: data.labelAlign ?? DEFAULT_LABEL_APPEARANCE.labelAlign,
+    textAlign:
+      data.labelAlign === "start" || data.labelAlign === "left"
+        ? "left"
+        : data.labelAlign === "end" || data.labelAlign === "right"
+          ? "right"
+          : "center",
     lineHeight: data.labelLineHeight ?? 1.25,
     whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",

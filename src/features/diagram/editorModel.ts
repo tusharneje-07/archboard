@@ -258,6 +258,7 @@ export function normalizeDiagramNodes(input: Array<unknown>): Array<Node<NodeDat
         id: raw.id,
         position: { ...position, x: position.x, y: position.y },
         type: typeof raw.type === "string" ? raw.type : "shape",
+        draggable: kind !== "line",
         data: normalizedData,
       }),
     );

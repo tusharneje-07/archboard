@@ -1758,6 +1758,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       const node: Node<NodeData> = {
         id,
         type: kind === "freehand" ? "freehand" : "shape",
+        draggable: kind !== "line",
         position: framePosition ? { x: pos.x - framePosition.x, y: pos.y - framePosition.y } : pos,
         zIndex: kind === "container" ? 0 : 2,
         style: { width, height },

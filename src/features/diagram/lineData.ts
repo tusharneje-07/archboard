@@ -28,7 +28,18 @@ export function lineConnectorData(data: NodeData): EdgeData {
     labelFontFamily: data.lineLabelFontFamily ?? data.fontFamily ?? DEFAULT_LABEL_APPEARANCE.labelFontFamily,
     labelFontSize: data.lineLabelFontSize ?? data.fontSize ?? DEFAULT_LABEL_APPEARANCE.labelFontSize,
     labelFontWeight: data.lineLabelFontWeight ?? data.fontWeight ?? DEFAULT_LABEL_APPEARANCE.labelFontWeight,
-    labelAlign: data.lineLabelAlign ?? DEFAULT_LABEL_APPEARANCE.labelAlign,
+    labelAlign:
+      data.lineLabelAlign === "left"
+        ? "start"
+        : data.lineLabelAlign === "right"
+          ? "end"
+          : (data.lineLabelAlign ?? DEFAULT_LABEL_APPEARANCE.labelAlign),
+    labelPosition:
+      data.lineLabelAlign === "start" || data.lineLabelAlign === "left"
+        ? 0.1
+        : data.lineLabelAlign === "end" || data.lineLabelAlign === "right"
+          ? 0.9
+          : 0.5,
     labelImageUrl: data.lineLabelImageUrl,
     labelImageFit: data.lineLabelImageFit ?? DEFAULT_LABEL_APPEARANCE.labelImageFit,
     labelImageOpacity: data.lineLabelImageOpacity,
@@ -133,6 +144,18 @@ export function lineNodePatch(patch: Partial<EdgeData>): Partial<NodeData> {
   }
   if (patch.labelAlign !== undefined) {
     result.lineLabelAlign = patch.labelAlign;
+  }
+  if (patch.labelPosition !== undefined) {
+    result.lineLabelAlign = patch.labelPosition <= 0.25 ? "start" : patch.labelPosition >= 0.75 ? "end" : "center";
+  }
+  if (
+    patch.lineLabelAlign === "start" ||
+    patch.lineLabelAlign === "center" ||
+    patch.lineLabelAlign === "end" ||
+    patch.lineLabelAlign === "left" ||
+    patch.lineLabelAlign === "right"
+  ) {
+    result.lineLabelAlign = patch.lineLabelAlign;
   }
   return result;
 }

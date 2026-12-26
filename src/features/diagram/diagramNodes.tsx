@@ -97,11 +97,27 @@ function lineCurve(data: NodeData, width: number, height: number) {
   return { width, height, start, end, control, midpoint };
 }
 
+function lineCurvePoint(data: NodeData, width: number, height: number, t: number) {
+  const curve = lineCurve(data, width, height);
+  const inverse = 1 - t;
+  return {
+    x: inverse * inverse * curve.start.x + 2 * inverse * t * curve.control.x + t * t * curve.end.x,
+    y: inverse * inverse * curve.start.y + 2 * inverse * t * curve.control.y + t * t * curve.end.y,
+  };
+}
+
 function lineLabelPoint(data: NodeData, width: number, height: number) {
-  const { midpoint } = lineCurve(data, width, height);
+  const alignment = data.lineLabelAlign ?? "center";
+  const t =
+    alignment === "start" || alignment === "left" ? 0.1 : alignment === "end" || alignment === "right" ? 0.9 : 0.5;
+  return linePositionPoint(data, width, height, t);
+}
+
+function linePositionPoint(data: NodeData, width: number, height: number, t: number) {
+  const point = lineCurvePoint(data, width, height, t);
   const angle = ((data.lineAngle ?? 0) * Math.PI) / 180;
   const center = { x: width / 2, y: height / 2 };
-  const offset = { x: midpoint.x - center.x, y: midpoint.y - center.y };
+  const offset = { x: point.x - center.x, y: point.y - center.y };
   return {
     x: center.x + offset.x * Math.cos(angle) - offset.y * Math.sin(angle),
     y: center.y + offset.x * Math.sin(angle) + offset.y * Math.cos(angle),
@@ -125,6 +141,7 @@ function lineEndpoints(node: Node<NodeData>, nodes: Array<Node<NodeData>>) {
 function updateLineEndpoints(node: Node<NodeData>, nodes: Array<Node<NodeData>>, start: LinePoint, end: LinePoint) {
   const delta = { x: end.x - start.x, y: end.y - start.y };
   const width = Math.max(1, Math.hypot(delta.x, delta.y));
+  const previousWidth = Number(node.style?.width ?? node.data.width ?? width) || width;
   const height = Number(node.style?.height ?? node.data.height ?? 32);
   const center = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
   const absolutePosition = absoluteNodePosition(node, nodes);
@@ -141,7 +158,13 @@ function updateLineEndpoints(node: Node<NodeData>, nodes: Array<Node<NodeData>>,
     ...node,
     position,
     style: { ...node.style, width, height },
-    data: { ...node.data, width, height, lineAngle: angle },
+    data: {
+      ...node.data,
+      width,
+      height,
+      lineAngle: angle,
+      lineBend: node.data.lineBend === undefined ? undefined : (node.data.lineBend * width) / previousWidth,
+    },
   };
 }
 
@@ -360,7 +383,7 @@ export const ShapeNode = memo(function ShapeNode({
     useDiagram.getState().snapshot();
     event.currentTarget.setPointerCapture(event.pointerId);
   };
-  const onLineControlPointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
+  const onLineControlPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = lineControlDrag.current;
     if (!drag || drag.pointerId !== event.pointerId) {
       return;
@@ -399,7 +422,7 @@ export const ShapeNode = memo(function ShapeNode({
     reactFlow.setNodes(nextNodes);
     useDiagram.getState().setDiagram(nextNodes, reactFlow.getEdges());
   };
-  const onLineControlPointerEnd = (event: ReactPointerEvent<HTMLButtonElement>) => {
+  const onLineControlPointerEnd = (event: ReactPointerEvent<HTMLElement>) => {
     if (lineControlDrag.current?.pointerId !== event.pointerId) {
       return;
     }
@@ -529,6 +552,9 @@ export const ShapeNode = memo(function ShapeNode({
             : `${data.labelPadding ?? data.paddingY ?? data.padding}px ${data.labelPadding ?? data.paddingX ?? data.padding}px`,
         overflow: data.kind === "container" && data.clipContent ? "hidden" : "visible",
       }}
+      onPointerMoveCapture={data.kind === "line" ? onLineControlPointerMove : undefined}
+      onPointerUpCapture={data.kind === "line" ? onLineControlPointerEnd : undefined}
+      onPointerCancelCapture={data.kind === "line" ? onLineControlPointerEnd : undefined}
     >
       {data.kind === "freehand" && freehandPath && freehandPath.d && (
         <svg
@@ -553,8 +579,11 @@ export const ShapeNode = memo(function ShapeNode({
       )}
       {data.kind === "line" && (
         <div
-          className="line-face pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible [&_.react-flow\_\_handle]:pointer-events-auto"
+          className="line-face pointer-events-none absolute inset-0 z-0 h-full w-full overflow-visible [&_.react-flow\_\_handle]:pointer-events-none"
           style={{ transform: `rotate(${data.lineAngle ?? 0}deg)` }}
+          onPointerMoveCapture={onLineControlPointerMove}
+          onPointerUpCapture={onLineControlPointerEnd}
+          onPointerCancelCapture={onLineControlPointerEnd}
         >
           {(() => {
             const curve = lineCurve(data, lineWidth, lineHeight);
@@ -612,25 +641,6 @@ export const ShapeNode = memo(function ShapeNode({
           })()}
           <Handle type="target" position={Position.Left} id="start" />
           <Handle type="source" position={Position.Right} id="end" />
-          {selected &&
-            (["start", "midpoint", "end"] as const).map((control) => (
-              <button
-                key={control}
-                type="button"
-                className="nodrag nopan pointer-events-auto absolute z-[4] h-4.5 w-4.5 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none rounded-full border-2 border-ui-teal-730 bg-white p-0 shadow-[0_1px_3px_rgba(27,_89,_103,_0.2)] active:cursor-grabbing dark:border-ui-teal-640 dark:bg-ui-slate-310"
-                style={(() => {
-                  const curve = lineCurve(data, lineWidth, lineHeight);
-                  const point = control === "start" ? curve.start : control === "end" ? curve.end : curve.midpoint;
-                  return { left: point.x, top: point.y };
-                })()}
-                aria-label={`Move line ${control} point`}
-                onPointerDown={(event) => onLineControlPointerDown(event, control)}
-                onPointerMove={onLineControlPointerMove}
-                onPointerUp={onLineControlPointerEnd}
-                onPointerCancel={onLineControlPointerEnd}
-                onClick={(event) => event.stopPropagation()}
-              />
-            ))}
         </div>
       )}
       {data.kind === "line" && data.label && lineLabelAppearance && (
@@ -665,6 +675,30 @@ export const ShapeNode = memo(function ShapeNode({
           />
         </div>
       )}
+      {data.kind === "line" &&
+        selected &&
+        (["start", "midpoint", "end"] as const).map((control) => (
+          <button
+            key={control}
+            type="button"
+            className="nodrag nopan pointer-events-auto absolute z-[20] h-4.5 w-4.5 -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none rounded-full border-2 border-ui-teal-730 bg-white p-0 shadow-[0_1px_3px_rgba(27,_89,_103,_0.2)] active:cursor-grabbing dark:border-ui-teal-640 dark:bg-ui-slate-310"
+            style={(() => {
+              const t = control === "start" ? 0 : control === "end" ? 1 : 0.5;
+              const point = linePositionPoint(data, lineWidth, lineHeight, t);
+              return { left: point.x, top: point.y };
+            })()}
+            aria-label={`Move line ${control} point`}
+            onMouseDown={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+            onPointerDown={(event) => onLineControlPointerDown(event, control)}
+            onPointerMove={onLineControlPointerMove}
+            onPointerUp={onLineControlPointerEnd}
+            onPointerCancel={onLineControlPointerEnd}
+            onClick={(event) => event.stopPropagation()}
+          />
+        ))}
       {data.kind === "diamond" && (
         <svg
           className="[pointer-events:none] absolute [inset:0] [z-index:0] [height:100%] [width:100%] overflow-visible"
