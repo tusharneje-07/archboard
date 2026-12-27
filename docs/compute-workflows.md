@@ -2,7 +2,7 @@
 
 Audit date: 2026-12-27. Code baseline: `4e307e3`.
 
-The audit sampled eleven relevant parent conversations, with targeted activity reads for
+The audit sampled thirteen relevant parent conversations, with targeted activity reads for
 timings, failures, and resource measurements. These are historical observations, not a
 continuous host profile. Reported performance numbers below were recorded by the original
 agents and were not rerun for this document. No historical OOM kill or host-wide CPU
@@ -18,6 +18,7 @@ saturation was established. Provider waiting time is not local CPU time.
 | Evaluation conditions used different prompts. Nine otherwise completed submissions needed replacement; nine valid ones were retained. | Avoidable model/token and validation work. | Freeze prompts and rubric before running replicates. Rerun only invalid trials. |
 | Grader reports written inside submissions caused formatting failures. Shared temporary `node_modules` symlinks caused wrong-checkout resolution and repeated installation failures. | Setup, grading, and recovery work. | Put reports outside checked source trees. Install separately per worktree, sharing the pnpm content store. |
 | Nine stale evaluation worktrees later required cleanup. | Retained disk and setup artifacts; idle worktrees alone do not prove active RAM use. | Assign cleanup ownership; preserve unique artifacts and honor the current authorization before removing anything. |
+| A local development launch triggered dependency setup; `/home` reached 100% usage with 4.1 MiB free. Dependency installation, Vite writes, and even tool-output capture failed with ENOSPC. | Measured disk exhaustion blocked compute from making progress. | Check disk headroom before dependency/build fanout; use the committed pnpm lockfile and independent installs backed by the shared store. Do not delete unrelated caches or worktrees automatically. |
 
 Sources (T3 links require access to the original project history):
 
@@ -25,6 +26,7 @@ Sources (T3 links require access to the original project history):
 - [Agent-facing text audit](t3-thread://v2/b721f711-fd6b-4951-8b1b-2d811d254d07/b5dc5735-866e-4061-a657-e8df1c12d637): positions 586, 653, 699, 729, 755, 770–792, 839–875, 1079, 1254, 1266, and 1511.
 - [Prune and Benchmark Agent Docs](t3-thread://v2/b721f711-fd6b-4951-8b1b-2d811d254d07/8127a09b-74cd-44a4-93a7-5cdd43903458): positions 110 and 173.
 - [Remove closed PR worktrees](t3-thread://v2/b721f711-fd6b-4951-8b1b-2d811d254d07/2823c0d6-f4ca-46d0-8cc6-75f2493ff5eb): position 25.
+- [Tailwind CSS Usage](t3-thread://v2/b721f711-fd6b-4951-8b1b-2d811d254d07/a1209ef7-421e-403f-87b4-fdd1a450146a): activity positions 695–701; messages 707 and 755. The earlier package-manager/lockfile mismatch has since been resolved.
 
 ## Avoid repeating delivered work
 
@@ -63,14 +65,15 @@ before adding infrastructure. Faster wall time from parallelism can consume more
 2. Run one end-to-end pilot through artifact creation and grading. A catalog entry alone
    does not establish account access or quota. Resolve setup failures before launching
    replicates; do not silently substitute providers/models.
-3. Choose a bounded wave size using available memory, per-worker peak RSS, and provider
-   capacity. Leave headroom for the user's running applications. Do not assume every
+3. Choose a bounded wave size using available memory, per-worker peak RSS, disk headroom,
+   and provider capacity. Leave headroom for the user's running applications. Do not assume every
    logical CPU can support an independent build or browser.
 4. Give each worker an isolated checkout and distinct artifact directory. Keep evaluation
    reports outside directories included by format/lint checks. Persist valid completed
    results before retrying failed trials.
-5. Stop repeated identical quota/auth/transport failures. State the blocker and preserve
-   completed artifacts. Assign ownership for stopping task-owned processes and cleaning
+5. Stop repeated identical quota/auth/transport failures. Reconcile task state before replacing
+   a worker whose connection failed; the original may still complete. State the blocker and
+   preserve completed artifacts. Assign ownership for stopping task-owned processes and cleaning
    terminal worktrees under the applicable authorization; never remove active or unique work.
 
 ## Bounded performance measurements
@@ -99,6 +102,16 @@ medium means a material bounded reduction; low means small or unproven savings.
 | Focus checks while editing; one final passing verification | Medium | Low | Avoids redundant commands without removing final correctness checks. |
 | Independent dependency directories with shared pnpm store | Medium | Low | Avoids observed repair work; no new package-cache service. |
 | Explicit terminal artifact/worktree cleanup ownership | Medium | Low | Disk retention benefit; no automatic deletion or measured RAM savings. |
+
+## Candidates needing profiles before implementation
+
+Assistant snapshots decode full history and compare serialized message parts; repeated icon
+catalog mounts can refetch catalogs; search text is rebuilt per query; nested absolute-position
+lookups scan ancestors. These are candidates, not demonstrated wins. Assistant incremental
+updates and catalog caching carry medium risk because of snapshot correctness, staleness and
+retained memory; ancestor indexing needs legacy-position semantics preserved. Measure real
+workloads before adding caches or broad rewrites. Existing animation components already gate
+work by visibility/offscreen state; a blanket animation change is not justified by this audit.
 
 These are reversible workflow instructions, not a new architecture or an automatic permission
 to delegate, change providers, delete resources, or touch production.
