@@ -23,6 +23,70 @@ const assistantMessageSchema = Schema.Struct({
   isError: Schema.optional(Schema.Boolean),
 });
 
+export type AssistantWorkingPhase =
+  | "understanding"
+  | "reading-diagram"
+  | "inspecting-diagram"
+  | "updating-diagram"
+  | "reviewing-results"
+  | "writing-response";
+
+const assistantWorkingLabels: Record<AssistantWorkingPhase, string> = {
+  understanding: "Understanding request",
+  "reading-diagram": "Reading diagram",
+  "inspecting-diagram": "Inspecting diagram",
+  "updating-diagram": "Updating diagram",
+  "reviewing-results": "Reviewing results",
+  "writing-response": "Writing response",
+};
+
+function toolWorkingPhase(name: string): AssistantWorkingPhase {
+  if (name === "read_diagram") {
+    return "reading-diagram";
+  }
+  if (name === "look_diagram") {
+    return "inspecting-diagram";
+  }
+  if (name === "edit_diagram") {
+    return "updating-diagram";
+  }
+  return "understanding";
+}
+
+function workingPhaseForMessages(entries: ReadonlyArray<ChatMessage>): AssistantWorkingPhase {
+  let currentTurnStart = 0;
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    if (entries[index]?.role === "user") {
+      currentTurnStart = index + 1;
+      break;
+    }
+  }
+  const pendingTools = new Map<string, string>();
+  let phase: AssistantWorkingPhase = "understanding";
+  for (const entry of entries.slice(currentTurnStart)) {
+    const message = entry;
+    if (message.role === "assistant") {
+      for (const part of message.parts) {
+        if (part.type === "reasoning") {
+          phase = "understanding";
+        } else if (part.type === "text" && part.text?.trim()) {
+          phase = "writing-response";
+        } else if (part.type === "tool-call" && part.id && part.name) {
+          if (part.status === "running") {
+            pendingTools.set(part.id, part.name);
+            phase = toolWorkingPhase(part.name);
+          } else {
+            pendingTools.delete(part.id);
+            phase = "reviewing-results";
+          }
+        }
+      }
+    }
+  }
+  const activeTool = [...pendingTools.values()].at(-1);
+  return activeTool ? toolWorkingPhase(activeTool) : phase;
+}
+
 export type AssistantDispatch = (name: string, args: Metadata) => Promise<Metadata>;
 
 type AssistantControllerOptions = {
@@ -37,6 +101,7 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
   const [chatModel, setChatModel] = useState(defaultAssistantModel);
   const [modelChoices, setModelChoices] = useState<Array<string>>([]);
   const [chatBusy, setChatBusy] = useState(false);
+  const [workingPhase, setWorkingPhase] = useState<AssistantWorkingPhase>("understanding");
   const [chatError, setChatError] = useState("");
   const [activeSkill, setActiveSkill] = useState<ActiveAssistantSkill>(() => readActiveSkill(projectId));
   const chooseSkill = useCallback(
@@ -291,6 +356,7 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
               }
             }
           }
+          setWorkingPhase(workingPhaseForMessages(next));
           setChatMessages((previous) => {
             const previousById = new Map(previous.map((item) => [item.id, item]));
             let unchanged = previous.length === next.length;
@@ -333,6 +399,7 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
     }
     const epoch = ++chatRequestEpoch.current;
     chatRequestActive.current = true;
+    setWorkingPhase("understanding");
     setChatBusy(true);
     setChatError("");
     let submitted = false;
@@ -435,6 +502,7 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
       if (epoch === chatRequestEpoch.current) {
         chatRequestActive.current = false;
         setChatBusy(false);
+        setWorkingPhase("understanding");
       }
     }
   };
@@ -443,6 +511,8 @@ export function useAssistantChat({ projectId, projectName, dispatch }: Assistant
     chatAttachments,
     chatModel,
     chatBusy,
+    workingPhase,
+    workingLabel: assistantWorkingLabels[workingPhase],
     chatError,
     setChatAttachments,
     sendChatMessage,

@@ -74,7 +74,7 @@ function renderHighlightedTerms(value: string, terms: Array<string>): Array<Reac
     }
     parts.push(
       <mark
-        className="rounded-(--ui-radius) bg-(--button-hover-background) [box-decoration-break:clone] [font-weight:650] text-(--button-hover-color) [-webkit-box-decoration-break:clone]"
+        className="rounded-(--ui-radius) bg-(--button-hover-background) [box-decoration-break:clone] text-(--button-hover-color) [-webkit-box-decoration-break:clone]"
         key={`mention-${nextIndex}-${parts.length}`}
       >
         {nextToken}

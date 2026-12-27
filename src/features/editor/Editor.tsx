@@ -73,6 +73,7 @@ import type { Metadata } from "../../lib/validation";
 import { isError, isRecord } from "../../lib/validation";
 import { ASSISTANT_OPERATIONS_ENABLED } from "../assistant/assistant.constants";
 import type { AssistantShapeMention } from "../assistant/AssistantChat";
+import { AssistantWorkingOverlay } from "../assistant/AssistantWorkingOverlay";
 import { connectionPointCount } from "../diagram/dataSchemas";
 import { drawScribbleTrail, hitTestNodeSegment, pointInBounds } from "../diagram/eraser";
 import { flowClassName } from "../diagram/flowStyles";
@@ -516,6 +517,36 @@ type EditorProps = {
   onSignIn: () => void;
 };
 
+function changedAssistantNodeIds(
+  beforeNodes: Array<Node<NodeData>>,
+  afterNodes: Array<Node<NodeData>>,
+  beforeEdges: Array<Edge<EdgeData>>,
+  afterEdges: Array<Edge<EdgeData>>,
+): Array<string> {
+  const changed = new Set<string>();
+  const previousNodes = new Map(beforeNodes.map((node) => [node.id, node]));
+  const nextNodes = new Map(afterNodes.map((node) => [node.id, node]));
+  for (const id of new Set([...previousNodes.keys(), ...nextNodes.keys()])) {
+    if (JSON.stringify(previousNodes.get(id)) !== JSON.stringify(nextNodes.get(id))) {
+      changed.add(id);
+    }
+  }
+
+  const previousEdges = new Map(beforeEdges.map((edge) => [edge.id, edge]));
+  const nextEdges = new Map(afterEdges.map((edge) => [edge.id, edge]));
+  for (const id of new Set([...previousEdges.keys(), ...nextEdges.keys()])) {
+    if (JSON.stringify(previousEdges.get(id)) === JSON.stringify(nextEdges.get(id))) {
+      continue;
+    }
+    const edge = nextEdges.get(id) ?? previousEdges.get(id);
+    if (edge) {
+      changed.add(edge.source);
+      changed.add(edge.target);
+    }
+  }
+  return [...changed];
+}
+
 export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, onSignIn }: EditorProps) {
   const hasCoarsePointer = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
   const renderedTheme = useRenderedTheme();
@@ -545,6 +576,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
     setReferenceImage(project.referenceImage ?? null);
   }, [project.referenceImage, setReferenceImage]);
   const [referenceVisible, setReferenceVisible] = useState(true);
+  const [assistantWorkingNodeIds, setAssistantWorkingNodeIds] = useState<ReadonlyArray<string> | null>(null);
   const assistantDiagramRef = useRef({ nodes, edges, referenceImage, projectName: project.name });
   useLatestValue(assistantDiagramRef, { nodes, edges, referenceImage, projectName: project.name });
   const dispatchAssistantTool = async (name: string, args: Metadata): Promise<Metadata> => {
@@ -562,29 +594,37 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
         return result;
       }
       const normalizedNodes = normalizeDiagramNodes(result.diagram.nodes);
+      const normalizedEdges = normalizeDiagramEdges(result.diagram.edges);
+      setAssistantWorkingNodeIds(
+        changedAssistantNodeIds(current.nodes, normalizedNodes, current.edges, normalizedEdges),
+      );
       snapshot();
       setNodes(normalizedNodes);
-      setEdges(normalizeDiagramEdges(result.diagram.edges));
+      setEdges(normalizedEdges);
       setReferenceImage(result.diagram.referenceImage ?? null);
-      await new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => resolve());
+      try {
+        await new Promise<void>((resolve) => {
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => resolve());
+          });
         });
-      });
-      const overflowNodeIds = getTextOverflowNodeIds(canvas.current);
-      return {
-        ok: true,
-        warnings: overflowNodeIds.length
-          ? [
-              {
-                code: "text_overflow",
-                ids: overflowNodeIds,
-                message: `Rendered text overflows nodes: ${overflowNodeIds.join(", ")}.`,
-              },
-            ]
-          : [],
-        rendererLint: { textOverflowNodeIds: overflowNodeIds },
-      };
+        const overflowNodeIds = getTextOverflowNodeIds(canvas.current);
+        return {
+          ok: true,
+          warnings: overflowNodeIds.length
+            ? [
+                {
+                  code: "text_overflow",
+                  ids: overflowNodeIds,
+                  message: `Rendered text overflows nodes: ${overflowNodeIds.join(", ")}.`,
+                },
+              ]
+            : [],
+          rendererLint: { textOverflowNodeIds: overflowNodeIds },
+        };
+      } finally {
+        setAssistantWorkingNodeIds(null);
+      }
     }
     if (name === "look_diagram") {
       if (!assistantImageExportRef.current) {
@@ -3514,6 +3554,9 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                 }}
               />
             </ReactFlow>
+            {assistant.chatBusy && (
+              <AssistantWorkingOverlay targetNodeIds={assistantWorkingNodeIds} workingLabel={assistant.workingLabel} />
+            )}
             {contextMenu && (
               <div
                 className="shape-context-menu fixed [z-index:100] grid [min-width:190px] [border-radius:var(--ui-radius)] [padding:5px] [box-shadow:0_10px_28px_rgb(37_73_82_/_18%)] [background:#fff] [border:1px_solid_var(--color-ui-teal-350)] dark:border-(--border-subtle) dark:bg-(--surface-panel) dark:text-(--text-primary) [&_button]:w-full [.canvas-stage.exporting_&]:hidden"
@@ -3878,6 +3921,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                     }}
                     onSend={(text, attachments) => {
                       assistantDraftRef.current = "";
+                      setAssistantWorkingNodeIds(assistantShapeMentions.map((mention) => mention.id));
                       setAssistantShapeMentions([]);
                       void assistant.sendChatMessage(text, attachments);
                     }}
