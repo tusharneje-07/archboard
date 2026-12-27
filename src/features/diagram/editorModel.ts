@@ -50,14 +50,22 @@ export function collectDescendantNodeIds(
   selectedIds: ReadonlyArray<string>,
 ): Set<string> {
   const included = new Set(selectedIds);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const node of nodes) {
-      if (node.parentId && included.has(node.parentId) && !included.has(node.id)) {
-        included.add(node.id);
-        changed = true;
-      }
+  const childrenByParent = new Map<string, Array<string>>();
+  for (const node of nodes) {
+    if (!node.parentId) {
+      continue;
+    }
+    const children = childrenByParent.get(node.parentId);
+    if (children) {
+      children.push(node.id);
+    } else {
+      childrenByParent.set(node.parentId, [node.id]);
+    }
+  }
+  // Set iteration visits newly added descendants once, including in cyclic input.
+  for (const parentId of included) {
+    for (const childId of childrenByParent.get(parentId) ?? []) {
+      included.add(childId);
     }
   }
   return included;
