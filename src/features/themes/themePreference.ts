@@ -8,9 +8,9 @@ const THEME_STORAGE_KEY = "archboard-theme-preference";
 export function readThemePreference(): ThemePreference {
   try {
     const storedValue: unknown = localStorage.getItem(THEME_STORAGE_KEY);
-    return Schema.is(themePreferenceSchema)(storedValue) ? storedValue : "system";
+    return Schema.is(themePreferenceSchema)(storedValue) ? storedValue : "light";
   } catch {
-    return "system";
+    return "light";
   }
 }
 

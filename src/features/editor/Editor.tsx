@@ -151,7 +151,7 @@ import {
   writeCanvasBackgroundColorPreference,
   writeCanvasGridStylePreference,
 } from "./canvasPreferences";
-import { CanvasToolbar, canvasToolShortcuts } from "./CanvasToolbar";
+import { CanvasToolbar, canvasToolShortcuts, PencilOptionsPanel } from "./CanvasToolbar";
 import type { CanvasTool, PencilSettings } from "./CanvasToolbar";
 import { CodeEditor } from "./CodeEditor";
 import type { CodeEditorHandle } from "./CodeEditor";
@@ -1529,7 +1529,16 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
   }, [redoDiagram, undoDiagram, copySelectedShapes, deleteSelected, deleteShapes, clearEraserVisuals]);
   const selected = nodes.find((n) => n.id === selectedId);
   const selectedEdge = edges.find((e) => e.id === selectedId);
-  const inspectorPopupVisible = Boolean(selected || selectedEdge);
+  const showPencilOptions = activeTool === "pencil" || selected?.data.kind === "freehand";
+  const selectedPencilSettings =
+    selected?.data.kind === "freehand"
+      ? {
+          color: selected.data.border,
+          thickness: Number((selected.data.borderWidth * (viewport.zoom || 1)).toFixed(1)),
+          style: selected.data.freehandStyle ?? "solid",
+        }
+      : pencilSettings;
+  const inspectorPopupVisible = Boolean(selected || selectedEdge || showPencilOptions);
   const setLabelShapeConfigurationOpen = useCallback(
     (isOpen: boolean) => setLabelShapeConfigurationTarget(isOpen ? selectedId : ""),
     [selectedId],
@@ -3244,7 +3253,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
         <section className="relative flex [min-width:0] flex-1 flex-col [background:var(--color-ui-blue-20)] dark:bg-(--surface-page) dark:text-(--text-primary)">
           {activeTool === "select" && !assistantShapePicking && <InvertedCanvasCursor />}
           <div
-            className={String.raw`canvas-stage relative flex-1 dark:bg-ui-slate-310 [&_.react-flow\_\_node:has(.diagram-node.line.is-selected)]:bg-transparent [&_.react-flow\_\_node:has(.diagram-node.line.is-selected)]:shadow-none [&_.react-flow\_\_node:has(.diagram-node.line.is-selected)]:[outline:none] [&_.react-flow\_\_node:has(.diagram-node.line.is-selected)]:[background:transparent] [&_.react-flow\_\_node:has(.diagram-node.line.is-selected)]:[border:0] ${singleLineSelection ? String.raw`hide-line-selection [&_.react-flow\_\_nodesselection-rect]:hidden` : ""} [&.assistant-shape-picking_.react-flow\_\_node]:cursor-crosshair! [&.assistant-shape-picking_.react-flow\_\_pane]:cursor-crosshair! [&.export-transparent]:[background-color:transparent]! dark:[&.exporting]:bg-[#f8fafc] [&.exporting_.panel-reopen]:hidden [&.exporting_.react-flow]:h-full [&.exporting_.react-flow]:w-full [&.exporting_.react-flow\_\_node_.react-flow\_\_handle]:opacity-0 [&.tool-draw_.react-flow\_\_pane]:cursor-crosshair [&.tool-hand_.react-flow\_\_pane]:cursor-grab [&.tool-hand_.react-flow\_\_pane:active]:cursor-grabbing [&:not(.tool-draw):not(.tool-hand):not(.assistant-shape-picking)_.react-flow\_\_node]:cursor-default! [&:not(.tool-draw):not(.tool-hand):not(.assistant-shape-picking)_.react-flow\_\_pane]:cursor-default! [@media(hover:hover)_and_(pointer:fine)]:supports-[mix-blend-mode:difference]:[.inverted-canvas-cursor-ready_&:not(.tool-draw):not(.tool-hand):not(.assistant-shape-picking)_.react-flow\_\_node]:cursor-none! [@media(hover:hover)_and_(pointer:fine)]:supports-[mix-blend-mode:difference]:[.inverted-canvas-cursor-ready_&:not(.tool-draw):not(.tool-hand):not(.assistant-shape-picking)_.react-flow\_\_pane]:cursor-none! [min-height:0]${activeTool === "hand" ? " tool-hand" : activeTool === "select" ? "" : " tool-draw"}${assistantShapePicking ? " assistant-shape-picking" : ""}`}
+            className={String.raw`canvas-stage relative flex-1 dark:bg-ui-slate-310 [&_.react-flow\_\_node:has(.diagram-node.line.is-selected)]:bg-transparent [&_.react-flow\_\_node:has(.diagram-node.line.is-selected)]:shadow-none [&_.react-flow\_\_node:has(.diagram-node.line.is-selected)]:[outline:none] [&_.react-flow\_\_node:has(.diagram-node.line.is-selected)]:[background:transparent] [&_.react-flow\_\_node:has(.diagram-node.line.is-selected)]:[border:0] ${singleLineSelection ? String.raw`hide-line-selection [&_.react-flow\_\_nodesselection-rect]:hidden` : ""} [&.assistant-shape-picking_.react-flow\_\_node]:cursor-crosshair! [&.assistant-shape-picking_.react-flow\_\_pane]:cursor-crosshair! [&.export-transparent]:[background-color:transparent]! dark:[&.exporting]:bg-[#f8fafc] [&.exporting_.panel-reopen]:hidden [&.exporting_.react-flow]:h-full [&.exporting_.react-flow]:w-full [&.exporting_.react-flow\_\_node_.react-flow\_\_handle]:opacity-0 [&.tool-draw_.react-flow\_\_pane]:cursor-crosshair [&.tool-eraser_.react-flow\_\_pane]:[cursor:url('/cursors/eraser.svg')_3_21,_crosshair]! [&.tool-hand_.react-flow\_\_pane]:cursor-grab [&.tool-hand_.react-flow\_\_pane:active]:cursor-grabbing [&.tool-pencil_.react-flow\_\_pane]:[cursor:url('/cursors/pencil.svg')_3_21,_crosshair]! [&:not(.tool-draw):not(.tool-hand):not(.assistant-shape-picking)_.react-flow\_\_node]:cursor-default! [&:not(.tool-draw):not(.tool-hand):not(.assistant-shape-picking)_.react-flow\_\_pane]:cursor-default! [@media(hover:hover)_and_(pointer:fine)]:supports-[mix-blend-mode:difference]:[.inverted-canvas-cursor-ready_&:not(.tool-draw):not(.tool-hand):not(.assistant-shape-picking)_.react-flow\_\_node]:cursor-none! [@media(hover:hover)_and_(pointer:fine)]:supports-[mix-blend-mode:difference]:[.inverted-canvas-cursor-ready_&:not(.tool-draw):not(.tool-hand):not(.assistant-shape-picking)_.react-flow\_\_pane]:cursor-none! [min-height:0]${activeTool === "hand" ? " tool-hand" : activeTool === "select" ? "" : " tool-draw"}${activeTool === "pencil" ? " tool-pencil" : activeTool === "eraser" ? " tool-eraser" : ""}${assistantShapePicking ? " assistant-shape-picking" : ""}`}
             style={canvasBackgroundColor ? { backgroundColor: canvasBackgroundColor } : undefined}
             ref={canvas}
             onPointerDownCapture={onDrawingPointerDown}
@@ -3262,8 +3271,6 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                   setAssistantShapePicking(false);
                 }
               }}
-              pencilSettings={pencilSettings}
-              onPencilSettingsChange={setPencilSettings}
             />
             <div
               className="absolute bottom-4 left-4 z-[12] flex items-center gap-3 text-[#29434c] max-[700px]:hidden [.canvas-stage.exporting_&]:hidden"
@@ -3669,32 +3676,61 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                 <div>
                   <Eyebrow>Selection</Eyebrow>
                   <Heading>
-                    {selectedEdge
-                      ? "Connector"
-                      : selected
-                        ? `${selected.data.kind.charAt(0).toUpperCase()}${selected.data.kind.slice(1)}`
-                        : "Properties"}
+                    {showPencilOptions
+                      ? "Pencil"
+                      : selectedEdge
+                        ? "Connector"
+                        : selected
+                          ? `${selected.data.kind.charAt(0).toUpperCase()}${selected.data.kind.slice(1)}`
+                          : "Properties"}
                   </Heading>
                 </div>
               </div>
-              {!labelShapeConfigurationOpen && (
-                <div className="inspector-tabs mt-[23px] mb-4 flex gap-ui-15" role="tablist" aria-label="Inspector">
-                  {availableTabs.map((t) => (
-                    <InspectorTabButton active={activeTab === t} key={t} onClick={() => setTab(t)}>
-                      {selected?.data.kind === "line" && t === "connector" ? "Text" : t}
-                    </InspectorTabButton>
-                  ))}
+              {showPencilOptions ? (
+                <div
+                  className="inspector-tabs mt-[23px] mb-4 flex gap-ui-15"
+                  role="tablist"
+                  aria-label="Pencil inspector"
+                >
+                  <InspectorTabButton active onClick={() => undefined}>
+                    Appearance
+                  </InspectorTabButton>
                 </div>
+              ) : (
+                !labelShapeConfigurationOpen && (
+                  <div className="inspector-tabs mt-[23px] mb-4 flex gap-ui-15" role="tablist" aria-label="Inspector">
+                    {availableTabs.map((t) => (
+                      <InspectorTabButton active={activeTab === t} key={t} onClick={() => setTab(t)}>
+                        {selected?.data.kind === "line" && t === "connector" ? "Text" : t}
+                      </InspectorTabButton>
+                    ))}
+                  </div>
+                )
               )}
               <div
                 className="inspector-scroll [min-height:0] flex-1 [scrollbar-width:none] [overflow-x:hidden] [overflow-y:auto] pb-2.5 dark:bg-(--surface-panel) dark:text-(--text-primary) [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden [&_*::-webkit-scrollbar]:h-0 [&_*::-webkit-scrollbar]:w-0 [&::-webkit-scrollbar]:hidden [&::-webkit-scrollbar]:h-0 [&::-webkit-scrollbar]:w-0"
                 ref={inspectorScrollRef}
                 onScroll={(event) => saveInspectorScroll(activeTab, event.currentTarget.scrollTop)}
               >
+                {showPencilOptions && (
+                  <PencilOptionsPanel
+                    pencilSettings={selectedPencilSettings}
+                    onPencilSettingsChange={(settings) => {
+                      setPencilSettings(settings);
+                      if (selected?.data.kind === "freehand") {
+                        updateSelected({
+                          border: settings.color,
+                          borderWidth: settings.thickness / (viewport.zoom || 1),
+                          freehandStyle: settings.style,
+                        });
+                      }
+                    }}
+                  />
+                )}
                 {selected && !selectedEdge && activeTab === "text" && (
                   <TextPanel data={selected.data} update={updateSelected} />
                 )}
-                {selected && !selectedEdge && activeTab === "appearance" && (
+                {!showPencilOptions && selected && !selectedEdge && activeTab === "appearance" && (
                   <AppearancePanel
                     data={selected.data}
                     update={updateSelected}
@@ -3733,21 +3769,23 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
                   />
                 )}
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="regular"
-                onClick={() => {
-                  snapshot();
-                  setNodes((ns) => ns.filter((n) => n.id !== selectedId));
-                  setEdges((es) =>
-                    es.filter((e) => e.id !== selectedId && e.source !== selectedId && e.target !== selectedId),
-                  );
-                  setSelectedId("");
-                }}
-              >
-                <Trash2 size={14} /> Delete selected
-              </Button>
+              {(selected || selectedEdge) && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="regular"
+                  onClick={() => {
+                    snapshot();
+                    setNodes((ns) => ns.filter((n) => n.id !== selectedId));
+                    setEdges((es) =>
+                      es.filter((e) => e.id !== selectedId && e.source !== selectedId && e.target !== selectedId),
+                    );
+                    setSelectedId("");
+                  }}
+                >
+                  <Trash2 size={14} /> Delete selected
+                </Button>
+              )}
             </div>
             <div
               className="panel-resizer absolute [top:0] [bottom:0] [z-index:30] [width:6px] [cursor:col-resize] [touch-action:none] hover:[opacity:0.45] hover:[background:var(--color-ui-teal-600)] [.app-shell_&:active]:bg-transparent [.app-shell_&:active]:[opacity:1] [.app-shell_&:hover]:bg-transparent [.app-shell_&:hover]:[opacity:1] [.panel-resizer&]:left-[-3px]"

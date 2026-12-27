@@ -816,7 +816,7 @@ export function PresentationView({
         }}
       >
         <ReactFlow
-          className={`${flowClassName} presentation-flow h-full w-full${tool === "hand" || spaceHeld ? " [&_.react-flow__pane]:cursor-grab [&_.react-flow__pane.dragging]:cursor-grabbing" : ""}`}
+          className={`${flowClassName} presentation-flow h-full w-full${tool === "hand" || spaceHeld ? String.raw` [&_.react-flow\_\_pane]:cursor-grab! [&_.react-flow\_\_pane.dragging]:cursor-grabbing!` : ""}`}
           nodes={presentationNodes}
           edges={edges}
           nodeTypes={nodeTypes}
@@ -872,7 +872,7 @@ export function PresentationView({
             </svg>
             <canvas
               ref={drawing}
-              className={`[pointer-events:none] absolute [inset:0] [z-index:20] [height:100%] [width:100%] [touch-action:none] [&.drawing]:[pointer-events:auto] [&.drawing]:cursor-crosshair [&.laser-active]:[pointer-events:auto] [&.laser-active]:cursor-none [&.space-held]:pointer-events-none [&.space-held]:cursor-grab ${spaceHeld || tool === "hand" ? "space-held" : tool === "laser" ? "laser-active" : "drawing"}`}
+              className={`[pointer-events:none] absolute [inset:0] [z-index:20] [height:100%] [width:100%] [touch-action:none] [&.drawing]:[pointer-events:auto] [&.drawing]:cursor-crosshair [&.eraser-active]:[cursor:url('/cursors/eraser.svg')_3_21,_crosshair] [&.highlighter-active]:[cursor:url('/cursors/highlighter.svg')_3_21,_crosshair] [&.laser-active]:[pointer-events:auto] [&.laser-active]:cursor-none [&.pencil-active]:[cursor:url('/cursors/pencil.svg')_3_21,_crosshair] [&.space-held]:pointer-events-none [&.space-held]:cursor-grab ${spaceHeld || tool === "hand" ? "space-held" : tool === "laser" ? "laser-active" : `drawing ${tool}-active`}`}
               role="img"
               aria-label={`Presentation drawing canvas. Active tool: ${tool}.`}
               aria-describedby="presentation-canvas-status"

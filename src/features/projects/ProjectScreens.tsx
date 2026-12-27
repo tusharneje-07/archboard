@@ -280,6 +280,7 @@ export function ProfileScreen({
   onThemeChange: (preference: ThemePreference) => void;
 }) {
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
+  const [pendingTheme, setPendingTheme] = useState<ThemePreference | null>(null);
   const [authToken, setAuthToken] = useState("");
   const [loading, setLoading] = useState(!isDev);
   const [creating, setCreating] = useState(false);
@@ -288,6 +289,31 @@ export function ProfileScreen({
   const [copied, setCopied] = useState(false);
   const [assistantNotice, setAssistantNotice] = useState("");
   const [profileRequest, setProfileRequest] = useState({ isDev, profileHash, getAccessToken });
+  const chooseTheme = (preference: ThemePreference) => {
+    if (preference === "light" || preference === themePreference) {
+      onThemeChange(preference);
+      return;
+    }
+    setPendingTheme(preference);
+  };
+  const confirmThemeChange = () => {
+    if (pendingTheme) {
+      onThemeChange(pendingTheme);
+    }
+    setPendingTheme(null);
+  };
+  useEffect(() => {
+    if (!pendingTheme) {
+      return;
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPendingTheme(null);
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [pendingTheme]);
   if (
     profileRequest.isDev !== isDev ||
     profileRequest.profileHash !== profileHash ||
@@ -455,9 +481,11 @@ export function ProfileScreen({
           className={`sticky top-6 grid gap-1 [align-self:start] max-[760px]:fixed max-[760px]:top-[calc(58px_+_12px)] max-[760px]:right-3.5 max-[760px]:z-[120] max-[760px]:block [&_a]:flex [&_a]:min-h-9 [&_a]:items-center [&_a]:gap-ui-9 [&_a]:rounded-(--ui-radius) [&_a]:p-[0_10px] [&_a]:text-ui-12 [&_a]:font-semibold [&_a]:text-(--text-secondary) [&_a]:[text-decoration:none] max-[760px]:[&_a]:min-h-11 max-[760px]:[&_a]:[padding-inline:11px] max-[760px]:[&_a]:text-ui-13 [&_a:focus-visible]:bg-(--surface-hover) [&_a:focus-visible]:text-(--text-primary) [&_a:focus-visible]:outline-none [&_a:hover]:bg-(--surface-hover) [&_a:hover]:text-(--text-primary) [&_a:hover]:outline-none settings-nav${settingsMenuOpen ? " is-open" : ""}`}
           aria-label="Profile settings"
         >
-          <div className="hidden max-[760px]:grid max-[760px]:h-11 max-[760px]:min-h-11 max-[760px]:w-11 max-[760px]:min-w-11 max-[760px]:place-items-center max-[760px]:rounded-[12px] max-[760px]:bg-(--surface-panel) max-[760px]:p-0 max-[760px]:text-(--text-primary) max-[760px]:shadow-[0_5px_18px_rgb(24_47_54_/_12%)] max-[760px]:[border:1px_solid_var(--border-subtle)]">
+          <div className="hidden max-[760px]:grid max-[760px]:place-items-center">
             <Button
               variant="secondary"
+              iconOnly
+              size="spacious"
               type="button"
               aria-label={settingsMenuOpen ? "Close settings menu" : "Open settings menu"}
               aria-expanded={settingsMenuOpen}
@@ -522,7 +550,7 @@ export function ProfileScreen({
                 <strong>Theme</strong>
                 <p>System follows your operating system and updates when it changes.</p>
               </div>
-              <div className="settings-theme-control inline-flex min-w-52.5 flex-none gap-2 max-[760px]:w-full max-[760px]:min-w-0 max-[760px]:gap-1.5 [&_button]:border-(--border-subtle) [&_button]:text-(--text-secondary) [&_button.active]:bg-(--surface-hover) [&_button.active]:font-bold [&_button.active]:text-(--text-primary)">
+              <div className="settings-theme-control inline-flex min-w-52.5 flex-none gap-2 max-[760px]:w-full max-[760px]:min-w-0 max-[760px]:gap-1.5 [&_button]:border-(--border-subtle) [&_button]:text-(--text-secondary) [&_button.active]:bg-(--surface-hover) [&_button.active]:font-bold [&_button.active]:text-(--text-primary) [&>.segmented]:w-full">
                 <Segmented label="Theme">
                   {(["system", "light", "dark"] as const).map((preference) => (
                     <button
@@ -530,7 +558,7 @@ export function ProfileScreen({
                       type="button"
                       className={`[.settings-theme-control_&]:relative [.settings-theme-control_&]:flex [.settings-theme-control_&]:min-h-12 [.settings-theme-control_&]:flex-col [.settings-theme-control_&]:items-center [.settings-theme-control_&]:justify-center [.settings-theme-control_&]:p-[8px_8px_5px] max-[760px]:[.settings-theme-control_&]:min-h-13 max-[760px]:[.settings-theme-control_&]:[padding-inline:5px] settings-theme-choice${themePreference === preference ? " active" : ""}`}
                       aria-pressed={themePreference === preference}
-                      onClick={() => onThemeChange(preference)}
+                      onClick={() => chooseTheme(preference)}
                     >
                       <span className="absolute top-[-7px] right-[5px] z-[1] inline-flex min-h-4 items-center rounded-full bg-(--surface-control) p-[1px_6px_2px] text-[8px] leading-[1] font-bold tracking-[0.02em] text-(--text-secondary) [text-transform:none] shadow-[0_1px_3px_rgb(24_47_54_/_10%)] [border:1px_solid_var(--border-subtle)]">
                         {preference === "light" ? "Default" : "Beta"}
@@ -656,6 +684,24 @@ export function ProfileScreen({
           </section>
         </section>
       </div>
+      {pendingTheme && (
+        <ProjectDialog labelledBy="theme-development-title" describedBy="theme-development-description">
+          <Eyebrow>Appearance</Eyebrow>
+          <Heading id="theme-development-title">Theme in development</Heading>
+          <p id="theme-development-description">
+            The {pendingTheme === "system" ? "System" : "Dark"} theme may not work as intended while it is in
+            development. Do you want to switch anyway?
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button size="medium" variant="secondary" type="button" autoFocus onClick={() => setPendingTheme(null)}>
+              Keep current theme
+            </Button>
+            <Button size="medium" type="button" variant="primary" onClick={confirmThemeChange}>
+              Switch to {pendingTheme === "system" ? "System" : "Dark"}
+            </Button>
+          </div>
+        </ProjectDialog>
+      )}
     </main>
   );
 }
@@ -1957,13 +2003,23 @@ export function HomeScreen({
   );
 }
 
-function ProjectDialog({ children }: { children: ReactNode }) {
+function ProjectDialog({
+  children,
+  labelledBy,
+  describedBy,
+}: {
+  children: ReactNode;
+  labelledBy?: string;
+  describedBy?: string;
+}) {
   return (
     <div className="project-dialog-backdrop fixed [inset:0] [z-index:200] grid [place-items:center] p-6 [background:rgb(18_39_46_/_36%)]">
       <div
         className="project-dialog [width:min(390px,_100%)] [border-radius:var(--ui-radius)] p-6 [box-shadow:0_20px_60px_rgb(15_48_58_/_22%)] [background:#fff] [border:1px_solid_var(--color-ui-teal-360)] dark:border-(--border-subtle) dark:bg-(--surface-panel) dark:text-(--text-primary) [&_h2]:m-[7px_0_8px] [&_h2]:text-ui-20 [&_h2]:tracking-[-0.5px] [&_h2]:[overflow-wrap:anywhere] [&_h2]:text-(--text-primary) [&_p]:m-[0_0_18px] [&_p]:text-ui-12 [&_p]:leading-[1.5] [&_p]:text-ui-slate-250"
         role="dialog"
         aria-modal="true"
+        aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
       >
         {children}
       </div>

@@ -19,6 +19,8 @@ import { memo, useState } from "react";
 import { ColorPicker } from "../../components/ui/ColorPicker";
 import { Slider } from "../../components/ui/Slider";
 import type { ShapeKind } from "../diagram/types";
+import { SectionLabel } from "./InspectorField";
+import { InspectorContent } from "./InspectorLayout";
 
 export type PencilStrokeStyle = "solid" | "dashed" | "dotted";
 export type PencilSettings = { color: string; thickness: number; style: PencilStrokeStyle };
@@ -63,6 +65,9 @@ export const canvasToolShortcuts: ReadonlyMap<string, CanvasTool> = shortcuts;
 type CanvasToolbarProps = {
   activeTool: CanvasTool;
   onSelectTool: (tool: CanvasTool) => void;
+};
+
+type PencilOptionsProps = {
   pencilSettings: PencilSettings;
   onPencilSettingsChange: (settings: PencilSettings) => void;
 };
@@ -72,13 +77,18 @@ const pencilStrokeStyles: Array<{ style: PencilStrokeStyle; label: string }> = [
   { style: "dashed", label: "Dashed" },
   { style: "dotted", label: "Dotted" },
 ];
+const pencilColorPresets = [
+  "#1F2528",
+  "#176B7D",
+  "#2563EB",
+  "#16A34A",
+  "#CA8A04",
+  "#EA580C",
+  "#DC2626",
+  "#7C3AED",
+] as const;
 
-export const CanvasToolbar = memo(function CanvasToolbar({
-  activeTool,
-  onSelectTool,
-  pencilSettings,
-  onPencilSettingsChange,
-}: CanvasToolbarProps) {
+export const CanvasToolbar = memo(function CanvasToolbar({ activeTool, onSelectTool }: CanvasToolbarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   return (
     <>
@@ -124,58 +134,82 @@ export const CanvasToolbar = memo(function CanvasToolbar({
           ))}
         </div>
       </div>
-      {activeTool === "pencil" && (
-        <div
-          className="absolute top-[auto] bottom-16 left-[50%] z-[26] grid w-[min(300px,_calc(100%_-_24px))] [transform:translateX(-50%)] grid-cols-[52px_minmax(0,_1fr)] gap-[12px_14px] rounded-(--ui-radius) bg-(--surface-panel) p-3 text-(--text-primary) shadow-[0_8px_24px_rgb(30_57_64_/_16%)] [border:1px_solid_var(--border-subtle)] [.canvas-stage.exporting_&]:hidden"
-          role="group"
-          aria-label="Pencil options"
-        >
-          <div className="grid min-w-0 [align-content:start] gap-ui-7 text-ui-11 font-semibold text-(--text-secondary) [&_output]:text-ui-10 [&_output]:font-medium [&_output]:text-(--text-secondary) [&>span]:flex [&>span]:min-h-4 [&>span]:items-center [&>span]:justify-between [&>span]:gap-2">
-            <span>Color</span>
-            <ColorPicker
-              aria-label="Pencil color"
-              showOpacity={false}
-              value={pencilSettings.color}
-              onChange={(color) => onPencilSettingsChange({ ...pencilSettings, color })}
-            />
-          </div>
-          <label className="grid min-w-0 [align-content:start] gap-ui-7 text-ui-11 font-semibold text-(--text-secondary) [&_output]:text-ui-10 [&_output]:font-medium [&_output]:text-(--text-secondary) [&>span]:flex [&>span]:min-h-4 [&>span]:items-center [&>span]:justify-between [&>span]:gap-2">
-            <span>
-              Thickness <output>{pencilSettings.thickness}px</output>
-            </span>
-            <Slider
-              aria-label="Pencil thickness"
-              min="1"
-              max="12"
-              step="0.5"
-              value={pencilSettings.thickness}
-              onChange={(event) => onPencilSettingsChange({ ...pencilSettings, thickness: Number(event.target.value) })}
-            />
-          </label>
-          <div className="[grid-column:1_/_-1] flex min-w-0 [align-content:start] items-center justify-between gap-3 text-ui-11 font-semibold text-(--text-secondary) [&_output]:text-ui-10 [&_output]:font-medium [&_output]:text-(--text-secondary) [&>span]:flex [&>span]:min-h-4 [&>span]:items-center [&>span]:justify-between [&>span]:gap-2">
-            <span>Stroke style</span>
-            <div className="pencil-style-options flex items-center gap-2" role="group" aria-label="Pencil stroke style">
-              {pencilStrokeStyles.map(({ style, label }) => (
-                <button
-                  key={style}
-
-                  type="button"
-                  className={`[.app-shell_.pencil-style-options_&]:grid [.app-shell_.pencil-style-options_&]:h-8.5 [.app-shell_.pencil-style-options_&]:w-9.5 [.app-shell_.pencil-style-options_&]:min-w-9.5 [.app-shell_.pencil-style-options_&]:place-items-center [.app-shell_.pencil-style-options_&]:rounded-(--ui-radius) [.app-shell_.pencil-style-options_&]:bg-(--surface-control) [.app-shell_.pencil-style-options_&]:p-0 [.app-shell_.pencil-style-options_&]:text-(--text-primary) [.app-shell_.pencil-style-options_&]:[border:1px_solid_transparent] [.app-shell_.pencil-style-options_&.active]:border-(--button-hover-border) [.app-shell_.pencil-style-options_&.active]:bg-(--button-hover-background) [.app-shell_.pencil-style-options_&.active]:text-(--button-hover-color) pencil-style-button${pencilSettings.style === style ? " active" : ""}`}
-                  title={label}
-                  aria-label={label}
-                  aria-pressed={pencilSettings.style === style}
-                  onClick={() => onPencilSettingsChange({ ...pencilSettings, style })}
-                >
-                  <span
-                    className={`block w-5 [border-top:2px_solid_currentcolor] [&.dashed]:[border-top-style:dashed] [&.dotted]:[border-top-style:dotted] ${style}`}
-                    aria-hidden="true"
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </>
+  );
+});
+
+export const PencilOptionsPanel = memo(function PencilOptionsPanel({
+  pencilSettings,
+  onPencilSettingsChange,
+}: PencilOptionsProps) {
+  return (
+    <InspectorContent storageKey="tool:pencil">
+      <SectionLabel>Color</SectionLabel>
+      <div className="grid gap-2.5" role="group" aria-label="Pencil color options">
+        <ColorPicker
+          aria-label="Pencil color"
+          showOpacity={false}
+          value={pencilSettings.color}
+          onChange={(color) => onPencilSettingsChange({ ...pencilSettings, color })}
+        />
+        <div className="grid grid-cols-4 gap-2" role="group" aria-label="Predefined pencil colors">
+          {pencilColorPresets.map((preset) => {
+            const selected = pencilSettings.color.trim().toUpperCase() === preset;
+            return (
+              <button
+                key={preset}
+                type="button"
+                className={`h-10 w-full rounded-(--ui-radius) border transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--control-border-hover) ${selected ? "border-(--text-primary) ring-2 ring-(--control-border-hover) ring-offset-1 ring-offset-(--surface-panel)" : "border-(--border-subtle)"}`}
+                style={{ backgroundColor: preset }}
+                title={preset}
+                aria-label={`Set pencil color to ${preset}`}
+                aria-pressed={selected}
+                onClick={() => onPencilSettingsChange({ ...pencilSettings, color: preset })}
+              />
+            );
+          })}
+        </div>
+      </div>
+      <SectionLabel>Stroke style</SectionLabel>
+      <div className="grid gap-2.5" role="group" aria-label="Pencil stroke style options">
+        <div className="grid grid-cols-3 gap-6" role="group" aria-label="Pencil stroke style">
+          {pencilStrokeStyles.map(({ style, label }) => (
+            <button
+              key={style}
+              type="button"
+              className={`grid h-8 place-items-center rounded-[20px] border bg-(--surface-panel) text-(--text-secondary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--control-border-hover) ${pencilSettings.style === style ? "border-ui-teal-400 bg-ui-teal-150 text-ui-teal-880 dark:border-ui-teal-810 dark:bg-ui-teal-950 dark:text-ui-teal-480" : "border-(--control-border)"}`}
+              title={label}
+              aria-label={label}
+              aria-pressed={pencilSettings.style === style}
+              onClick={() => onPencilSettingsChange({ ...pencilSettings, style })}
+            >
+              <span
+                className={`block w-1/2 border-t-2 border-current ${style === "dashed" ? "border-dashed" : style === "dotted" ? "border-dotted" : "border-solid"}`}
+                aria-hidden="true"
+              />
+            </button>
+          ))}
+        </div>
+      </div>
+      <SectionLabel>Thickness</SectionLabel>
+      <div className="grid gap-2.5">
+        <label
+          className="flex items-center justify-between gap-2 text-ui-12 font-semibold text-(--text-secondary)"
+          htmlFor="pencil-tool-thickness"
+        >
+          <span>Thickness</span>
+          <output>{pencilSettings.thickness}px</output>
+        </label>
+        <Slider
+          id="pencil-tool-thickness"
+          aria-label="Pencil thickness"
+          min="1"
+          max="12"
+          step="0.5"
+          value={pencilSettings.thickness}
+          onChange={(event) => onPencilSettingsChange({ ...pencilSettings, thickness: Number(event.target.value) })}
+        />
+      </div>
+    </InspectorContent>
   );
 });
