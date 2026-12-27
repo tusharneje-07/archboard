@@ -160,6 +160,26 @@ import { InvertedCanvasCursor } from "./InvertedCanvasCursor";
 import { TrialFeaturePrompt } from "./TrialFeaturePrompt";
 import { WorkspaceMenu } from "./WorkspaceMenu";
 
+const waitForCanvasRender = () =>
+  new Promise<void>((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      window.clearTimeout(fallback);
+      resolve();
+    };
+    const fallback = window.setTimeout(finish, 100);
+    requestAnimationFrame(() => requestAnimationFrame(finish));
+  });
+
+const missingExportImageOptions = {
+  imagePlaceholder: "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=",
+  onImageErrorHandler: () => undefined,
+};
+
 const safeMermaidId = (id: string, index: number) => {
   const clean = id.replaceAll(/[^A-Za-z0-9_]/g, "_");
   return /^[_A-Za-z]/.test(clean) ? clean : `node_${index}_${clean || index}`;
@@ -2178,50 +2198,49 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       element.style.setProperty("flex", "0 0 auto");
       element.style.setProperty("overflow", "visible");
       void reactFlow.setViewport({ x: margin - bounds.minX, y: margin - bounds.minY, zoom: 1 });
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          void import("html-to-image")
-            .then(({ toPng }) => {
-              const options: NonNullable<Parameters<typeof toPng>[1]> = {
-                skipFonts: true,
-                pixelRatio: previewPixelRatio,
-                width,
-                height,
-                style: { width: `${width}px`, height: `${height}px`, flex: "0 0 auto", overflow: "visible" },
-              };
-              if (!transparentPreview) {
-                options.backgroundColor = canvasBackgroundColor ?? "#f8fafc";
-              }
-              return toPng(element, options);
-            })
-            .then((data) => {
-              if (active) {
-                setExportPreview(data);
-              }
-            })
-            .catch(() => {
-              if (active) {
-                setExportPreview("");
-                setExportPreviewFailed(true);
-              }
-            })
-            .finally(() => {
-              const original = previewOriginalRef.current;
-              if (original) {
-                element.classList.remove("exporting", "export-transparent");
-                element.style.setProperty("width", original.width);
-                element.style.setProperty("height", original.height);
-                element.style.setProperty("flex", original.flex);
-                element.style.setProperty("overflow", original.overflow);
-                void reactFlow.setViewport(original.viewport);
-              }
-              if (active) {
-                setExportPreviewLoading(false);
-              }
-              document.documentElement.removeAttribute("data-export-rendering");
-            });
-        }),
-      );
+      void waitForCanvasRender()
+        .then(() => import("html-to-image"))
+        .then(({ toPng }) => {
+          const options: NonNullable<Parameters<typeof toPng>[1]> = {
+            ...missingExportImageOptions,
+            skipFonts: true,
+            pixelRatio: previewPixelRatio,
+            width,
+            height,
+            style: { width: `${width}px`, height: `${height}px`, flex: "0 0 auto", overflow: "visible" },
+          };
+          if (!transparentPreview) {
+            options.backgroundColor = canvasBackgroundColor ?? "#f8fafc";
+          }
+          return toPng(element, options);
+        })
+        .then((data) => {
+          if (active) {
+            setExportPreview(data);
+          }
+        })
+        .catch((error: unknown) => {
+          logger.warn("Export preview rendering failed:", error);
+          if (active) {
+            setExportPreview("");
+            setExportPreviewFailed(true);
+          }
+        })
+        .finally(() => {
+          const original = previewOriginalRef.current;
+          if (original) {
+            element.classList.remove("exporting", "export-transparent");
+            element.style.setProperty("width", original.width);
+            element.style.setProperty("height", original.height);
+            element.style.setProperty("flex", original.flex);
+            element.style.setProperty("overflow", original.overflow);
+            void reactFlow.setViewport(original.viewport);
+          }
+          if (active) {
+            setExportPreviewLoading(false);
+          }
+          document.documentElement.removeAttribute("data-export-rendering");
+        });
     }, 120);
     return () => {
       active = false;
@@ -2400,11 +2419,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
           ? { x: -originX * scale, y: -originY * scale, zoom: scale }
           : { x: margin - minX, y: margin - minY, zoom: 1 },
       );
-      await new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => resolve());
-        });
-      });
+      await waitForCanvasRender();
       if (explicitViewport) {
         const renderedViewport = reactFlow.getViewport();
         assistantTransformRef.current = {
@@ -2421,6 +2436,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
       };
       const background = backgroundColor === undefined ? {} : { backgroundColor };
       const options = {
+        ...missingExportImageOptions,
         ...background,
         skipFonts: true,
         quality: quality / 100,
@@ -2436,6 +2452,7 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
           : format === "jpg"
             ? await toJpeg(canvasElement, options)
             : await toSvg(canvasElement, {
+                ...missingExportImageOptions,
                 ...background,
                 skipFonts: true,
                 width: exportWidth,
@@ -3499,10 +3516,21 @@ export function Editor({ project, getAccessToken, syncProjectToRemote, isTrial, 
               defaultEdgeOptions={{ type: "smart" }}
             >
               {canvasGridStyle === "dots" && (
-                <Background variant={BackgroundVariant.Dots} gap={20} size={2} color="#b8cbd0" />
+                <Background
+                  className="[.canvas-stage.exporting_&]:hidden"
+                  variant={BackgroundVariant.Dots}
+                  gap={20}
+                  size={2}
+                  color="#b8cbd0"
+                />
               )}
               {canvasGridStyle === "squares" && (
-                <Background variant={BackgroundVariant.Lines} gap={20} color="#b8cbd0" />
+                <Background
+                  className="[.canvas-stage.exporting_&]:hidden"
+                  variant={BackgroundVariant.Lines}
+                  gap={20}
+                  color="#b8cbd0"
+                />
               )}
               <ReferenceImageLayer
                 reference={referenceImage}
