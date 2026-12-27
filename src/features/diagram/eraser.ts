@@ -171,12 +171,15 @@ export function hitTestNodeSegment(
     if (!freehandPoints || freehandPoints.length === 0) {
       return false;
     }
+    const strokeMargin = margin + Math.max(0, node.data.borderWidth) / 2;
+    if (!boundsIntersectsSegment(bounds, a, b, strokeMargin)) {
+      return false;
+    }
     const worldPoints = freehandPoints.map((point) => ({
       x: pos.x + point.x * width,
       y: pos.y + point.y * height,
     }));
-    const strokeMargin = margin + Math.max(0, node.data.borderWidth) / 2;
-    return hitTestFreehandPoints(worldPoints, bounds, a, b, strokeMargin);
+    return hitTestPolylineSegment(worldPoints, a, b, strokeMargin);
   }
   if (node.data.kind === "line") {
     const center = { x: pos.x + width / 2, y: pos.y + height / 2 };
