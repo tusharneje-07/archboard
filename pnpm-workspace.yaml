@@ -5,3 +5,6 @@ allowBuilds:
 permissions:
   '@cloudflare/oxlint-config':
     skills: true
+skills:
+  dirs:
+    - .agents/skills
