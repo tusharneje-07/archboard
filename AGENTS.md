@@ -4,3 +4,4 @@
 - Nested `AGENTS.md` files add rules for their folder, such as `api/` and `src/components/ui/`.
 - Record hard-to-reverse decisions as ADRs in `docs/adr/`.
 - UI work: controls come from `src/components/ui`; style with Tailwind v4 utilities in the owning component, do not add component CSS or new stylesheets (`pnpm check` enforces stylesheet boundaries).
+- Compute: use focused checks while editing, then run `pnpm verify` on the final tree; repeat after changes or unresolved failures, not for an unchanged passing tree. It already includes type checking. Keep each worktree's `node_modules` independent; reuse the pnpm store instead of symlinking dependency directories. Before multi-agent evaluations, run one complete pilot, freeze the prompt/rubric, and bound concurrency and benchmark memory. See `docs/compute-workflows.md` for the audit evidence and procedure. This does not authorize delegation or resource cleanup by itself.

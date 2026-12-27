@@ -127,15 +127,15 @@ Run the complete local verification pipeline:
 pnpm run verify
 ```
 
-The verification pipeline runs Vite+ formatting and Cloudflare Oxlint checks, the full TypeScript project build, Vitest, and the Vite+ application build. Individual commands are available when a narrower check is needed:
+The verification pipeline runs Vite+ formatting, Cloudflare Oxlint and TypeScript checks together in `vp check`, then Vitest and the MCP viewer/application builds. A separate `typecheck` or `build` run is unnecessary after an unchanged tree passes `verify`. Individual commands are available when a narrower check is needed:
 
 ```bash
-pnpm run check          # Vite+ lint and formatting checks
+pnpm run check          # Vite+ lint, formatting, and TypeScript checks
 pnpm run lint           # Cloudflare Oxlint rules through Vite+
 pnpm run typecheck      # TypeScript project references
 pnpm run test          # Vitest test suite
 pnpm run test:watch     # Watch tests while editing
-pnpm run build          # TypeScript check and production bundle
+pnpm run build          # MCP viewer and application bundles
 pnpm run lint:fix       # Apply lint fixes and formatting
 pnpm run format         # Format supported source files
 pnpm run format:check   # Check formatting without writing
@@ -150,6 +150,7 @@ GitHub Actions runs `pnpm install --frozen-lockfile` and `pnpm run verify` for p
 - [`AGENTS.md`](AGENTS.md) — production and live-data guardrail.
 - [`package.json`](package.json) — scripts and dependency manifest.
 - [`CI workflow`](.github/workflows/ci.yml) — automated verification configuration.
+- [`Compute workflows`](docs/compute-workflows.md) — historical resource bottlenecks and bounded verification/evaluation procedures.
 
 ## 09. Contributing
 
