@@ -1,4 +1,11 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
+  },
   "functions": {
     "api/index.ts": {
       "includeFiles": "{SKILL.md,api/fonts/**,api/mcp-app.html,dist/index.html}"
