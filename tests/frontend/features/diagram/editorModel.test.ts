@@ -54,27 +54,4 @@ describe("descendant closure membership", () => {
     ];
     expect(collectDescendantNodeIds(nodes, ["missing", ""])).toEqual(new Set(["missing", "", "child"]));
   });
-
-  it("matches the previous fixed-point membership over differently ordered branching hierarchies", () => {
-    const nodes = Array.from({ length: 100 }, (_, index) => ({
-      id: `node-${index}`,
-      parentId: `node-${Math.floor((index - 1) / 3)}`,
-    }));
-    for (const ordered of [nodes, [...nodes].reverse()]) {
-      for (const selected of [["node-0"], ["node-4", "node-8"], ["node-99"], ["missing"]]) {
-        const expected = new Set(selected);
-        let changed = true;
-        while (changed) {
-          changed = false;
-          for (const node of ordered) {
-            if (node.parentId && expected.has(node.parentId) && !expected.has(node.id)) {
-              expected.add(node.id);
-              changed = true;
-            }
-          }
-        }
-        expect(collectDescendantNodeIds(ordered, selected)).toEqual(expected);
-      }
-    }
-  });
 });

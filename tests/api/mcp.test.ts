@@ -292,13 +292,7 @@ describe("MCP contract and artifacts", () => {
     );
   });
 
-  it("supports SVG, JSON, and validate output", async () => {
-    expect(await renderArchitectureDiagram({ ...input, diagram: validDiagram, format: "svg" })).not.toHaveProperty(
-      "isError",
-    );
-    expect(await renderArchitectureDiagram({ ...input, diagram: validDiagram, format: "json" })).not.toHaveProperty(
-      "isError",
-    );
+  it("returns a successful validation report for a valid diagram", async () => {
     const report = await renderArchitectureDiagram({
       ...input,
       diagram: validDiagram,

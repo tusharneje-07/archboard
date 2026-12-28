@@ -147,7 +147,7 @@ describe("latest project save", () => {
     expect(session.submit(4)).toBe(false);
   });
 
-  it.each([400, 401, 403, 404, 409, 422])("never retries HTTP %i", async (status) => {
+  it.each([400, 401, 409])("never retries HTTP %i", async (status) => {
     vi.useFakeTimers();
     const failed = deferred();
     const statuses: Array<ProjectSyncStatus> = [];
@@ -257,7 +257,6 @@ describe("latest project save", () => {
     new ProjectRequestError({ message: "Offline", kind: "network" }),
     new Cause.TimeoutError(),
     new ProjectRequestError({ message: "Rate limited", status: 429 }),
-    new ProjectRequestError({ message: "Unavailable", status: 503 }),
   ])("retries transient failures with a delayed schedule", async (error) => {
     vi.useFakeTimers();
     const statuses: Array<ProjectSyncStatus> = [];

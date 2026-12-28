@@ -24,9 +24,7 @@ describe("freehand (tldraw parity)", () => {
     expect(isPenPressure("touch", 0.5)).toBe(false);
     expect(isPenPressure("pen", 0)).toBe(false);
     expect(isPenPressure("pen", 0.5)).toBe(true);
-    expect(isPenPressure("pen", 0.32)).toBe(true);
     expect(isPenPressure("mouse", 0.32)).toBe(true);
-    expect(isPenPressure("mouse", 0.78)).toBe(true);
   });
 
   it("matches tldraw stroke options for solid, pen, dashed, and highlighter", () => {

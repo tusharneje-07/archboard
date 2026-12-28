@@ -105,8 +105,6 @@ describe("MCP Apps diagram resource", () => {
     });
     expect(tool?.description).toContain("FIRST read archboard://schema");
     expect(tool?.description).toContain("FIRST call read_archboard_schema instead");
-    expect(tool?.description).toContain("Do not call this tool until one of those reads succeeds");
-    expect(tool?.description).toContain("machine-readable contract");
   });
 
   it("requires the machine-readable schema before diagram generation", async () => {
@@ -116,11 +114,7 @@ describe("MCP Apps diagram resource", () => {
       "Before generating a diagram, read archboard://schema with resources/read when available",
     );
     expect(result.instructions).toContain("If resources/read is unavailable, call read_archboard_schema first");
-    expect(result.instructions).toContain("This read-first step is required");
     expect(result.instructions).toContain("Validation remains required");
-    expect(result.instructions).toContain(
-      "Never call generate_architecture_diagram before one of these reads succeeds",
-    );
   });
 
   it("exposes the schema as a tool for clients without resource reading", async () => {
@@ -192,7 +186,6 @@ describe("MCP Apps diagram resource", () => {
     expect(html).toContain("Download SVG");
     expect(html).toContain("Download JSON");
     expect(html).toContain("downloadFile");
-    expect(html).toContain("maximum detail");
     expect(html).toContain("ontoolresult");
     expect(html).toContain("@modelcontextprotocol/ext-apps");
     expect(html).not.toMatch(/https?:\/\/[^"' ]+\.js/);

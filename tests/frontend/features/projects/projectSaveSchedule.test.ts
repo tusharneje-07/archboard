@@ -26,16 +26,8 @@ describe("leading and trailing project saves", () => {
     ]);
     schedule.submit(4);
     expect(publish.mock.calls[2]).toEqual([4, false]);
-    schedule.close();
-  });
-
-  it("does not repeat an isolated leading-edge upload on the trailing edge", async () => {
-    vi.useFakeTimers();
-    const publish = vi.fn();
-    const schedule = createProjectSaveSchedule<number>(publish);
-    schedule.submit(1);
     await vi.advanceTimersByTimeAsync(350);
-    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish).toHaveBeenCalledTimes(3);
     schedule.close();
   });
 

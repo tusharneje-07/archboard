@@ -2,7 +2,6 @@ import { expect, it, vi } from "vite-plus/test";
 
 import type { GoogleFont } from "../../../src/lib/googleFonts";
 import {
-  customGoogleFontFamilies,
   filterGoogleFonts,
   googleFontsStylesheetUrl,
   loadGoogleFontStylesheets,
@@ -61,10 +60,6 @@ it("builds a Google Fonts CSS URL for family previews", () => {
   expect(url).toContain("display=swap");
 });
 
-it("keeps built-in fonts out of Google stylesheet requests", () => {
-  expect(customGoogleFontFamilies(["Arial", "Open Sans", "Open Sans", "Google Sans"])).toEqual(["Open Sans"]);
-});
-
 it("requests each remote family once across overlapping preview and selection batches", () => {
   const links: Array<{ href: string; onerror: () => void }> = [];
   vi.stubGlobal("document", {
@@ -72,7 +67,7 @@ it("requests each remote family once across overlapping preview and selection ba
     head: { append: (link: (typeof links)[number]) => links.push(link) },
   });
   try {
-    loadGoogleFontStylesheets(["Google Sans", "DM Mono", "Manrope"]);
+    loadGoogleFontStylesheets(["Arial", "Google Sans", "DM Mono", "Manrope"]);
     loadGoogleFontStylesheets(["Roboto", "Open Sans"]);
     loadGoogleFontStylesheets(["Roboto"]);
     loadGoogleFontStylesheets(["Open Sans", "Lato"]);

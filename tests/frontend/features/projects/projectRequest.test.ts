@@ -23,10 +23,12 @@ afterEach(() => {
 
 describe("project request lifecycle", () => {
   it("forwards the keepalive option to fetch", async () => {
+    vi.useFakeTimers();
     const fetch = vi.fn().mockResolvedValue(Response.json({ ok: true }));
     vi.stubGlobal("fetch", fetch);
     await authenticatedProjectRequest(responseSchema, getToken, "/api/projects", { method: "POST", keepalive: true });
     expect(fetch.mock.calls[0]?.[1]).toMatchObject({ keepalive: true, method: "POST" });
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("does not start a fetch when the caller is already cancelled", async () => {
@@ -174,12 +176,5 @@ describe("project request lifecycle", () => {
     controller.abort();
     await rejected;
     expect(requestSignal?.aborted).toBe(true);
-  });
-
-  it("does not leave a deadline timer after success", async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ ok: true })));
-    await authenticatedProjectRequest(responseSchema, getToken, "/api/projects");
-    expect(vi.getTimerCount()).toBe(0);
   });
 });

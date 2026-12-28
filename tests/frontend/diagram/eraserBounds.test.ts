@@ -1,8 +1,8 @@
 import type { Node } from "@xyflow/react";
 import { describe, expect, it } from "vite-plus/test";
 
-import { absoluteNodePosition, baseData } from "../../../src/features/diagram/editorModel";
-import { hitTestFreehandPoints, hitTestNodeSegment } from "../../../src/features/diagram/eraser";
+import { baseData } from "../../../src/features/diagram/editorModel";
+import { hitTestNodeSegment } from "../../../src/features/diagram/eraser";
 import type { SegmentPoint } from "../../../src/features/diagram/eraser";
 import type { NodeData } from "../../../src/features/diagram/types";
 
@@ -41,7 +41,7 @@ describe("freehand eraser bounds rejection", () => {
     expect(hitTestNodeSegment(node, [node], { x: 120, y: 191 }, { x: 180, y: 191 }, 2)).toBe(false);
   });
 
-  it("matches the previous world-space algorithm for parented, measured strokes and varied swipes", () => {
+  it("hit tests parented strokes using measured dimensions and world coordinates", () => {
     const node = freehandNode([
       { x: 0, y: 0 },
       { x: 0.5, y: 1 },
@@ -56,18 +56,16 @@ describe("freehand eraser bounds rejection", () => {
       data: baseData("container"),
     };
     const nodes = [parent, node];
-    const position = absoluteNodePosition(node, nodes);
-    const bounds = { minX: position.x, minY: position.y, maxX: position.x + 150, maxY: position.y + 80 };
-    const points = (node.data.freehandPoints ?? []).map((point) => ({
-      x: position.x + point.x * 150,
-      y: position.y + point.y * 80,
-    }));
-    for (let x = 260; x <= 500; x += 20) {
-      for (let y = 380; y <= 540; y += 20) {
-        const a = { x, y };
-        const b = { x: x + 40, y: y + 30 };
-        expect(hitTestNodeSegment(node, nodes, a, b, 2)).toBe(hitTestFreehandPoints(points, bounds, a, b, 8));
-      }
+    // World-space stroke: (310, 420) -> (385, 500) -> (460, 420).
+    for (const [a, b, hit] of [
+      [{ x: 300, y: 450 }, { x: 400, y: 450 }, true],
+      [{ x: 380, y: 490 }, { x: 390, y: 490 }, true],
+      [{ x: 450, y: 420 }, { x: 470, y: 420 }, true],
+      [{ x: 320, y: 480 }, { x: 335, y: 480 }, false],
+      [{ x: 500, y: 420 }, { x: 520, y: 420 }, false],
+      [{ x: 5, y: 20 }, { x: 30, y: 20 }, false],
+    ] as const) {
+      expect(hitTestNodeSegment(node, nodes, a, b, 2)).toBe(hit);
     }
   });
 
