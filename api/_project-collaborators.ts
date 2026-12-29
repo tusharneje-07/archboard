@@ -15,6 +15,12 @@ const addCollaboratorSchema = Schema.Struct({
   email: Schema.NonEmptyString,
 });
 
+const updateCollaboratorSchema = Schema.Struct({
+  projectId: Schema.NonEmptyString,
+  email: Schema.NonEmptyString,
+  role: Schema.Literals(["viewer", "editor"]),
+});
+
 const removeCollaboratorSchema = Schema.Struct({
   projectId: Schema.NonEmptyString,
   email: Schema.NonEmptyString,
@@ -75,7 +81,7 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
     Effect.gen(function* () {
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-      res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
       if (req.method === "OPTIONS") {
         res.statusCode = 204;
         res.end();
@@ -116,13 +122,16 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
         });
       }
 
-      if (req.method === "POST") {
+      if (req.method === "POST" || req.method === "PATCH") {
         const raw = yield* readBody(req);
         if (raw.length > 64 * 1024) {
           return sendJson(res, 413, { ok: false, error: "Request payload is too large." });
         }
         const input = yield* Effect.try({
-          try: () => decodeAddCollaborator(JSON.parse(raw.toString("utf8"))),
+          try: () =>
+            req.method === "PATCH"
+              ? Schema.decodeUnknownSync(updateCollaboratorSchema)(JSON.parse(raw.toString("utf8")))
+              : { ...decodeAddCollaborator(JSON.parse(raw.toString("utf8"))), role: "editor" as const },
           catch: badRequest,
         });
         const email = normalizeEmail(input.email);
@@ -143,6 +152,27 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
         ))[0];
         if (!project) {
           return sendJson(res, 404, { ok: false, error: "Project not found." });
+        }
+
+        if (req.method === "PATCH") {
+          const [collaborator] = yield* query(
+            (db) =>
+              db
+                .update(projectCollaborators)
+                .set({ role: input.role })
+                .where(and(eq(projectCollaborators.projectId, input.projectId), eq(projectCollaborators.email, email)))
+                .returning({
+                  email: projectCollaborators.email,
+                  userId: projectCollaborators.userId,
+                  role: projectCollaborators.role,
+                  createdAt: projectCollaborators.createdAt,
+                }),
+            "collaborators.updateRole",
+          );
+          if (!collaborator) {
+            return sendJson(res, 404, { ok: false, error: "Collaborator not found." });
+          }
+          return sendJson(res, 200, { ok: true, collaborator });
         }
 
         const existingUser = (yield* query(
@@ -217,7 +247,7 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
         return sendJson(res, 200, { ok: true, deleted: deleted.length > 0 });
       }
 
-      res.setHeader("Allow", "GET, POST, DELETE, OPTIONS");
+      res.setHeader("Allow", "GET, POST, PATCH, DELETE, OPTIONS");
       return sendJson(res, 405, { ok: false, error: "Method not allowed." });
     }).pipe(Effect.withSpan("collaborators.handle")),
   );

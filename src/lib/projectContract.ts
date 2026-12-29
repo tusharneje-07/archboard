@@ -9,7 +9,7 @@ export const remoteProjectSchema = Schema.Struct({
   nodeCount: Schema.Finite,
   compression: Schema.Struct({ codec: Schema.Literal("deflate"), data: Schema.String, originalSize: Schema.Finite }),
   workspaceId: Schema.optional(Schema.NullOr(Schema.String)),
-  sharedRole: Schema.optional(Schema.Literals(["owner", "editor"])),
+  sharedRole: Schema.optional(Schema.Literals(["owner", "viewer", "editor"])),
   ownerEmail: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export type RemoteProject = typeof remoteProjectSchema.Type;

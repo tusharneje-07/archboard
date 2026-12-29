@@ -4,9 +4,10 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import presentation from "../../api/_live-presentation.js";
 import profile from "../../api/_profile.js";
+import collaborators from "../../api/_project-collaborators.js";
 import share from "../../api/_project-share.js";
 import handler from "../../api/_projects.js";
-import { projects, users, userAuthTokens } from "../../api/_schema.js";
+import { projectCollaborators, projects, users, userAuthTokens } from "../../api/_schema.js";
 
 const db = await import("../../api/_db.js");
 
@@ -214,3 +215,57 @@ async function dbTokenCount() {
     )
   ).length;
 }
+
+async function requestAccess(method: string, body: { projectId: string; email: string; role?: string }) {
+  const response = { statusCode: 0, setHeader: vi.fn(), end: vi.fn<(body?: string | Buffer) => void>() };
+  await collaborators({ method, headers: {}, body }, response);
+  return { status: response.statusCode, body: JSON.parse(response.end.mock.calls[0]?.[0]?.toString() ?? "null") };
+}
+
+describe("collaborator access", () => {
+  it("lets the owner switch an existing collaborator between view and edit", async () => {
+    await post(project("access-settings"));
+    const body = { projectId: "access-settings", email: "teammate@example.test" };
+    expect(await requestAccess("POST", body)).toMatchObject({
+      status: 200,
+      body: { collaborator: { role: "editor" } },
+    });
+    expect(await requestAccess("PATCH", { ...body, role: "viewer" })).toMatchObject({
+      status: 200,
+      body: { collaborator: { role: "viewer" } },
+    });
+    expect(await requestAccess("PATCH", { ...body, role: "editor" })).toMatchObject({
+      status: 200,
+      body: { collaborator: { role: "editor" } },
+    });
+    expect(await requestAccess("PATCH", { ...body, role: "owner" })).toMatchObject({ status: 400 });
+  });
+
+  it("allows viewers to read but rejects saves and access changes", async () => {
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        yield* insertOtherOwnerProject("viewer-project");
+        yield* db.query(
+          (database) =>
+            database.insert(projectCollaborators).values({
+              projectId: "viewer-project",
+              email: "current@example.test",
+              role: "viewer",
+              invitedBy: "other-account",
+              createdAt: 1,
+            }),
+          "tests.insertViewer",
+        );
+      }),
+    );
+    const response = { statusCode: 0, setHeader: vi.fn(), end: vi.fn<(body?: string | Buffer) => void>() };
+    await handler({ method: "GET", url: "/api/projects?projectId=viewer-project", headers: {} }, response);
+    expect(response.statusCode).toBe(200);
+    expect(JSON.parse(response.end.mock.calls[0]?.[0]?.toString() ?? "null").project.sharedRole).toBe("viewer");
+    expect(await post(project("viewer-project"))).toMatchObject({ status: 404 });
+    expect(
+      await requestAccess("PATCH", { projectId: "viewer-project", email: "another@example.test", role: "editor" }),
+    ).toMatchObject({ status: 404 });
+    expect(await projectOwnerAndName("viewer-project")).toMatchObject({ name: "Original" });
+  });
+});

@@ -106,7 +106,7 @@ function authorizeConnection(projectId: string, token: string, clientIp: string,
           .limit(1),
       "collab.checkMember",
     ))[0];
-    if (!member) {
+    if (member?.role !== "editor") {
       return null;
     }
     return { userId: verified.userId, email };
@@ -160,7 +160,20 @@ export function attachCollaborationWebSocket(httpServer: UpgradeableServer) {
               ws.on("message", (data) => {
                 const raw = typeof data === "string" ? data : Buffer.isBuffer(data) ? data.toString("utf8") : "";
                 if (raw) {
-                  room.handleRawMessage(sessionId, authUser, raw, send);
+                  Effect.runFork(
+                    authorizeConnection(projectId, token, clientIp, isTunnelGuest).pipe(
+                      Effect.match({
+                        onSuccess: (currentUser) => {
+                          if (!currentUser) {
+                            ws.close(1008, "Project edit access is required.");
+                            return;
+                          }
+                          room.handleRawMessage(sessionId, currentUser, raw, send);
+                        },
+                        onFailure: () => ws.close(1008, "Could not verify project access."),
+                      }),
+                    ),
+                  );
                 }
               });
               ws.on("close", () => {

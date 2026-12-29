@@ -1,9 +1,15 @@
 // Ready-to-deploy Cloudflare Durable Object entrypoint for Archboard live collaboration.
 // Reuses the exact same runtime-agnostic `ProjectRoom` engine as local dev.
+import { and, eq, or, sql } from "drizzle-orm";
+import { Effect } from "effect";
+
+import { query } from "../../api/_db.js";
+import { projectCollaborators, projects } from "../../api/_schema.js";
 import { ProjectRoom } from "../../api/collaboration/project-room.js";
 
 type CfWebSocket = {
   accept(): void;
+  close(code: number, reason: string): void;
   send(data: string): void;
   addEventListener(type: "message", listener: (event: { data: unknown }) => void): void;
   addEventListener(type: "close" | "error", listener: () => void): void;
@@ -46,7 +52,49 @@ export class ProjectRoomDurableObject {
 
     server.addEventListener("message", (event) => {
       if (typeof event.data === "string") {
-        this.room.handleRawMessage(sessionId, { userId, email }, event.data, send);
+        const raw = event.data;
+        const projectId = url.searchParams.get("projectId") ?? "";
+        Effect.runFork(
+          Effect.gen(function* () {
+            const [project] = yield* query(
+              (db) => db.select({ userId: projects.userId }).from(projects).where(eq(projects.id, projectId)).limit(1),
+              "collab.findMessageProject",
+            );
+            if (project?.userId === userId) {
+              return true;
+            }
+            const [member] = yield* query(
+              (db) =>
+                db
+                  .select({ role: projectCollaborators.role })
+                  .from(projectCollaborators)
+                  .where(
+                    and(
+                      eq(projectCollaborators.projectId, projectId),
+                      or(
+                        eq(projectCollaborators.userId, userId),
+                        sql`lower(${projectCollaborators.email}) = ${email.toLowerCase()}`,
+                      ),
+                    ),
+                  )
+                  .limit(1),
+              "collab.checkMessageAccess",
+            );
+            return member?.role === "editor";
+          }).pipe(
+            Effect.withSpan("collab.authorizeMessage"),
+            Effect.match({
+              onSuccess: (canEdit) => {
+                if (canEdit) {
+                  this.room.handleRawMessage(sessionId, { userId, email }, raw, send);
+                } else {
+                  server.close(1008, "Project edit access is required.");
+                }
+              },
+              onFailure: () => server.close(1008, "Could not verify project access."),
+            }),
+          ),
+        );
       }
     });
     server.addEventListener("close", () => this.room.leave(sessionId));

@@ -1,12 +1,20 @@
-import { Effect, Fiber } from "effect";
+import { Data, Effect, Fiber } from "effect";
 import { Copy, Trash2, UserPlus, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
+import { Select } from "@/components/ui/Select";
 import { Text } from "@/components/ui/Text";
 
-import { addProjectCollaborator, getProjectCollaborators, removeProjectCollaborator } from "./project-api";
+import {
+  addProjectCollaborator,
+  getProjectCollaborators,
+  removeProjectCollaborator,
+  updateProjectCollaborator,
+} from "./project-api";
 import type { ProjectCollaborator } from "./project-api";
+
+class CopyProjectLinkError extends Data.TaggedError("CopyProjectLinkError") {}
 
 export function CollaboratorsSharePanel({
   projectId,
@@ -16,11 +24,12 @@ export function CollaboratorsSharePanel({
   getAccessToken: () => Promise<string | null>;
 }) {
   const [collaborators, setCollaborators] = useState<Array<ProjectCollaborator>>([]);
-  const [canManage, setCanManage] = useState(true);
+  const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [removingEmail, setRemovingEmail] = useState("");
+  const [updatingEmail, setUpdatingEmail] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
@@ -60,8 +69,9 @@ export function CollaboratorsSharePanel({
     Effect.runFork(
       Effect.tryPromise({
         try: () => navigator.clipboard.writeText(editUrl),
-        catch: () => new Error("Copy failed"),
+        catch: () => new CopyProjectLinkError(),
       }).pipe(
+        Effect.withSpan("project.copyLink"),
         Effect.match({
           onSuccess: () => {
             setCopied(true);
@@ -102,6 +112,27 @@ export function CollaboratorsSharePanel({
     );
   };
 
+  const handleRoleChange = (targetEmail: string, role: ProjectCollaborator["role"]) => {
+    setUpdatingEmail(targetEmail);
+    setError("");
+    Effect.runFork(
+      updateProjectCollaborator(getAccessToken, projectId, targetEmail, role).pipe(
+        Effect.match({
+          onSuccess: ({ collaborator }) => {
+            setCollaborators((current) =>
+              current.map((person) => (person.email === targetEmail ? collaborator : person)),
+            );
+            setUpdatingEmail("");
+          },
+          onFailure: (failure) => {
+            setError(failure.message || "Could not update access.");
+            setUpdatingEmail("");
+          },
+        }),
+      ),
+    );
+  };
+
   const handleRemove = (targetEmail: string) => {
     setRemovingEmail(targetEmail);
     setError("");
@@ -126,14 +157,14 @@ export function CollaboratorsSharePanel({
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-ui-11 font-bold text-(--color-ui-blue-170) dark:text-(--text-primary)">
           <Users size={14} />
-          <span>Share with people (Edit access)</span>
+          <span>Share with people</span>
         </div>
         <Button variant="secondary" type="button" onClick={copyEditLink}>
-          <Copy size={12} /> {copied ? "Copied" : "Copy edit link"}
+          <Copy size={12} /> {copied ? "Copied" : "Copy project link"}
         </Button>
       </div>
       <p className="m-0 mb-2.5 text-ui-10 leading-[1.45] text-(--color-ui-slate-160) dark:text-(--text-secondary)">
-        Invited people can sign in and edit this project using the exact same URL.
+        Invited people can sign in to view or edit this project using the same URL.
       </p>
       {canManage && (
         <form onSubmit={handleInvite} className="mb-2.5 flex items-center gap-2">
@@ -180,15 +211,32 @@ export function CollaboratorsSharePanel({
                   <span className="truncate text-ui-11 text-(--text-primary)">{person.email}</span>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <span className="rounded-(--ui-radius) bg-(--color-ui-teal-100) px-1.5 py-0.5 text-ui-9 font-bold tracking-[0.04em] text-(--color-ui-teal-880) uppercase dark:bg-(--surface-hover) dark:text-(--text-secondary)">
-                    Editor
-                  </span>
+                  {canManage ? (
+                    <Select
+                      aria-label={`Access for ${person.email}`}
+                      value={person.role}
+                      disabled={Boolean(updatingEmail || removingEmail)}
+                      onChange={(event) => {
+                        const role = event.target.value;
+                        if (role === "viewer" || role === "editor") {
+                          handleRoleChange(person.email, role);
+                        }
+                      }}
+                    >
+                      <option value="viewer">View</option>
+                      <option value="editor">Edit</option>
+                    </Select>
+                  ) : (
+                    <span className="text-ui-10 text-(--text-secondary)">
+                      {person.role === "viewer" ? "View" : "Edit"}
+                    </span>
+                  )}
                   {canManage && (
                     <Button
                       variant="quiet"
                       type="button"
                       aria-label={`Remove ${person.email}`}
-                      disabled={removingEmail === person.email}
+                      disabled={Boolean(removingEmail || updatingEmail)}
                       onClick={() => handleRemove(person.email)}
                     >
                       <Trash2 size={12} />

@@ -80,55 +80,54 @@ function serveIndexHtml(request: Request, env: WorkerEnv): Promise<Response> {
   return env.ASSETS.fetch(new Request(indexUrl.toString(), { method: "GET" }));
 }
 
-async function authorizeCollabWebSocket(projectId: string, token: string) {
-  return Effect.runPromise(
-    Effect.gen(function* () {
-      if (isDev) {
-        return { userId: devUserId, email: devUserEmail };
-      }
-      const syntheticReq = {
-        method: "GET",
-        url: "/api/collab/ws",
-        headers: { authorization: token ? `Bearer ${token}` : "" },
-      };
-      const verified = yield* verifyUser(syntheticReq);
-      const email =
-        verified.email?.trim().toLowerCase() ||
-        (yield* resolveWorkOSUserEmail(workosApiBaseUrl, verified.userId)) ||
-        "";
+function authorizeCollabWebSocket(projectId: string, token: string) {
+  return Effect.gen(function* () {
+    if (isDev) {
+      return { userId: devUserId, email: devUserEmail };
+    }
+    const syntheticReq = {
+      method: "GET",
+      url: "/api/collab/ws",
+      headers: { authorization: token ? `Bearer ${token}` : "" },
+    };
+    const verified = yield* verifyUser(syntheticReq);
+    const email =
+      verified.email?.trim().toLowerCase() || (yield* resolveWorkOSUserEmail(workosApiBaseUrl, verified.userId)) || "";
 
-      const project = (yield* query(
-        (db) =>
-          db
-            .select({ id: projectsTable.id, userId: projectsTable.userId })
-            .from(projectsTable)
-            .where(eq(projectsTable.id, projectId))
-            .limit(1),
-        "collab.findProject",
-      ))[0];
-      if (!project) {
-        return null;
-      }
-      if (project.userId === verified.userId) {
-        return { userId: verified.userId, email };
-      }
-      const matchCondition = email
-        ? or(eq(collaboratorsTable.userId, verified.userId), sql`lower(${collaboratorsTable.email}) = ${email}`)
-        : eq(collaboratorsTable.userId, verified.userId);
-      const member = (yield* query(
-        (db) =>
-          db
-            .select({ role: collaboratorsTable.role })
-            .from(collaboratorsTable)
-            .where(and(eq(collaboratorsTable.projectId, projectId), matchCondition))
-            .limit(1),
-        "collab.checkMember",
-      ))[0];
-      if (!member) {
-        return null;
-      }
+    const project = (yield* query(
+      (db) =>
+        db
+          .select({ id: projectsTable.id, userId: projectsTable.userId })
+          .from(projectsTable)
+          .where(eq(projectsTable.id, projectId))
+          .limit(1),
+      "collab.findProject",
+    ))[0];
+    if (!project) {
+      return null;
+    }
+    if (project.userId === verified.userId) {
       return { userId: verified.userId, email };
-    }).pipe(Effect.catch(() => Effect.succeed("unauthorized" as const))),
+    }
+    const matchCondition = email
+      ? or(eq(collaboratorsTable.userId, verified.userId), sql`lower(${collaboratorsTable.email}) = ${email}`)
+      : eq(collaboratorsTable.userId, verified.userId);
+    const member = (yield* query(
+      (db) =>
+        db
+          .select({ role: collaboratorsTable.role })
+          .from(collaboratorsTable)
+          .where(and(eq(collaboratorsTable.projectId, projectId), matchCondition))
+          .limit(1),
+      "collab.checkMember",
+    ))[0];
+    if (member?.role !== "editor") {
+      return null;
+    }
+    return { userId: verified.userId, email };
+  }).pipe(
+    Effect.catch(() => Effect.succeed("unauthorized" as const)),
+    Effect.withSpan("collab.authorize"),
   );
 }
 
@@ -142,7 +141,7 @@ async function handleCollabWebSocket(request: Request, env: WorkerEnv): Promise<
   if (!projectId) {
     return new Response("Missing projectId.", { status: 400 });
   }
-  const authUser = await authorizeCollabWebSocket(projectId, token);
+  const authUser = await Effect.runPromise(authorizeCollabWebSocket(projectId, token));
   if (authUser === "unauthorized") {
     return new Response("Unauthorized.", { status: 401 });
   }

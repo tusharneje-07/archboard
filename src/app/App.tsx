@@ -474,6 +474,10 @@ function App() {
               setLoadedProject(null);
               return;
             }
+            setSharedProjects((current) => [
+              ...current.filter((item) => item.id !== result.project.id),
+              remoteProjectSummary(result.project),
+            ]);
             const opened = openSharedProject(decompressed) ?? decompressed;
             setLoadedProject(opened);
           },
@@ -691,6 +695,13 @@ function App() {
       );
     }
     return null;
+  }
+  if (sharedProjects.find((item) => item.id === loadedProject.id)?.sharedRole === "viewer") {
+    return (
+      <Suspense fallback={routeLoadingFallback}>
+        <PresentationRoute project={loadedProject} showToolbar={false} />
+      </Suspense>
+    );
   }
   return (
     <Suspense fallback={routeLoadingFallback}>
