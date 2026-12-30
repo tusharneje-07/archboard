@@ -43,8 +43,8 @@ export function extractClientIp(req: {
   return normalizeIpAddress(req.socket?.remoteAddress ?? "");
 }
 
-export function resolveDevIdentity(ip: string) {
-  const guest = resolveGuestIdentity(ip, "owner", 0);
+export function resolveDevIdentity(guestSeed?: string) {
+  const guest = resolveGuestIdentity("owner", 0, guestSeed);
   return { userId: guest.userId, email: guest.email, name: guest.name ?? "" };
 }
 
@@ -69,14 +69,14 @@ export function attachCollaborationWebSocket(httpServer: UpgradeableServer) {
     const projectId = requestUrl.searchParams.get("projectId")?.trim() ?? "";
     const token = requestUrl.searchParams.get("token")?.trim() ?? "";
     const shareToken = requestUrl.searchParams.get("share")?.trim() ?? "";
+    const guestId = requestUrl.searchParams.get("guest")?.trim() ?? "";
     if (!projectId) {
       rejectUpgrade(socket, 400, "Bad Request");
       return;
     }
 
-    const clientIp = extractClientIp(req);
     Effect.runFork(
-      authorizeCollabUser({ projectId, token, shareToken, clientIp }).pipe(
+      authorizeCollabUser({ projectId, token, shareToken, guestId }).pipe(
         Effect.match({
           onSuccess: (authUser) => {
             if (!authUser) {

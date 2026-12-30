@@ -46,7 +46,23 @@ function makeOpId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function buildWebSocketUrl(projectId: string, token: string, shareToken: string): string {
+const GUEST_SESSION_KEY = "archboard-collab-guest-id";
+
+function readOrCreateGuestSessionId(): string {
+  try {
+    const existing = window.sessionStorage.getItem(GUEST_SESSION_KEY);
+    if (existing?.trim()) {
+      return existing.trim();
+    }
+    const created = makeOpId();
+    window.sessionStorage.setItem(GUEST_SESSION_KEY, created);
+    return created;
+  } catch {
+    return makeOpId();
+  }
+}
+
+function buildWebSocketUrl(projectId: string, token: string, shareToken: string, guestId: string): string {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const params = new URLSearchParams({ projectId });
   if (token) {
@@ -54,6 +70,9 @@ function buildWebSocketUrl(projectId: string, token: string, shareToken: string)
   }
   if (shareToken) {
     params.set("share", shareToken);
+  }
+  if (guestId) {
+    params.set("guest", guestId);
   }
   return `${protocol}//${window.location.host}/api/collab/ws?${params.toString()}`;
 }
@@ -326,7 +345,8 @@ export function useCollaboration(options: UseCollaborationOptions) {
           if (disposed) {
             return;
           }
-          const ws = new WebSocket(buildWebSocketUrl(projectId, token ?? "", shareToken));
+          const guestId = token ? "" : readOrCreateGuestSessionId();
+          const ws = new WebSocket(buildWebSocketUrl(projectId, token ?? "", shareToken, guestId));
           wsRef.current = ws;
 
           ws.addEventListener("open", () => {

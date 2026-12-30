@@ -51,14 +51,19 @@ describe("guest collaborator identity", () => {
     ).toBe("10.0.0.2");
   });
 
-  it("hashes IPs into anonymous user IDs with cosmos object names", () => {
-    const alice = resolveDevIdentity("203.0.113.9");
-    const bob = resolveDevIdentity("198.51.100.4");
-    expect(alice.userId).toMatch(/^ip-[a-f0-9]{12}$/);
-    expect(alice.userId).not.toContain("203.0.113.9");
-    expect(alice.email).toBe("");
-    expect(COSMOS_OBJECT_NAMES).toContain(alice.name);
+  it("assigns unique guest IDs without a seed and stable cosmos identities for the same seed", () => {
+    const first = resolveDevIdentity();
+    const second = resolveDevIdentity();
+    expect(first.userId).toMatch(/^guest-[a-f0-9]{12}$/);
+    expect(second.userId).toMatch(/^guest-[a-f0-9]{12}$/);
+    expect(first.userId).not.toBe(second.userId);
+    expect(first.email).toBe("");
+    expect(COSMOS_OBJECT_NAMES).toContain(first.name);
+
+    const alice = resolveDevIdentity("tab-session-alice");
+    const aliceReconnect = resolveDevIdentity("tab-session-alice");
+    const bob = resolveDevIdentity("tab-session-bob");
+    expect(aliceReconnect).toEqual(alice);
     expect(alice.userId).not.toBe(bob.userId);
-    expect(resolveDevIdentity("::ffff:203.0.113.9")).toEqual(alice);
   });
 });

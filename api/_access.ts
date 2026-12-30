@@ -1,9 +1,9 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 
 import { and, eq, or, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
-import { cosmosNameForSeed, normalizeIpAddress } from "../src/features/collaboration/cosmosNames.js";
+import { cosmosNameForSeed } from "../src/features/collaboration/cosmosNames.js";
 import { query } from "./_db.js";
 import { isDev, workosApiBaseUrl } from "./_env.js";
 import { projectCollabLinks, projectCollaborators, projects } from "./_schema.js";
@@ -133,10 +133,10 @@ export function bumpProjectAclVersion(projectId: string) {
   );
 }
 
-export function resolveGuestIdentity(clientIp: string, role: ProjectRole, aclVersion: number): AuthorizedCollabUser {
-  const normalized = normalizeIpAddress(clientIp);
-  const hash = createHash("sha256").update(normalized).digest("hex").slice(0, 12);
-  const userId = `ip-${hash}`;
+export function resolveGuestIdentity(role: ProjectRole, aclVersion: number, seed?: string): AuthorizedCollabUser {
+  const normalizedSeed = seed?.trim().slice(0, 64) || randomUUID();
+  const hash = createHash("sha256").update(normalizedSeed).digest("hex").slice(0, 12);
+  const userId = `guest-${hash}`;
   return {
     userId,
     email: "",
@@ -238,12 +238,12 @@ export function authorizeCollabUser(input: {
   projectId: string;
   token: string;
   shareToken?: string;
-  clientIp: string;
+  guestId?: string;
 }) {
-  const { projectId, token, shareToken, clientIp } = input;
+  const { projectId, token, shareToken, guestId } = input;
   return Effect.gen(function* () {
     if (isDev && !shareToken) {
-      return resolveGuestIdentity(clientIp, "owner", 0);
+      return resolveGuestIdentity("owner", 0, guestId);
     }
 
     if (shareToken) {
@@ -267,7 +267,7 @@ export function authorizeCollabUser(input: {
           return { userId: maybeVerified.userId, email, role, aclVersion: link.aclVersion };
         }
       }
-      return resolveGuestIdentity(clientIp, link.role, link.aclVersion);
+      return resolveGuestIdentity(link.role, link.aclVersion, guestId);
     }
 
     const verified = yield* verifyUser({

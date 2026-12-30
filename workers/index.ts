@@ -87,16 +87,12 @@ async function handleCollabWebSocket(request: Request, env: WorkerEnv): Promise<
   const projectId = url.searchParams.get("projectId")?.trim() ?? "";
   const token = url.searchParams.get("token")?.trim() ?? "";
   const shareToken = url.searchParams.get("share")?.trim() ?? "";
+  const guestId = url.searchParams.get("guest")?.trim() ?? "";
   if (!projectId) {
     return new Response("Missing projectId.", { status: 400 });
   }
-  const clientIp =
-    request.headers.get("cf-connecting-ip") ??
-    request.headers.get("x-forwarded-for") ??
-    request.headers.get("x-real-ip") ??
-    "127.0.0.1";
   const authUser = await Effect.runPromise(
-    authorizeCollabUser({ projectId, token, shareToken, clientIp }).pipe(
+    authorizeCollabUser({ projectId, token, shareToken, guestId }).pipe(
       Effect.catch(() => Effect.succeed("unauthorized" as const)),
     ),
   );
