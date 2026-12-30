@@ -25,6 +25,7 @@ export const projects = sqliteTable(
     compressionData: text("compression_data").notNull(),
     compressionOriginalSize: integer("compression_original_size").notNull(),
     workspaceId: text("workspace_id"),
+    aclVersion: integer("acl_version").notNull().default(0),
   },
   (table) => [index("idx_projects_user_updated").on(table.userId, table.updatedAt)],
 );
@@ -127,6 +128,25 @@ export const projectCollaborators = sqliteTable(
   ],
 );
 
+export const projectCollabLinks = sqliteTable(
+  "project_collab_links",
+  {
+    projectId: text("project_id")
+      .primaryKey()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    token: text("token").notNull(),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(false),
+    role: text("role", { enum: ["viewer", "editor"] })
+      .notNull()
+      .default("viewer"),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [unique("project_collab_links_token_unique").on(table.token)],
+);
+
 export const schema = {
   users,
   projects,
@@ -135,4 +155,5 @@ export const schema = {
   projectLiveShares,
   userSkills,
   projectCollaborators,
+  projectCollabLinks,
 };

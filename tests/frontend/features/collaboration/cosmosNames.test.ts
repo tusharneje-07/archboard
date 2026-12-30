@@ -6,14 +6,6 @@ import {
   cosmosNameForSeed,
   normalizeIpAddress,
 } from "../../../../src/features/collaboration/cosmosNames";
-import {
-  buildTunnelProjectUrl,
-  evaluateTunnelAccess,
-  extractRequestHostname,
-  isRemoteBrowserHost,
-  isTunnelRequestHostname,
-  normalizeTunnelBaseUrl,
-} from "../../../../src/features/collaboration/tunnelConfig";
 
 describe("cosmosNames", () => {
   it("normalizes forwarded and IPv6-mapped IP addresses", () => {
@@ -32,8 +24,8 @@ describe("cosmosNames", () => {
   });
 });
 
-describe("dev collaborator identity", () => {
-  it("prefers tunnel proxy headers for client IP", () => {
+describe("guest collaborator identity", () => {
+  it("prefers proxy headers for client IP", () => {
     expect(
       extractClientIp({
         headers: {
@@ -59,178 +51,19 @@ describe("dev collaborator identity", () => {
     ).toBe("10.0.0.2");
   });
 
-  it("hashes IPs into anonymous user IDs with cosmos object names", () => {
-    const alice = resolveDevIdentity("203.0.113.9");
-    const bob = resolveDevIdentity("198.51.100.4");
-    expect(alice.userId).toMatch(/^ip-[a-f0-9]{12}$/);
-    expect(alice.userId).not.toContain("203.0.113.9");
-    expect(alice.email).toBe("");
-    expect(COSMOS_OBJECT_NAMES).toContain(alice.name);
+  it("assigns unique guest IDs without a seed and stable cosmos identities for the same seed", () => {
+    const first = resolveDevIdentity();
+    const second = resolveDevIdentity();
+    expect(first.userId).toMatch(/^guest-[a-f0-9]{12}$/);
+    expect(second.userId).toMatch(/^guest-[a-f0-9]{12}$/);
+    expect(first.userId).not.toBe(second.userId);
+    expect(first.email).toBe("");
+    expect(COSMOS_OBJECT_NAMES).toContain(first.name);
+
+    const alice = resolveDevIdentity("tab-session-alice");
+    const aliceReconnect = resolveDevIdentity("tab-session-alice");
+    const bob = resolveDevIdentity("tab-session-bob");
+    expect(aliceReconnect).toEqual(alice);
     expect(alice.userId).not.toBe(bob.userId);
-    expect(resolveDevIdentity("::ffff:203.0.113.9")).toEqual(alice);
-  });
-});
-
-describe("tunnelConfig", () => {
-  it("normalizes tunnel base URLs and builds project links", () => {
-    expect(normalizeTunnelBaseUrl("https://demo.ngrok-free.app/")).toBe("https://demo.ngrok-free.app");
-    expect(normalizeTunnelBaseUrl("demo.trycloudflare.com")).toBe("https://demo.trycloudflare.com");
-    expect(normalizeTunnelBaseUrl("ftp://invalid.example.com")).toBe("");
-    expect(buildTunnelProjectUrl("https://demo.ngrok-free.app/", "proj 1")).toBe(
-      "https://demo.ngrok-free.app/project/proj%201",
-    );
-  });
-
-  it("detects remote tunnel browser hostnames", () => {
-    expect(isRemoteBrowserHost("localhost")).toBe(false);
-    expect(isRemoteBrowserHost("127.0.0.1")).toBe(false);
-    expect(isRemoteBrowserHost("::1")).toBe(false);
-    expect(isRemoteBrowserHost("abc.ngrok-free.app")).toBe(true);
-    expect(isRemoteBrowserHost("abc.trycloudflare.com")).toBe(true);
-    expect(isRemoteBrowserHost("laptop.tailnet.ts.net")).toBe(true);
-  });
-
-  it("extracts request hostname preferring x-forwarded-host", () => {
-    expect(
-      extractRequestHostname({
-        "x-forwarded-host": "demo.ngrok-free.app:443, proxy.local",
-        host: "localhost:5173",
-      }),
-    ).toBe("demo.ngrok-free.app");
-    expect(extractRequestHostname({ host: "localhost:5173" })).toBe("localhost");
-    expect(extractRequestHostname({ host: "[::1]:5173" })).toBe("[::1]");
-  });
-
-  it("restricts tunnel requests strictly to the configured shared project", () => {
-    const activeConfig = {
-      enabled: true,
-      provider: "ngrok" as const,
-      publicUrl: "https://demo.ngrok-free.app",
-      sharedProjectId: "proj-shared",
-    };
-    const disabledConfig = { ...activeConfig, enabled: false };
-
-    expect(isTunnelRequestHostname("localhost", activeConfig)).toBe(false);
-    expect(isTunnelRequestHostname("demo.ngrok-free.app", activeConfig)).toBe(true);
-
-    // Local host always allowed
-    expect(
-      evaluateTunnelAccess({ hostname: "localhost", method: "GET", url: "/api/projects", config: activeConfig }),
-    ).toEqual({ kind: "allow" });
-
-    // Disabled tunnel blocks non-asset requests
-    expect(
-      evaluateTunnelAccess({
-        hostname: "demo.ngrok-free.app",
-        method: "GET",
-        url: "/project/proj-shared",
-        config: disabledConfig,
-      }),
-    ).toMatchObject({ kind: "deny", status: 403 });
-
-    // Root redirects straight into the shared project
-    expect(
-      evaluateTunnelAccess({ hostname: "demo.ngrok-free.app", method: "GET", url: "/", config: activeConfig }),
-    ).toEqual({ kind: "redirect", location: "/project/proj-shared" });
-
-    // Shared project page & API allowed
-    expect(
-      evaluateTunnelAccess({
-        hostname: "demo.ngrok-free.app",
-        method: "GET",
-        url: "/project/proj-shared",
-        config: activeConfig,
-      }),
-    ).toEqual({ kind: "allow" });
-    expect(
-      evaluateTunnelAccess({
-        hostname: "demo.ngrok-free.app",
-        method: "GET",
-        url: "/api/projects?projectId=proj-shared",
-        config: activeConfig,
-      }),
-    ).toEqual({ kind: "allow" });
-    expect(
-      evaluateTunnelAccess({
-        hostname: "demo.ngrok-free.app",
-        method: "GET",
-        url: "/api/collab/ws?projectId=proj-shared",
-        config: activeConfig,
-      }),
-    ).toEqual({ kind: "allow" });
-    expect(
-      evaluateTunnelAccess({
-        hostname: "demo.ngrok-free.app",
-        method: "GET",
-        url: "/@vite/client",
-        config: activeConfig,
-      }),
-    ).toEqual({ kind: "allow" });
-
-    // Other projects, project listing, host config, and sensitive APIs blocked
-    expect(
-      evaluateTunnelAccess({
-        hostname: "demo.ngrok-free.app",
-        method: "GET",
-        url: "/project/other-proj",
-        config: activeConfig,
-      }),
-    ).toMatchObject({ kind: "deny", status: 403 });
-    expect(
-      evaluateTunnelAccess({
-        hostname: "demo.ngrok-free.app",
-        method: "GET",
-        url: "/api/projects",
-        config: activeConfig,
-      }),
-    ).toMatchObject({ kind: "deny", status: 403 });
-    expect(
-      evaluateTunnelAccess({
-        hostname: "demo.ngrok-free.app",
-        method: "GET",
-        url: "/api/projects?projectId=other-proj",
-        config: activeConfig,
-      }),
-    ).toMatchObject({ kind: "deny", status: 403 });
-    expect(
-      evaluateTunnelAccess({
-        hostname: "demo.ngrok-free.app",
-        method: "GET",
-        url: "/api/collab/ws?projectId=other-proj",
-        config: activeConfig,
-      }),
-    ).toMatchObject({ kind: "deny", status: 403 });
-    expect(
-      evaluateTunnelAccess({
-        hostname: "demo.ngrok-free.app",
-        method: "POST",
-        url: "/api/dev-tunnel",
-        config: activeConfig,
-      }),
-    ).toMatchObject({ kind: "deny", status: 403 });
-    expect(
-      evaluateTunnelAccess({
-        hostname: "demo.ngrok-free.app",
-        method: "GET",
-        url: "/api/profile",
-        config: activeConfig,
-      }),
-    ).toMatchObject({ kind: "deny", status: 403 });
-    expect(
-      evaluateTunnelAccess({
-        hostname: "demo.ngrok-free.app",
-        method: "GET",
-        url: "/api/workspaces",
-        config: activeConfig,
-      }),
-    ).toMatchObject({ kind: "deny", status: 403 });
-    expect(
-      evaluateTunnelAccess({
-        hostname: "demo.ngrok-free.app",
-        method: "GET",
-        url: "/settings",
-        config: activeConfig,
-      }),
-    ).toMatchObject({ kind: "deny", status: 403 });
   });
 });

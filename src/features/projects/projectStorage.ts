@@ -203,6 +203,7 @@ const summaryHeader = Schema.Struct({ ...projectHeader.fields, nodeCount: stored
 const deflateSummary = Schema.Struct({
   ...summaryHeader.fields,
   compression: Schema.Struct({ codec: Schema.Literal("deflate"), data: Schema.String, originalSize: storedNumber }),
+  aclVersion: Schema.optional(storedNumber),
 });
 const huffmanSummary = Schema.Struct({
   ...summaryHeader.fields,
@@ -259,6 +260,9 @@ export function remoteProjectSummary(project: RemoteProject): ProjectSummary {
     nodeCount: project.nodeCount,
     compression: project.compression,
   };
+  if (project.aclVersion !== undefined) {
+    result.aclVersion = project.aclVersion;
+  }
   if (project.presentation !== undefined) {
     result.presentation = project.presentation;
   }

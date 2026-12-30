@@ -1,23 +1,19 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 
-import { and, eq, or, sql } from "drizzle-orm";
 import { Effect } from "effect";
 import { WebSocketServer } from "ws";
 import type { WebSocket } from "ws";
 
-import { cosmosNameForSeed, normalizeIpAddress } from "../../src/features/collaboration/cosmosNames.js";
-import { query } from "../_db.js";
-import { getDevTunnelConfig, isGuestTunnelRequest } from "../_dev-tunnel.js";
-import { isDev, workosApiBaseUrl } from "../_env.js";
-import { projectCollaborators, projects } from "../_schema.js";
-import { resolveWorkOSUserEmail, verifyUser } from "../_workos-user.js";
+import { decodeClientMessage } from "../../src/features/collaboration/collaboration-protocol.js";
+import { normalizeIpAddress } from "../../src/features/collaboration/cosmosNames.js";
+import { authorizeCollabUser, resolveGuestIdentity } from "../_access.js";
 import { RoomRegistry } from "./project-room.js";
 
 const COLLAB_WS_PATH = "/api/collab/ws";
 
-const registry = new RoomRegistry();
+export const collabRegistry = new RoomRegistry();
 
 function readHeaderString(header: string | Array<string> | undefined): string {
   if (typeof header === "string") {
@@ -48,69 +44,9 @@ export function extractClientIp(req: {
   return normalizeIpAddress(req.socket?.remoteAddress ?? "");
 }
 
-export function resolveDevIdentity(ip: string) {
-  const normalized = normalizeIpAddress(ip);
-  const hash = createHash("sha256").update(normalized).digest("hex").slice(0, 12);
-  const userId = `ip-${hash}`;
-  return {
-    userId,
-    email: "",
-    name: cosmosNameForSeed(userId),
-  };
-}
-
-function authorizeConnection(projectId: string, token: string, clientIp: string, isTunnelGuest: boolean) {
-  return Effect.gen(function* () {
-    if (isDev) {
-      if (isTunnelGuest) {
-        const tunnelConfig = getDevTunnelConfig();
-        if (!tunnelConfig.enabled || !tunnelConfig.sharedProjectId || projectId !== tunnelConfig.sharedProjectId) {
-          return null;
-        }
-      }
-      return resolveDevIdentity(clientIp);
-    }
-    const syntheticReq = {
-      method: "GET",
-      url: COLLAB_WS_PATH,
-      headers: { authorization: token ? `Bearer ${token}` : "" },
-    };
-    const verified = yield* verifyUser(syntheticReq);
-    const email =
-      verified.email?.trim().toLowerCase() || (yield* resolveWorkOSUserEmail(workosApiBaseUrl, verified.userId)) || "";
-
-    const project = (yield* query(
-      (db) =>
-        db
-          .select({ id: projects.id, userId: projects.userId })
-          .from(projects)
-          .where(eq(projects.id, projectId))
-          .limit(1),
-      "collab.findProject",
-    ))[0];
-    if (!project) {
-      return null;
-    }
-    if (project.userId === verified.userId) {
-      return { userId: verified.userId, email };
-    }
-    const matchCondition = email
-      ? or(eq(projectCollaborators.userId, verified.userId), sql`lower(${projectCollaborators.email}) = ${email}`)
-      : eq(projectCollaborators.userId, verified.userId);
-    const member = (yield* query(
-      (db) =>
-        db
-          .select({ role: projectCollaborators.role })
-          .from(projectCollaborators)
-          .where(and(eq(projectCollaborators.projectId, projectId), matchCondition))
-          .limit(1),
-      "collab.checkMember",
-    ))[0];
-    if (member?.role !== "editor") {
-      return null;
-    }
-    return { userId: verified.userId, email };
-  }).pipe(Effect.withSpan("collab.authorize"));
+export function resolveDevIdentity(guestSeed?: string) {
+  const guest = resolveGuestIdentity("owner", 0, guestSeed);
+  return { userId: guest.userId, email: guest.email, name: guest.name ?? "" };
 }
 
 function rejectUpgrade(socket: Duplex, statusCode: number, reason: string) {
@@ -133,15 +69,15 @@ export function attachCollaborationWebSocket(httpServer: UpgradeableServer) {
     }
     const projectId = requestUrl.searchParams.get("projectId")?.trim() ?? "";
     const token = requestUrl.searchParams.get("token")?.trim() ?? "";
+    const shareToken = requestUrl.searchParams.get("share")?.trim() ?? "";
+    const guestId = requestUrl.searchParams.get("guest")?.trim() ?? "";
     if (!projectId) {
       rejectUpgrade(socket, 400, "Bad Request");
       return;
     }
 
-    const clientIp = extractClientIp(req);
-    const isTunnelGuest = isDev && isGuestTunnelRequest(req);
     Effect.runFork(
-      authorizeConnection(projectId, token, clientIp, isTunnelGuest).pipe(
+      authorizeCollabUser({ projectId, token, shareToken, guestId }).pipe(
         Effect.match({
           onSuccess: (authUser) => {
             if (!authUser) {
@@ -150,39 +86,64 @@ export function attachCollaborationWebSocket(httpServer: UpgradeableServer) {
             }
             wss.handleUpgrade(req, socket, head, (ws: WebSocket) => {
               const sessionId = randomUUID();
-              const room = registry.getOrCreate(projectId);
+              const room = collabRegistry.getOrCreate(projectId);
               const send = (message: unknown) => {
                 if (ws.readyState === ws.OPEN) {
                   ws.send(JSON.stringify(message));
                 }
               };
+              const onRevoke = () => {
+                ws.close(1008, "Access revoked.");
+              };
+              const authInput = { projectId, token, shareToken, guestId };
+              let mutationQueue = Promise.resolve();
 
               ws.on("message", (data) => {
                 const raw = typeof data === "string" ? data : Buffer.isBuffer(data) ? data.toString("utf8") : "";
-                if (raw) {
-                  Effect.runFork(
-                    authorizeConnection(projectId, token, clientIp, isTunnelGuest).pipe(
-                      Effect.match({
-                        onSuccess: (currentUser) => {
-                          if (!currentUser) {
-                            ws.close(1008, "Project edit access is required.");
-                            return;
-                          }
-                          room.handleRawMessage(sessionId, currentUser, raw, send);
-                        },
-                        onFailure: () => ws.close(1008, "Could not verify project access."),
-                      }),
-                    ),
-                  );
+                if (!raw) {
+                  return;
                 }
+                const decoded = (() => {
+                  try {
+                    return decodeClientMessage(JSON.parse(raw));
+                  } catch {
+                    return decodeClientMessage(null);
+                  }
+                })();
+                mutationQueue = mutationQueue
+                  .then(() =>
+                    Effect.runPromise(
+                      authorizeCollabUser(authInput).pipe(
+                        Effect.match({
+                          onSuccess: (currentUser) => {
+                            if (
+                              !currentUser ||
+                              currentUser.userId !== authUser.userId ||
+                              (decoded._tag === "Some" &&
+                                decoded.value.type !== "join" &&
+                                !room.refreshSessionAccess(sessionId, currentUser))
+                            ) {
+                              room.revokeSessionAccess(sessionId, "Project access could not be verified.");
+                              return;
+                            }
+                            room.handleRawMessage(sessionId, currentUser, raw, send, onRevoke);
+                          },
+                          onFailure: () => {
+                            room.revokeSessionAccess(sessionId, "Project access could not be verified.");
+                          },
+                        }),
+                      ),
+                    ),
+                  )
+                  .catch(() => room.revokeSessionAccess(sessionId, "Project access could not be verified."));
               });
               ws.on("close", () => {
                 room.leave(sessionId);
-                registry.deleteIfEmpty(projectId);
+                collabRegistry.deleteIfEmpty(projectId);
               });
               ws.on("error", () => {
                 room.leave(sessionId);
-                registry.deleteIfEmpty(projectId);
+                collabRegistry.deleteIfEmpty(projectId);
               });
             });
           },

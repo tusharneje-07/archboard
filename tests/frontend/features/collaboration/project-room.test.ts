@@ -16,12 +16,11 @@ describe("collaboration protocol & ProjectRoom", () => {
 
     room.handleRawMessage(
       "session-a",
-      { userId: "user-a", email: "alice@example.com", name: "Alice" },
+      { userId: "user-a", email: "alice@example.com", name: "Alice", role: "owner" },
       JSON.stringify({
         type: "join",
         projectId: "proj-1",
         protocolVersion: COLLAB_PROTOCOL_VERSION,
-        lastKnownRevision: 0,
         user: { userId: "user-a", name: "Alice", email: "alice@example.com", color: collaboratorColor("user-a") },
       }),
       (msg) => messagesA.push(msg),
@@ -29,12 +28,11 @@ describe("collaboration protocol & ProjectRoom", () => {
 
     room.handleRawMessage(
       "session-b",
-      { userId: "user-b", email: "bob@example.com", name: "Bob" },
+      { userId: "user-b", email: "bob@example.com", name: "Bob", role: "editor" },
       JSON.stringify({
         type: "join",
         projectId: "proj-1",
         protocolVersion: COLLAB_PROTOCOL_VERSION,
-        lastKnownRevision: 0,
         user: { userId: "user-b", name: "Bob", email: "bob@example.com", color: collaboratorColor("user-b") },
       }),
       (msg) => messagesB.push(msg),
@@ -42,7 +40,7 @@ describe("collaboration protocol & ProjectRoom", () => {
 
     room.handleRawMessage(
       "session-a",
-      { userId: "user-a", email: "alice@example.com", name: "Alice" },
+      { userId: "user-a", email: "alice@example.com", name: "Alice", role: "owner" },
       JSON.stringify({
         type: "presence",
         cursor: { x: 240.5, y: 180.25 },
@@ -61,7 +59,6 @@ describe("collaboration protocol & ProjectRoom", () => {
       expect(decoded.value.peer.name).toBe("Alice");
     }
 
-    // Also verifies join color matches cursor color
     const snapshotForB = messagesB.find((msg) => msg.type === "snapshot");
     expect(snapshotForB).toBeDefined();
     if (snapshotForB?.type === "snapshot") {
@@ -75,24 +72,22 @@ describe("collaboration protocol & ProjectRoom", () => {
 
     room.handleRawMessage(
       "session-a",
-      { userId: "user-a", email: "alice@example.com", name: "Alice" },
+      { userId: "user-a", email: "alice@example.com", name: "Alice", role: "owner" },
       JSON.stringify({
         type: "join",
         projectId: "proj-2",
         protocolVersion: COLLAB_PROTOCOL_VERSION,
-        lastKnownRevision: 0,
         user: { userId: "user-a", name: "Alice", email: "alice@example.com", color: collaboratorColor("user-a") },
       }),
       () => {},
     );
     room.handleRawMessage(
       "session-b",
-      { userId: "user-b", email: "bob@example.com", name: "Bob" },
+      { userId: "user-b", email: "bob@example.com", name: "Bob", role: "editor" },
       JSON.stringify({
         type: "join",
         projectId: "proj-2",
         protocolVersion: COLLAB_PROTOCOL_VERSION,
-        lastKnownRevision: 0,
         user: { userId: "user-b", name: "Bob", email: "bob@example.com", color: collaboratorColor("user-b") },
       }),
       (msg) => messagesB.push(msg),
@@ -100,13 +95,13 @@ describe("collaboration protocol & ProjectRoom", () => {
 
     room.handleRawMessage(
       "session-a",
-      { userId: "user-a", email: "alice@example.com", name: "Alice" },
+      { userId: "user-a", email: "alice@example.com", name: "Alice", role: "owner" },
       JSON.stringify({ type: "presence", cursor: { x: 120, y: 340 }, selectedNodeIds: [] }),
       () => {},
     );
     room.handleRawMessage(
       "session-a",
-      { userId: "user-a", email: "alice@example.com", name: "Alice" },
+      { userId: "user-a", email: "alice@example.com", name: "Alice", role: "owner" },
       JSON.stringify({ type: "presence", cursor: null, selectedNodeIds: [] }),
       () => {},
     );
@@ -122,17 +117,15 @@ describe("collaboration protocol & ProjectRoom", () => {
     const room = new ProjectRoom("proj-3");
     room.handleRawMessage(
       "session-a",
-      { userId: "user-a", email: "alice@example.com", name: "Alice" },
+      { userId: "user-a", email: "alice@example.com", name: "Alice", role: "owner" },
       JSON.stringify({
         type: "join",
         projectId: "proj-3",
         protocolVersion: COLLAB_PROTOCOL_VERSION,
-        lastKnownRevision: 0,
         user: { userId: "user-a", name: "Alice", email: "alice@example.com", color: collaboratorColor("user-a") },
         initialDiagram: {
           nodes: [{ id: "n1", position: { x: 10, y: 20 }, selected: true, dragging: true }],
           edges: [{ id: "e1", source: "n1", target: "n2", selected: true }],
-          referenceImage: null,
         },
       }),
       () => {},

@@ -11,6 +11,7 @@ export type ProjectSummary = {
   nodeCount: number;
   compression: CompressedProject;
   sharedRole?: "owner" | "viewer" | "editor";
+  aclVersion?: number;
   ownerEmail?: string | null;
 };
 export type LegacyProjectSummary = Omit<ProjectSummary, "compression"> & { huffman: HuffmanCompressed };

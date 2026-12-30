@@ -1,75 +1,76 @@
 import {
   COLLAB_PROTOCOL_VERSION,
+  applyCollabOperation,
   collaboratorColor,
   decodeClientMessage,
+  sanitizeDiagram,
 } from "../../src/features/collaboration/collaboration-protocol.js";
 import type {
   ClientMessage,
-  CollabOperation,
+  DiagramSnapshot,
   PeerPresence,
   ServerMessage,
 } from "../../src/features/collaboration/collaboration-protocol.js";
 
+export type RoomRole = "owner" | "editor" | "viewer";
+
+export type RoomUser = {
+  userId: string;
+  email: string;
+  name?: string;
+  role?: RoomRole;
+  isGuest?: boolean;
+  linkRole?: Exclude<RoomRole, "owner"> | null;
+  fallbackRole?: RoomRole | null;
+};
+
 export type RoomSend = (message: ServerMessage) => void;
 
-type DiagramSnapshot = {
-  nodes: Array<unknown>;
-  edges: Array<unknown>;
-  referenceImage: unknown;
+export type PersistedRoomState = {
+  revision: number;
+  snapshot: DiagramSnapshot | null;
 };
 
 type RoomSession = {
   sessionId: string;
   userId: string;
+  role: RoomRole;
+  isGuest: boolean;
+  linkRole: Exclude<RoomRole, "owner"> | null;
+  fallbackRole: RoomRole | null;
   send: RoomSend;
   peer: PeerPresence;
+  onRevoke?: (() => void) | undefined;
 };
 
 const MAX_SEEN_OP_IDS = 1000;
 
-const EPHEMERAL_NODE_KEYS = new Set(["selected", "dragging"]);
-const EPHEMERAL_EDGE_KEYS = new Set(["selected"]);
-
-function stripKeys(value: unknown, keys: ReadonlySet<string>) {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return value;
-  }
-  return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.has(key)));
+function canEdit(role: RoomRole): boolean {
+  return role === "owner" || role === "editor";
 }
 
-function sanitizeDiagramSnapshot(snapshot: DiagramSnapshot): DiagramSnapshot {
-  return {
-    nodes: snapshot.nodes.map((node) => stripKeys(node, EPHEMERAL_NODE_KEYS)),
-    edges: snapshot.edges.map((edge) => stripKeys(edge, EPHEMERAL_EDGE_KEYS)),
-    referenceImage: snapshot.referenceImage ?? null,
-  };
-}
-
-function hasStringId(value: unknown): value is { id: string } {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    "id" in value &&
-    typeof value.id === "string"
-  );
+function strongerRole(left: RoomRole | null, right: RoomRole): RoomRole {
+  const rank: Record<RoomRole, number> = { viewer: 0, editor: 1, owner: 2 };
+  return left && rank[left] > rank[right] ? left : right;
 }
 
 /**
- * Runtime-agnostic authoritative collaboration room modeled after tldraw's TLSocketRoom.
- * Runs identically inside the Vite dev WebSocket middleware, a Node.js server,
- * or a Cloudflare Durable Object.
+ * Runtime-agnostic authoritative collaboration room.
+ * Enforces fail-closed role checks (viewer cannot mutate), supports instant live
+ * role downgrades and session revocations, and persists snapshots for Durable Objects.
  */
 export class ProjectRoom {
   readonly projectId: string;
   private readonly sessions = new Map<string, RoomSession>();
   private readonly seenOpIds = new Set<string>();
   private readonly seenOpOrder: Array<string> = [];
+  private readonly onStateChange?: (() => void) | undefined;
   private revision = 0;
   private snapshot: DiagramSnapshot | null = null;
 
-  constructor(projectId: string) {
+  constructor(projectId: string, options?: { onStateChange?: () => void }) {
     this.projectId = projectId;
+    this.onStateChange = options?.onStateChange;
   }
 
   get size() {
@@ -84,11 +85,106 @@ export class ProjectRoom {
     return this.snapshot;
   }
 
+  exportState(): PersistedRoomState {
+    return {
+      revision: this.revision,
+      snapshot: this.snapshot,
+    };
+  }
+
+  hydrate(state: PersistedRoomState | null | undefined): void {
+    if (!state) {
+      return;
+    }
+    this.revision = Number.isFinite(state.revision) && state.revision >= 0 ? state.revision : 0;
+    this.snapshot = state.snapshot ? sanitizeDiagram(state.snapshot) : null;
+  }
+
+  /** Immediately update role for all active sessions matching a userId. */
+  updateUserRole(userId: string, role: RoomRole): void {
+    for (const session of this.sessions.values()) {
+      if (session.userId === userId) {
+        session.fallbackRole = role;
+        session.role = session.linkRole ? strongerRole(role, session.linkRole) : role;
+      }
+    }
+  }
+
+  /** Immediately update role for every active session that depends on a share link. */
+  updateLinkRole(role: Exclude<RoomRole, "owner">): void {
+    for (const session of this.sessions.values()) {
+      if (session.linkRole) {
+        session.linkRole = role;
+        session.role = strongerRole(session.fallbackRole, role);
+      }
+    }
+  }
+
+  /** Refresh one active session from the current authorization result. */
+  refreshSessionAccess(sessionId: string, user: RoomUser): boolean {
+    const session = this.sessions.get(sessionId);
+    if (!session || session.userId !== user.userId) {
+      this.revokeSession(sessionId, "Project access could not be verified.");
+      return false;
+    }
+    const role = user.role ?? "viewer";
+    const linkRole = user.linkRole ?? null;
+    session.role = role;
+    session.isGuest = user.isGuest === true;
+    session.linkRole = linkRole;
+    session.fallbackRole = linkRole ? (user.fallbackRole ?? null) : role;
+    return true;
+  }
+
+  /** Immediately revoke and remove all active sessions matching a userId. */
+  revokeUser(userId: string): void {
+    for (const [sessionId, session] of this.sessions) {
+      if (session.userId === userId) {
+        if (session.linkRole) {
+          session.fallbackRole = null;
+          session.role = session.linkRole;
+        } else {
+          this.revokeSession(sessionId, "Access to this project has been revoked.");
+        }
+      }
+    }
+  }
+
+  /** Revoke link-only sessions while retaining their independent collaborator access. */
+  revokeLinkAccess(): void {
+    for (const [sessionId, session] of this.sessions) {
+      if (session.linkRole) {
+        if (session.fallbackRole) {
+          session.role = session.fallbackRole;
+          session.linkRole = null;
+          session.isGuest = false;
+        } else {
+          this.revokeSession(sessionId, "This share link is no longer active.");
+        }
+      }
+    }
+  }
+
+  private revokeSession(sessionId: string, message: string): void {
+    const session = this.sessions.get(sessionId);
+    if (!session) {
+      return;
+    }
+    session.send({ type: "error", message });
+    this.leave(sessionId);
+    session.onRevoke?.();
+  }
+
+  revokeSessionAccess(sessionId: string, message: string): void {
+    this.revokeSession(sessionId, message);
+  }
+
   handleRawMessage(
     sessionId: string,
-    authenticatedUser: { userId: string; email: string; name?: string },
+    authenticatedUser: RoomUser,
     raw: string,
     send: RoomSend,
+    onRevoke?: () => void,
   ): void {
     let parsed: unknown;
     try {
@@ -102,14 +198,15 @@ export class ProjectRoom {
       send({ type: "error", message: "Invalid collaboration message." });
       return;
     }
-    this.handleMessage(sessionId, authenticatedUser, decoded.value, send);
+    this.handleMessage(sessionId, authenticatedUser, decoded.value, send, onRevoke);
   }
 
   handleMessage(
     sessionId: string,
-    authenticatedUser: { userId: string; email: string; name?: string },
+    authenticatedUser: RoomUser,
     message: ClientMessage,
     send: RoomSend,
+    onRevoke?: () => void,
   ): void {
     if (message.type === "ping") {
       send({ type: "pong" });
@@ -121,12 +218,11 @@ export class ProjectRoom {
         send({ type: "error", message: "Unsupported collaboration protocol version." });
         return;
       }
-      if (!this.snapshot && message.initialDiagram) {
-        this.snapshot = sanitizeDiagramSnapshot({
-          nodes: [...message.initialDiagram.nodes],
-          edges: [...message.initialDiagram.edges],
-          referenceImage: message.initialDiagram.referenceImage ?? null,
-        });
+      // Fail-closed: default to viewer (read-only) if caller omits role.
+      const role: RoomRole = authenticatedUser.role ?? "viewer";
+      if (!this.snapshot && message.initialDiagram && canEdit(role)) {
+        this.snapshot = sanitizeDiagram(message.initialDiagram);
+        this.onStateChange?.();
       }
       const displayName =
         authenticatedUser.name?.trim() ||
@@ -142,7 +238,19 @@ export class ProjectRoom {
         cursor: null,
         selectedNodeIds: [],
       };
-      this.sessions.set(sessionId, { sessionId, userId: authenticatedUser.userId, send, peer });
+      this.sessions.set(sessionId, {
+        sessionId,
+        userId: authenticatedUser.userId,
+        role,
+        isGuest: authenticatedUser.isGuest === true,
+        linkRole: authenticatedUser.linkRole ?? null,
+        fallbackRole: authenticatedUser.linkRole
+          ? (authenticatedUser.fallbackRole ?? null)
+          : (authenticatedUser.fallbackRole ?? role),
+        send,
+        peer,
+        onRevoke,
+      });
 
       const otherPeers: Array<PeerPresence> = [];
       for (const [id, session] of this.sessions) {
@@ -158,7 +266,6 @@ export class ProjectRoom {
         hasDiagram: this.snapshot !== null,
         nodes: this.snapshot ? this.snapshot.nodes : [],
         edges: this.snapshot ? this.snapshot.edges : [],
-        referenceImage: this.snapshot ? this.snapshot.referenceImage : null,
         peers: otherPeers,
       });
 
@@ -183,14 +290,21 @@ export class ProjectRoom {
       return;
     }
 
-    // Operation message: deduplicate by opId, advance authoritative revision, apply, ack, broadcast.
+    // Operation message: require authoritative edit permission (never trust client role).
+    if (!canEdit(session.role)) {
+      send({ type: "error", message: "Edit access is required to modify this project." });
+      return;
+    }
+
+    // Deduplicate by opId, advance authoritative revision, apply, ack, broadcast.
     if (this.seenOpIds.has(message.opId)) {
       send({ type: "ack", opId: message.opId, revision: this.revision });
       return;
     }
     this.recordOpId(message.opId);
-    this.applyOperation(message.op);
+    this.snapshot = applyCollabOperation(this.snapshot, message.op);
     this.revision += 1;
+    this.onStateChange?.();
 
     send({ type: "ack", opId: message.opId, revision: this.revision });
     this.broadcastExcept(sessionId, {
@@ -206,43 +320,6 @@ export class ProjectRoom {
     const existed = this.sessions.delete(sessionId);
     if (existed) {
       this.broadcastExcept(sessionId, { type: "peer_left", sessionId });
-    }
-  }
-
-  private applyOperation(op: CollabOperation): void {
-    if (op.type === "diagram.sync") {
-      this.snapshot = sanitizeDiagramSnapshot({
-        nodes: [...op.nodes],
-        edges: [...op.edges],
-        referenceImage: op.referenceImage ?? null,
-      });
-      return;
-    }
-    if (op.type === "nodes.position" && this.snapshot) {
-      const updatesById = new Map(op.updates.map((update) => [update.id, update]));
-      this.snapshot = {
-        ...this.snapshot,
-        nodes: this.snapshot.nodes.map((node) => {
-          if (!hasStringId(node)) {
-            return node;
-          }
-          const update = updatesById.get(node.id);
-          if (!update) {
-            return node;
-          }
-          if (update.parentId !== undefined) {
-            return {
-              ...node,
-              position: { x: update.position.x, y: update.position.y },
-              parentId: update.parentId ?? undefined,
-            };
-          }
-          return {
-            ...node,
-            position: { x: update.position.x, y: update.position.y },
-          };
-        }),
-      };
     }
   }
 
@@ -277,6 +354,10 @@ export class RoomRegistry {
     const created = new ProjectRoom(projectId);
     this.rooms.set(projectId, created);
     return created;
+  }
+
+  get(projectId: string): ProjectRoom | undefined {
+    return this.rooms.get(projectId);
   }
 
   deleteIfEmpty(projectId: string): void {

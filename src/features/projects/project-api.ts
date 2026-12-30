@@ -27,6 +27,102 @@ export const listRemoteProjects = (getAccessToken: () => Promise<string | null>)
     "/api/projects",
   );
 
+const collaboratorRoleSchema = Schema.Literals(["viewer", "editor"]);
+export type ProjectCollaboratorRole = typeof collaboratorRoleSchema.Type;
+
+const collabLinkSchema = Schema.Struct({
+  enabled: Schema.Boolean,
+  role: collaboratorRoleSchema,
+  token: Schema.String,
+  sharePath: Schema.String,
+});
+export type ProjectCollabLink = typeof collabLinkSchema.Type;
+
+export const getProjectCollabLink = (getAccessToken: () => Promise<string | null>, projectId: string) =>
+  projectRequest(
+    Schema.Struct({
+      ok: Schema.Literal(true),
+      canManage: Schema.Boolean,
+      aclVersion: Schema.optional(Schema.Finite),
+      link: collabLinkSchema,
+    }),
+    getAccessToken,
+    `/api/project-collaborators?projectId=${encodeURIComponent(projectId)}&resource=link`,
+  );
+
+export const updateProjectCollabLink = (
+  getAccessToken: () => Promise<string | null>,
+  payload: { projectId: string; enabled: boolean; role?: ProjectCollaboratorRole; regenerate?: boolean },
+) =>
+  projectRequest(
+    Schema.Struct({
+      ok: Schema.Literal(true),
+      aclVersion: Schema.optional(Schema.Finite),
+      link: collabLinkSchema,
+    }),
+    getAccessToken,
+    "/api/project-collaborators",
+    {
+      method: "POST",
+      body: JSON.stringify({ action: "link", ...payload }),
+    },
+  );
+
+export const getSharedProjectByLink = (projectId: string, shareToken: string) =>
+  Effect.gen(function* () {
+    const url = `/api/projects?projectId=${encodeURIComponent(projectId)}&share=${encodeURIComponent(shareToken)}`;
+    const response = yield* Effect.tryPromise({
+      try: (signal) => fetch(url, { method: "GET", headers: { Accept: "application/json" }, signal }),
+      catch: (cause) => new ProjectRequestError({ message: "Could not load shared project.", kind: "network", cause }),
+    });
+    const payload = yield* readResponseMetadata(response);
+    if (!response.ok) {
+      return yield* new ProjectRequestError({
+        message: typeof payload.error === "string" ? payload.error : "Share link is invalid or disabled.",
+        status: response.status,
+      });
+    }
+    return yield* Schema.decodeUnknownEffect(Schema.Struct({ ok: Schema.Literal(true), project: remoteProjectSchema }))(
+      payload,
+    ).pipe(Effect.mapError((cause) => new ProjectRequestError({ message: "Invalid shared project response.", cause })));
+  }).pipe(Effect.withSpan("project.getSharedByLink"));
+
+export const saveSharedProjectByLink = (
+  project: RemoteProject,
+  shareToken: string,
+  options: Pick<RequestInit, "keepalive"> & { aclVersion?: number } = {},
+) =>
+  Effect.gen(function* () {
+    const aclVersion = options.aclVersion ?? project.aclVersion ?? 0;
+    const headers = new Headers({
+      "Content-Type": "application/json",
+      "X-Archboard-Share-Token": shareToken,
+      "X-Archboard-Acl-Version": String(aclVersion),
+    });
+    const init: RequestInit = {
+      method: "POST",
+      headers,
+      body: JSON.stringify(project),
+    };
+    if (options.keepalive !== undefined) {
+      init.keepalive = options.keepalive;
+    }
+    const response = yield* Effect.tryPromise({
+      try: (signal) => fetch(`/api/projects?share=${encodeURIComponent(shareToken)}`, { ...init, signal }),
+      catch: (cause) => new ProjectRequestError({ message: "Could not save shared project.", kind: "network", cause }),
+    });
+    const payload = yield* readResponseMetadata(response);
+    if (!response.ok) {
+      return yield* new ProjectRequestError({
+        message: typeof payload.error === "string" ? payload.error : "Could not save shared project.",
+        status: response.status,
+      });
+    }
+    return yield* Schema.decodeUnknownEffect(Schema.Struct({ ok: Schema.Literal(true), project: remoteProjectSchema }))(
+      payload,
+    ).pipe(Effect.mapError((cause) => new ProjectRequestError({ message: "Invalid shared project response.", cause })));
+  }).pipe(Effect.withSpan("project.saveSharedByLink"));
+
 export const getRemoteProject = (getAccessToken: () => Promise<string | null>, projectId: string) =>
   projectRequest(
     Schema.Struct({
@@ -40,7 +136,7 @@ export const getRemoteProject = (getAccessToken: () => Promise<string | null>, p
 const collaboratorSchema = Schema.Struct({
   email: Schema.String,
   userId: Schema.NullOr(Schema.String),
-  role: Schema.Literals(["viewer", "editor"]),
+  role: collaboratorRoleSchema,
   createdAt: Schema.Finite,
 });
 export type ProjectCollaborator = typeof collaboratorSchema.Type;
@@ -50,6 +146,7 @@ export const getProjectCollaborators = (getAccessToken: () => Promise<string | n
     Schema.Struct({
       ok: Schema.Literal(true),
       canManage: Schema.Boolean,
+      aclVersion: Schema.optional(Schema.Finite),
       collaborators: Schema.mutable(Schema.Array(collaboratorSchema)),
     }),
     getAccessToken,
@@ -60,17 +157,19 @@ export const addProjectCollaborator = (
   getAccessToken: () => Promise<string | null>,
   projectId: string,
   email: string,
+  role: ProjectCollaboratorRole = "viewer",
 ) =>
   projectRequest(
     Schema.Struct({
       ok: Schema.Literal(true),
+      aclVersion: Schema.optional(Schema.Finite),
       collaborator: collaboratorSchema,
     }),
     getAccessToken,
     "/api/project-collaborators",
     {
       method: "POST",
-      body: JSON.stringify({ projectId, email }),
+      body: JSON.stringify({ projectId, email, role }),
     },
   );
 
@@ -78,13 +177,20 @@ export const updateProjectCollaborator = (
   getAccessToken: () => Promise<string | null>,
   projectId: string,
   email: string,
-  role: ProjectCollaborator["role"],
+  role: ProjectCollaboratorRole,
 ) =>
   projectRequest(
-    Schema.Struct({ ok: Schema.Literal(true), collaborator: collaboratorSchema }),
+    Schema.Struct({
+      ok: Schema.Literal(true),
+      aclVersion: Schema.optional(Schema.Finite),
+      collaborator: collaboratorSchema,
+    }),
     getAccessToken,
     "/api/project-collaborators",
-    { method: "PATCH", body: JSON.stringify({ projectId, email, role }) },
+    {
+      method: "PATCH",
+      body: JSON.stringify({ projectId, email, role }),
+    },
   );
 
 export const removeProjectCollaborator = (
@@ -93,7 +199,7 @@ export const removeProjectCollaborator = (
   email: string,
 ) =>
   projectRequest(
-    Schema.Struct({ ok: Schema.Literal(true), deleted: Schema.Boolean }),
+    Schema.Struct({ ok: Schema.Literal(true), deleted: Schema.Boolean, aclVersion: Schema.optional(Schema.Finite) }),
     getAccessToken,
     "/api/project-collaborators",
     {
@@ -105,18 +211,25 @@ export const removeProjectCollaborator = (
 export const saveRemoteProject = (
   getAccessToken: () => Promise<string | null>,
   project: RemoteProject,
-  options: Pick<RequestInit, "keepalive"> = {},
-) =>
-  projectRequest(
+  options: Pick<RequestInit, "keepalive"> & { aclVersion?: number } = {},
+) => {
+  const aclVersion = options.aclVersion ?? project.aclVersion ?? 0;
+  const headers = new Headers({ "X-Archboard-Acl-Version": String(aclVersion) });
+  const init: Omit<RequestInit, "signal"> = {
+    method: "POST",
+    headers,
+    body: JSON.stringify(project),
+  };
+  if (options.keepalive !== undefined) {
+    init.keepalive = options.keepalive;
+  }
+  return projectRequest(
     Schema.Struct({ ok: Schema.Literal(true), project: remoteProjectSchema }),
     getAccessToken,
     "/api/projects",
-    {
-      ...options,
-      method: "POST",
-      body: JSON.stringify(project),
-    },
+    init,
   );
+};
 
 export const deleteRemoteProjects = (getAccessToken: () => Promise<string | null>, ids: Array<string>) =>
   projectRequest(Schema.Struct({ ok: Schema.Literal(true), deleted: Schema.Finite }), getAccessToken, "/api/projects", {

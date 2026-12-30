@@ -7,7 +7,6 @@ import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite-plus";
 import { defineConfig, lazyPlugins } from "vite-plus";
 
-import devTunnelApi, { getDevTunnelConfig } from "./api/_dev-tunnel";
 import { environment, workosClientId } from "./api/_env.js";
 import fontsApi from "./api/_fonts";
 import livePresentationApi from "./api/_live-presentation";
@@ -18,7 +17,6 @@ import projectsApi from "./api/_projects";
 import viewArchboardDig from "./api/_view-archboard-dig";
 import workspacesApi from "./api/_workspaces";
 import { attachCollaborationWebSocket } from "./api/collaboration/dev-ws-server";
-import { evaluateTunnelAccess, extractRequestHostname } from "./src/features/collaboration/tunnelConfig";
 import { generatedDiagramSkill } from "./src/lib/diagramContract.ts";
 import { logger } from "./src/lib/logger";
 import { startChatGPTCallbackServer } from "./tools/chatgpt-callback-server";
@@ -134,62 +132,8 @@ function projectCollaboratorsDevApi(): Plugin {
           }
           res.setHeader("Access-Control-Allow-Origin", "*");
           res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-          res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+          res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
           await projectCollaboratorsApi(req, res);
-        })().catch(next);
-      });
-    },
-  };
-}
-function tunnelScopeGuard(): Plugin {
-  return {
-    name: "archboard-tunnel-scope-guard",
-    configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        if (environment !== "dev") {
-          return next();
-        }
-        const decision = evaluateTunnelAccess({
-          hostname: extractRequestHostname(req.headers),
-          method: req.method ?? "GET",
-          url: req.url ?? "/",
-          config: getDevTunnelConfig(),
-        });
-        if (decision.kind === "allow") {
-          return next();
-        }
-        if (decision.kind === "redirect") {
-          res.statusCode = 302;
-          res.setHeader("Location", decision.location);
-          res.end();
-          return;
-        }
-        res.statusCode = decision.status;
-        if ((req.url ?? "").startsWith("/api/") || (req.headers.accept ?? "").includes("application/json")) {
-          res.setHeader("Content-Type", "application/json; charset=utf-8");
-          res.end(JSON.stringify({ ok: false, error: decision.error }));
-          return;
-        }
-        res.setHeader("Content-Type", "text/plain; charset=utf-8");
-        res.end(decision.error);
-      });
-    },
-  };
-}
-function devTunnelDevApi(): Plugin {
-  return {
-    name: "dev-tunnel-dev-api",
-    configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        void (async () => {
-          const [pathname = ""] = (req.url ?? "").split("?");
-          if (pathname !== "/api/dev-tunnel") {
-            return next();
-          }
-          res.setHeader("Access-Control-Allow-Origin", "*");
-          res.setHeader("Access-Control-Allow-Headers", "Content-Type");
-          res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS");
-          await devTunnelApi(req, res);
         })().catch(next);
       });
     },
@@ -557,14 +501,12 @@ export default defineConfig(() => {
     server: serverConfig,
     plugins: lazyPlugins(() => [
       syncDiagramSkill(),
-      tunnelScopeGuard(),
       tailwindcss(),
       react(),
       viewArchboardDigDevApi(),
       projectsDevApi(),
       workspacesDevApi(),
       projectCollaboratorsDevApi(),
-      devTunnelDevApi(),
       collaborationDevWs(),
       fontsDevApi(),
       profileDevApi(),

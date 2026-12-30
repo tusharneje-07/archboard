@@ -1,18 +1,17 @@
-import { and, eq, or, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
-import { query } from "../api/_db.js";
-import { devUserEmail, devUserId, isDev, setRuntimeEnv, workosApiBaseUrl } from "../api/_env.js";
+import { authorizeCollabUser } from "../api/_access.js";
+import { setRuntimeEnv } from "../api/_env.js";
 import fonts from "../api/_fonts.js";
 import livePresentation from "../api/_live-presentation.js";
 import profile from "../api/_profile.js";
 import projectCollaborators from "../api/_project-collaborators.js";
 import projectShare from "../api/_project-share.js";
 import projects from "../api/_projects.js";
-import { projectCollaborators as collaboratorsTable, projects as projectsTable } from "../api/_schema.js";
 import viewArchboardDig from "../api/_view-archboard-dig.js";
-import { resolveWorkOSUserEmail, verifyUser } from "../api/_workos-user.js";
 import workspaces from "../api/_workspaces.js";
+import type { AclSyncEvent } from "../api/collaboration/acl-sync.js";
+import { isRecord } from "../src/lib/validation.js";
 import { ProjectRoomDurableObject } from "./collaboration/project-room-do.js";
 import { runApiHandler } from "./node-adapter.js";
 import type { ApiHandler } from "./node-adapter.js";
@@ -80,57 +79,6 @@ function serveIndexHtml(request: Request, env: WorkerEnv): Promise<Response> {
   return env.ASSETS.fetch(new Request(indexUrl.toString(), { method: "GET" }));
 }
 
-function authorizeCollabWebSocket(projectId: string, token: string) {
-  return Effect.gen(function* () {
-    if (isDev) {
-      return { userId: devUserId, email: devUserEmail };
-    }
-    const syntheticReq = {
-      method: "GET",
-      url: "/api/collab/ws",
-      headers: { authorization: token ? `Bearer ${token}` : "" },
-    };
-    const verified = yield* verifyUser(syntheticReq);
-    const email =
-      verified.email?.trim().toLowerCase() || (yield* resolveWorkOSUserEmail(workosApiBaseUrl, verified.userId)) || "";
-
-    const project = (yield* query(
-      (db) =>
-        db
-          .select({ id: projectsTable.id, userId: projectsTable.userId })
-          .from(projectsTable)
-          .where(eq(projectsTable.id, projectId))
-          .limit(1),
-      "collab.findProject",
-    ))[0];
-    if (!project) {
-      return null;
-    }
-    if (project.userId === verified.userId) {
-      return { userId: verified.userId, email };
-    }
-    const matchCondition = email
-      ? or(eq(collaboratorsTable.userId, verified.userId), sql`lower(${collaboratorsTable.email}) = ${email}`)
-      : eq(collaboratorsTable.userId, verified.userId);
-    const member = (yield* query(
-      (db) =>
-        db
-          .select({ role: collaboratorsTable.role })
-          .from(collaboratorsTable)
-          .where(and(eq(collaboratorsTable.projectId, projectId), matchCondition))
-          .limit(1),
-      "collab.checkMember",
-    ))[0];
-    if (member?.role !== "editor") {
-      return null;
-    }
-    return { userId: verified.userId, email };
-  }).pipe(
-    Effect.catch(() => Effect.succeed("unauthorized" as const)),
-    Effect.withSpan("collab.authorize"),
-  );
-}
-
 async function handleCollabWebSocket(request: Request, env: WorkerEnv): Promise<Response> {
   if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
     return new Response("Expected WebSocket upgrade.", { status: 426 });
@@ -138,10 +86,16 @@ async function handleCollabWebSocket(request: Request, env: WorkerEnv): Promise<
   const url = new URL(request.url);
   const projectId = url.searchParams.get("projectId")?.trim() ?? "";
   const token = url.searchParams.get("token")?.trim() ?? "";
+  const shareToken = url.searchParams.get("share")?.trim() ?? "";
+  const guestId = url.searchParams.get("guest")?.trim() ?? "";
   if (!projectId) {
     return new Response("Missing projectId.", { status: 400 });
   }
-  const authUser = await Effect.runPromise(authorizeCollabWebSocket(projectId, token));
+  const authUser = await Effect.runPromise(
+    authorizeCollabUser({ projectId, token, shareToken, guestId }).pipe(
+      Effect.catch(() => Effect.succeed("unauthorized" as const)),
+    ),
+  );
   if (authUser === "unauthorized") {
     return new Response("Unauthorized.", { status: 401 });
   }
@@ -152,8 +106,65 @@ async function handleCollabWebSocket(request: Request, env: WorkerEnv): Promise<
   const forwardedHeaders = new Headers(request.headers);
   forwardedHeaders.set("x-archboard-user-id", authUser.userId);
   forwardedHeaders.set("x-archboard-user-email", authUser.email);
+  forwardedHeaders.set("x-archboard-user-role", authUser.role);
+  forwardedHeaders.set("x-archboard-is-guest", authUser.isGuest ? "1" : "0");
+  if (authUser.linkRole) {
+    forwardedHeaders.set("x-archboard-link-role", authUser.linkRole);
+    forwardedHeaders.set("x-archboard-fallback-role", authUser.fallbackRole ?? "none");
+  }
+  if (authUser.name) {
+    forwardedHeaders.set("x-archboard-user-name", authUser.name);
+  }
   const stub = env.PROJECT_ROOMS.get(env.PROJECT_ROOMS.idFromName(projectId));
   return stub.fetch(new Request(request.url, { headers: forwardedHeaders }));
+}
+
+async function syncCollaboratorAclToRoom(request: Request, response: Response, env: WorkerEnv): Promise<void> {
+  if (!response.ok || (request.method !== "POST" && request.method !== "PATCH" && request.method !== "DELETE")) {
+    return;
+  }
+  try {
+    const rawBody: unknown = await request.json();
+    const rawResult: unknown = await response.json();
+    if (!isRecord(rawBody) || !isRecord(rawResult)) {
+      return;
+    }
+    const projectId = typeof rawBody.projectId === "string" ? rawBody.projectId : "";
+    if (!projectId) {
+      return;
+    }
+    const stub = env.PROJECT_ROOMS.get(env.PROJECT_ROOMS.idFromName(projectId));
+    const notify = (event: AclSyncEvent) =>
+      stub.fetch(
+        new Request("https://archboard.internal/internal/acl-sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(event),
+        }),
+      );
+
+    if (request.method === "POST" && rawBody.action === "link" && isRecord(rawResult.link)) {
+      if (rawResult.link.enabled === false || rawBody.regenerate === true) {
+        await notify({ kind: "revoke_link" });
+      } else if (rawResult.link.role === "viewer" || rawResult.link.role === "editor") {
+        await notify({ kind: "link_role", role: rawResult.link.role });
+      }
+      return;
+    }
+    if (request.method === "DELETE" && rawResult.deleted === true && typeof rawResult.revokedUserId === "string") {
+      await notify({ kind: "revoke_user", userId: rawResult.revokedUserId });
+      return;
+    }
+    if (isRecord(rawResult.collaborator)) {
+      const targetUserId = rawResult.collaborator.userId;
+      const targetRole = rawResult.collaborator.role;
+      if (typeof targetUserId === "string" && (targetRole === "viewer" || targetRole === "editor")) {
+        await notify({ kind: "user_role", userId: targetUserId, role: targetRole });
+      }
+    }
+  } catch {
+    // Non-fatal: every message re-checks current authorization before the room handles it.
+  }
 }
 
 let mcpHandlerPromise: Promise<(request: Request) => Promise<Response>> | undefined;
@@ -198,7 +209,15 @@ export default {
       if (!selected) {
         return Response.json({ ok: false, error: "API route not found." }, { status: 404 });
       }
-      return runApiHandler(selected, request, `/api/${route}${search}`);
+      const response = await runApiHandler(
+        selected,
+        route === "project-collaborators" ? request.clone() : request,
+        `/api/${route}${search}`,
+      );
+      if (route === "project-collaborators") {
+        await syncCollaboratorAclToRoom(request, response.clone(), env);
+      }
+      return response;
     }
 
     // 4. Public presentation links: /live/presentation/<shareId>
