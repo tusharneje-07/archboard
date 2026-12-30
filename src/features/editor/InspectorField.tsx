@@ -7,7 +7,7 @@ export function Field({ label, children }: { label: string; children: ReactNode 
     ? cloneElement(children, { "aria-labelledby": labelId })
     : children;
   return (
-    <div className="field grid [min-width:0] gap-1.5 text-ui-10 [color:#788e95] [&_b]:font-normal [&_b]:text-ui-slate-150 [&_b]:[font:var(--text-ui-10)_'Google_Sans',_monospace] dark:[&>span]:text-(--text-secondary) [.color-gradient-stops>&]:min-w-0 [.color-row-gradient>&]:grid-rows-[auto_auto] [.color-row-gradient>&]:[row-gap:8px] [.color-row-gradient>&:first-child]:[grid-column:1_/_-1] [.color-row-gradient>&:first-child]:pb-3 [.color-row-gradient>&:first-child]:[border-bottom:1px_solid_var(--border-subtle)] [.color-row-gradient>&>.color-picker]:[grid-row:2] [.color-row-solid>&:has(.color-gradient-picker)]:[grid-column:1_/_-1] [.line-style-row_&>span]:whitespace-nowrap">
+    <div className="field grid [min-width:0] gap-1.5 text-ui-10 [color:#788e95] [&_b]:font-normal [&_b]:text-ui-slate-150 [&_b]:[font:var(--text-ui-10)_'Google_Sans',_monospace] dark:[&>span]:text-(--text-secondary) [.color-gradient-stops>&]:min-w-0 [.color-row-gradient>&]:min-w-[min(100%,140px)] [.color-row-gradient>&]:flex-1 [.color-row-gradient>&]:[row-gap:8px] [.color-row-gradient>&:first-child]:basis-full [.color-row-gradient>&:first-child]:pb-3 [.color-row-gradient>&:first-child]:[border-bottom:1px_solid_var(--border-subtle)] [.color-row-solid>&]:min-w-[min(100%,140px)] [.color-row-solid>&]:flex-1 [.color-row-solid>&:has(.color-gradient-picker)]:basis-full [.line-style-row_&>span]:whitespace-nowrap">
       <span id={labelId}>{label}</span>
       {control}
     </div>

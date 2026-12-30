@@ -33,6 +33,7 @@ const nodeDataSchema = z
     textColor: z.string().optional(),
     borderWidth: finiteNumber.optional(),
     borderStyle: z.string().optional(),
+    sloppiness: z.union([z.literal(0), z.literal(1), z.literal(2)]).optional(),
     dashLength: finiteNumber.optional(),
     dashGap: finiteNumber.optional(),
     fillOpacity: finiteNumber.optional(),
@@ -65,6 +66,7 @@ const nodeDataSchema = z
     imageSvgColors: z.record(z.string(), z.string()).optional(),
     freehandPoints: z.array(z.object({ x: finiteNumber, y: finiteNumber }).strict()).optional(),
     freehandStyle: z.enum(["solid", "dashed", "dotted"]).optional(),
+    freehandHighlighter: z.boolean().optional(),
   })
   .passthrough();
 export const diagramNodeSchema = z

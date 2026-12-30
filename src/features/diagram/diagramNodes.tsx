@@ -1,11 +1,21 @@
-import type { Edge, EdgeProps, Node, NodeProps } from "@xyflow/react";
+import type {
+  ControlLinePosition,
+  ControlPosition,
+  Edge,
+  EdgeProps,
+  Node,
+  NodeProps,
+  OnResizeEnd,
+} from "@xyflow/react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
   Handle,
-  NodeResizer,
+  NodeResizeControl,
   Position,
+  ResizeControlVariant,
   useReactFlow,
+  useStore,
   useUpdateNodeInternals,
 } from "@xyflow/react";
 import { ImagePlus } from "lucide-react";
@@ -15,6 +25,7 @@ import type { DragEvent as ReactDragEvent } from "react";
 
 import { RichLabel } from "../../components/richText";
 import { isDomNode } from "../../lib/dom";
+import { recordShapeStylePreset } from "../editor/shapePreferences";
 import { useDiagram } from "../projects/projectStorage";
 import { renderedColor, useRenderedTheme } from "../themes/renderedColors";
 import { connectionPointCount } from "./dataSchemas";
@@ -30,8 +41,10 @@ import { ImageUploadArea } from "./ImageUploadArea";
 import { LabelShapeArtwork } from "./LabelShapeArtwork";
 import { DEFAULT_LABEL_APPEARANCE, labelSurfaceStyle, labelTextStyle } from "./labelShapes";
 import { lineConnectorData } from "./lineData";
+import { ShapeBottomActions, ShapeQuickToolbar } from "./ShapeQuickToolbar";
+import { buildSloppyShapePaths, supportsSloppiness } from "./sloppiness";
 import { recolorSvg, svgDataUrl } from "./svgColors";
-import type { ConnectionSide, EdgeData, NodeData } from "./types";
+import type { ConnectionSide, EdgeData, NodeData, ShapeKind } from "./types";
 
 const connectionSidePosition = (side: ConnectionSide) =>
   side === "top"
@@ -260,6 +273,30 @@ export const NodeLabelEditor = memo(function NodeLabelEditor({
   );
 });
 
+const RESIZE_LINE_POSITIONS: ReadonlyArray<ControlLinePosition> = ["top", "right", "bottom", "left"];
+const RESIZE_HANDLE_POSITIONS: ReadonlyArray<ControlPosition> = [
+  "top-left",
+  "top",
+  "top-right",
+  "right",
+  "bottom-right",
+  "bottom",
+  "bottom-left",
+  "left",
+];
+const RESIZE_HANDLE_STYLE = {
+  width: 7,
+  height: 7,
+  backgroundColor: "#1c8da5",
+  border: "1.5px solid #ffffff",
+  borderRadius: 1,
+  zIndex: 10,
+};
+const RESIZE_LINE_STYLE = {
+  borderStyle: "dotted",
+  borderColor: "#1c8da5",
+};
+
 export const ShapeNode = memo(function ShapeNode({
   id,
   data,
@@ -280,7 +317,9 @@ export const ShapeNode = memo(function ShapeNode({
   const [imageDragActive, setImageDragActive] = useState(false);
   const canvasColor = theme === "dark" ? "#171d20" : "#f7fafb";
   const fill = data.fill;
-  const border = theme === "export" ? data.border : renderedColor(data.border, canvasColor, 1.7);
+  const isFreehandHighlighter = data.kind === "freehand" && data.freehandHighlighter === true;
+  const border =
+    theme === "export" || isFreehandHighlighter ? data.border : renderedColor(data.border, canvasColor, 1.7);
   const textBackground =
     data.kind === "text" || data.kind === "line" || data.kind === "diamond" || data.kind === "freehand"
       ? canvasColor
@@ -292,6 +331,12 @@ export const ShapeNode = memo(function ShapeNode({
   const freehandPoints = data.freehandPoints ?? [];
   const freehandWidth = Math.max(1, width ?? data.width ?? 100);
   const freehandHeight = Math.max(1, height ?? data.height ?? 100);
+  const freehandOpacity =
+    data.borderOpacity !== undefined
+      ? Math.max(0, Math.min(100, data.borderOpacity)) / 100
+      : isFreehandHighlighter
+        ? 0.36
+        : 1;
   const freehandPath =
     data.kind === "freehand" && freehandPoints.length > 0
       ? buildFreehandPathData(
@@ -299,11 +344,24 @@ export const ShapeNode = memo(function ShapeNode({
           {
             strokeWidth: Math.max(0.5, data.borderWidth),
             style: data.freehandStyle ?? "solid",
+            isHighlighter: isFreehandHighlighter,
             last: true,
           },
         )
       : null;
   const editing = useDiagram((s) => s.editingNodeId === id);
+  const isSingleSelected = useStore((state) => {
+    let count = 0;
+    for (const item of state.nodes) {
+      if (item.selected) {
+        count += 1;
+        if (count > 1) {
+          return false;
+        }
+      }
+    }
+    return count === 1;
+  });
   const reactFlow = useReactFlow<Node<NodeData>, Edge<EdgeData>>();
   const updateNodeInternals = useUpdateNodeInternals();
   const lineControlDrag = useRef<LineControlDrag | null>(null);
@@ -500,16 +558,160 @@ export const ShapeNode = memo(function ShapeNode({
             lineLabelData.labelTextOpacity ?? 100,
           ),
         };
+  const nodeSloppiness = data.sloppiness ?? 0;
+  const sloppyPaths =
+    nodeSloppiness > 0 && supportsSloppiness(data.kind)
+      ? buildSloppyShapePaths({
+          id,
+          kind: data.kind,
+          width: freehandWidth,
+          height: freehandHeight,
+          radius: data.radius,
+          sloppiness: nodeSloppiness === 2 ? 2 : 1,
+        })
+      : null;
+  const updateNodeData = (patch: Partial<NodeData>) => {
+    recordShapeStylePreset(data.kind, patch);
+    const nextNodes = reactFlow
+      .getNodes()
+      .map((item) => (item.id === id ? { ...item, data: { ...item.data, ...patch } } : item));
+    useDiagram.getState().snapshot();
+    reactFlow.setNodes(nextNodes);
+    useDiagram.getState().setDiagram(nextNodes, reactFlow.getEdges());
+  };
+  const changeShapeKind = (nextKind: ShapeKind) => {
+    if (nextKind === data.kind) {
+      return;
+    }
+    const currentNodes = reactFlow.getNodes();
+    const current = currentNodes.find((item) => item.id === id);
+    if (!current) {
+      return;
+    }
+    const nextRadius =
+      nextKind === "rounded" || nextKind === "container"
+        ? Math.max(data.radius, 10)
+        : nextKind === "rectangle"
+          ? Math.min(data.radius, 2)
+          : data.radius;
+    const diamondSize =
+      nextKind === "diamond" ? Math.max(60, Math.ceil(Math.max(freehandWidth, freehandHeight))) : undefined;
+    const nextWidth = diamondSize ?? current.data.width;
+    const nextHeight = diamondSize ?? current.data.height;
+    const nextNodes = currentNodes.map((item) => {
+      if (item.id !== id) {
+        return item;
+      }
+      const nextData: NodeData = { ...item.data, kind: nextKind, radius: nextRadius };
+      if (nextKind === "container") {
+        nextData.layout = nextData.layout ?? "grid";
+      }
+      if (diamondSize !== undefined) {
+        nextData.width = nextWidth;
+        nextData.height = nextHeight;
+      }
+      const nextStyle =
+        diamondSize !== undefined ? { ...item.style, width: diamondSize, height: diamondSize } : item.style;
+      const updated: Node<NodeData> = {
+        ...item,
+        zIndex: nextKind === "container" ? 0 : 2,
+        data: nextData,
+      };
+      if (nextStyle) {
+        updated.style = nextStyle;
+      }
+      return updated;
+    });
+    useDiagram.getState().snapshot();
+    reactFlow.setNodes(nextNodes);
+    useDiagram.getState().setDiagram(nextNodes, reactFlow.getEdges());
+  };
+  const duplicateShape = () => {
+    const currentNodes = reactFlow.getNodes();
+    const current = currentNodes.find((item) => item.id === id);
+    if (!current) {
+      return;
+    }
+    const cloneId = `${current.data.kind}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const clone: Node<NodeData> = {
+      ...current,
+      id: cloneId,
+      selected: true,
+      position: { x: current.position.x + 24, y: current.position.y + 24 },
+      data: { ...current.data },
+    };
+    if (current.style) {
+      clone.style = { ...current.style };
+    }
+    const nextNodes = [...currentNodes.map((item) => ({ ...item, selected: false })), clone];
+    useDiagram.getState().snapshot();
+    reactFlow.setNodes(nextNodes);
+    useDiagram.getState().setDiagram(nextNodes, reactFlow.getEdges());
+  };
+  const deleteShape = () => {
+    const currentNodes = reactFlow.getNodes();
+    const currentEdges = reactFlow.getEdges();
+    const removedIds = new Set<string>([id]);
+    let added = true;
+    while (added) {
+      added = false;
+      for (const item of currentNodes) {
+        if (item.parentId && removedIds.has(item.parentId) && !removedIds.has(item.id)) {
+          removedIds.add(item.id);
+          added = true;
+        }
+      }
+    }
+    const nextNodes = currentNodes.filter((item) => !removedIds.has(item.id));
+    const nextEdges = currentEdges.filter((edge) => !removedIds.has(edge.source) && !removedIds.has(edge.target));
+    useDiagram.getState().snapshot();
+    reactFlow.setNodes(nextNodes);
+    reactFlow.setEdges(nextEdges);
+    useDiagram.getState().setDiagram(nextNodes, nextEdges);
+  };
+  const handleResizeEnd: OnResizeEnd = (_, params) => {
+    const currentNodes = reactFlow.getNodes();
+    const node = currentNodes.find((item) => item.id === id);
+    if (!node) {
+      return;
+    }
+    const width =
+      node.data.kind === "diamond"
+        ? Math.max(
+            60,
+            Math.ceil(
+              Math.abs(params.width - Number(node.style?.width ?? node.data.width ?? 120)) >=
+                Math.abs(params.height - Number(node.style?.height ?? node.data.height ?? 120))
+                ? params.width
+                : params.height,
+            ),
+          )
+        : Math.ceil(params.width);
+    const height = node.data.kind === "diamond" ? width : Math.ceil(params.height);
+    const nextNodes = currentNodes.map((item) =>
+      item.id === id
+        ? { ...item, style: { ...item.style, width, height }, data: { ...item.data, width, height } }
+        : item,
+    );
+    useDiagram.getState().snapshot();
+    reactFlow.setNodes(nextNodes);
+    useDiagram.getState().setDiagram(nextNodes, reactFlow.getEdges());
+  };
   return (
     <div
-      className={String.raw`diagram-node relative flex [height:100%] [width:100%] items-center justify-center overflow-visible [line-height:1.35] [transition:box-shadow_0.12s] [&.diamond]:bg-transparent [&.diamond]:[border:0] [&.diamond]:[clip-path:none] [&.diamond_.react-flow\_\_handle]:[z-index:2] [&.is-selected]:shadow-[0_0_0_2px_#1c8da5,_0_3px_10px_rgba(27,_89,_103,_0.14)] [&.is-selected_.react-flow\_\_handle]:opacity-100 [&.line]:min-h-6 [&.line]:min-w-15 [&.line]:overflow-visible [&.line.is-selected]:[box-shadow:none] [&.text]:overflow-visible [&:hover_.react-flow\_\_handle]:opacity-100 [.canvas-stage.exporting_&.is-selected]:[box-shadow:none] ${data.kind} ${data.kind === "image" ? "image-node gap-2.5" : ""} ${selected ? "is-selected" : ""}`}
+      className={String.raw`diagram-node relative isolate flex [height:100%] [width:100%] items-center justify-center overflow-visible [line-height:1.35] [&.diamond]:bg-transparent [&.diamond]:[border:0] [&.diamond]:[clip-path:none] [&.diamond_.react-flow\_\_handle]:[z-index:2] [&.is-selected_.react-flow\_\_handle]:opacity-0 [&.is-selected:hover_.react-flow\_\_handle]:opacity-0 [&.line]:min-h-6 [&.line]:min-w-15 [&.line]:overflow-visible [&.line.is-selected]:[box-shadow:none] [&.text]:overflow-visible [&:not(.is-selected):hover_.react-flow\_\_handle]:opacity-100 [.canvas-stage.exporting_&_.react-flow\_\_resize-control]:hidden ${data.kind} ${data.kind === "image" ? "image-node gap-2.5" : ""} ${selected ? "is-selected" : ""}`}
       style={{
         background:
-          data.kind === "text" || data.kind === "line" || data.kind === "diamond" || data.kind === "freehand"
+          sloppyPaths !== null ||
+          data.kind === "text" ||
+          data.kind === "line" ||
+          data.kind === "diamond" ||
+          data.kind === "freehand"
             ? "transparent"
             : rgba(fill, data.fillOpacity),
         borderColor: rgba(border, data.borderOpacity),
         borderWidth:
+          sloppyPaths !== null ||
           data.kind === "text" ||
           data.kind === "container" ||
           data.kind === "line" ||
@@ -563,12 +765,13 @@ export const ShapeNode = memo(function ShapeNode({
           aria-hidden="true"
         >
           {freehandPath.mode === "fill" ? (
-            <path d={freehandPath.d} fill={border} />
+            <path d={freehandPath.d} fill={border} fillOpacity={freehandOpacity} />
           ) : (
             <path
               d={freehandPath.d}
               fill="none"
               stroke={border}
+              strokeOpacity={freehandOpacity}
               strokeWidth={freehandPath.strokeWidth}
               strokeDasharray={freehandPath.strokeDasharray}
               strokeLinecap="round"
@@ -699,7 +902,32 @@ export const ShapeNode = memo(function ShapeNode({
             onClick={(event) => event.stopPropagation()}
           />
         ))}
-      {data.kind === "diamond" && (
+      {sloppyPaths && (
+        <svg
+          className="[pointer-events:none] absolute [inset:0] [z-index:-1] [height:100%] [width:100%] overflow-visible"
+          viewBox={`0 0 ${freehandWidth} ${freehandHeight}`}
+          aria-hidden="true"
+        >
+          {fill !== "transparent" && <path d={sloppyPaths.fillPath} fill={rgba(fill, data.fillOpacity)} />}
+          {data.borderWidth > 0 &&
+            sloppyPaths.strokePaths.map((d, passIndex) => (
+              <path
+                key={passIndex}
+                d={d}
+                fill="none"
+                stroke={rgba(border, data.borderOpacity)}
+                strokeWidth={Math.max(1, data.borderWidth * (passIndex === 0 ? 1 : 0.85))}
+                strokeOpacity={passIndex === 0 ? 1 : 0.82}
+                strokeDasharray={
+                  data.borderStyle === "dashed" ? `${data.dashLength ?? 8} ${data.dashGap ?? 5}` : undefined
+                }
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ))}
+        </svg>
+      )}
+      {data.kind === "diamond" && !sloppyPaths && (
         <svg
           className="[pointer-events:none] absolute [inset:0] [z-index:0] [height:100%] [width:100%] overflow-visible"
           viewBox="0 0 100 100"
@@ -717,7 +945,7 @@ export const ShapeNode = memo(function ShapeNode({
           />
         </svg>
       )}
-      {data.kind === "container" && data.borderWidth > 0 && (
+      {data.kind === "container" && !sloppyPaths && data.borderWidth > 0 && (
         <svg
           className="[pointer-events:none] absolute [inset:0] overflow-visible"
           aria-hidden="true"
@@ -738,7 +966,7 @@ export const ShapeNode = memo(function ShapeNode({
           />
         </svg>
       )}
-      {data.kind === "image" && (
+      {data.kind === "image" && (Boolean(imageUrl) || !data.label.trim()) && (
         <div
           className={`image-media relative [min-height:0] [min-width:0] [&_img]:block [&_img]:h-full [&_img]:w-full [&_img]:select-none overflow-hidden${imageDragActive ? " is-drag-active" : ""}`}
           style={{
@@ -789,40 +1017,51 @@ export const ShapeNode = memo(function ShapeNode({
           )}
         </div>
       )}
-      {selected && data.kind !== "line" && (
-        <NodeResizer
-          minWidth={60}
-          minHeight={32}
-          color="#1c8da5"
-          lineStyle={{ borderStyle: "dashed" }}
-          onResizeEnd={(_, params) => {
-            const { nodes, edges, snapshot, setDiagram } = useDiagram.getState();
-            const node = nodes.find((item) => item.id === id);
-            if (!node) {
-              return;
+      {selected && isSingleSelected && data.kind !== "line" && data.kind !== "freehand" && theme !== "export" && (
+        <>
+          <ShapeQuickToolbar
+            data={data}
+            onApplyTheme={(selectedTheme) =>
+              updateNodeData({
+                fill: selectedTheme.fill,
+                border: selectedTheme.border,
+                textColor: selectedTheme.text,
+              })
             }
-            const width =
-              node.data.kind === "diamond"
-                ? Math.max(
-                    60,
-                    Math.abs(params.width - Number(node.style?.width ?? node.data.width ?? 120)) >=
-                      Math.abs(params.height - Number(node.style?.height ?? node.data.height ?? 120))
-                      ? params.width
-                      : params.height,
-                  )
-                : params.width;
-            const height = node.data.kind === "diamond" ? width : params.height;
-            snapshot();
-            setDiagram(
-              nodes.map((item) =>
-                item.id === id
-                  ? { ...item, style: { ...item.style, width, height }, data: { ...item.data, width, height } }
-                  : item,
-              ),
-              edges,
-            );
-          }}
-        />
+            onChangeShape={changeShapeKind}
+            onChangeImage={(file) => void uploadImageFile(file)}
+            onUpdate={updateNodeData}
+          />
+          <ShapeBottomActions onDuplicate={duplicateShape} onDelete={deleteShape} />
+        </>
+      )}
+      {selected && data.kind !== "line" && (
+        <>
+          {RESIZE_LINE_POSITIONS.map((position) => (
+            <NodeResizeControl
+              key={`line-${position}`}
+              position={position}
+              variant={ResizeControlVariant.Line}
+              minWidth={60}
+              minHeight={32}
+              color="#1c8da5"
+              style={RESIZE_LINE_STYLE}
+              onResizeEnd={handleResizeEnd}
+            />
+          ))}
+          {RESIZE_HANDLE_POSITIONS.map((position) => (
+            <NodeResizeControl
+              key={`handle-${position}`}
+              position={position}
+              variant={ResizeControlVariant.Handle}
+              minWidth={60}
+              minHeight={32}
+              color="#1c8da5"
+              style={RESIZE_HANDLE_STYLE}
+              onResizeEnd={handleResizeEnd}
+            />
+          ))}
+        </>
       )}
       {data.kind !== "line" &&
         data.kind !== "freehand" &&

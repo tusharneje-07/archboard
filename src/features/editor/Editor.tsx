@@ -164,6 +164,12 @@ import type { CodeEditorHandle } from "./CodeEditor";
 import type { NodeUpdate } from "./InspectorPanels";
 import { AppearancePanel, ConnectorPanel, Field, Layers, TextPanel, ThemePanel } from "./InspectorPanels";
 import { InvertedCanvasCursor } from "./InvertedCanvasCursor";
+import {
+  getShapeStylePreset,
+  readKeepShapePropertiesPreference,
+  recordShapeStylePreset,
+  writeKeepShapePropertiesPreference,
+} from "./shapePreferences";
 import { TrialFeaturePrompt } from "./TrialFeaturePrompt";
 import { WorkspaceMenu } from "./WorkspaceMenu";
 
@@ -369,6 +375,8 @@ type ShapePlacement = {
     color: string;
     thickness: number;
     style: PencilSettings["style"];
+    isHighlighter?: boolean;
+    opacity?: number;
   };
 };
 
@@ -377,7 +385,7 @@ function snapDrawingPoint(point: CanvasPoint, shouldSnap: boolean): CanvasPoint 
 }
 
 function drawingPreviewStyle(gesture: DrawingGesture): CSSProperties {
-  if (gesture.tool === "pencil") {
+  if (gesture.tool === "pencil" || gesture.tool === "highlighter") {
     return {};
   }
   const deltaX = gesture.screenEnd.x - gesture.screenStart.x;
@@ -454,29 +462,40 @@ function DrawingPreviewOverlay({ overlayRef }: { overlayRef: RefObject<DrawingPr
         if (!svg || !path) {
           return;
         }
-        if (!gesture || gesture.tool !== "pencil") {
+        if (!gesture || (gesture.tool !== "pencil" && gesture.tool !== "highlighter")) {
           svg.style.display = "none";
           path.setAttribute("d", "");
           return;
         }
-        const settings = gesture.pencil ?? { color: "#176b7d", thickness: 2, style: "solid" };
+        const isHighlighter = gesture.tool === "highlighter";
+        const settings =
+          gesture.pencil ??
+          (isHighlighter
+            ? { color: "#FFD700", thickness: 18, style: "solid", opacity: 36 }
+            : { color: "#176b7d", thickness: 2, style: "solid", opacity: 100 });
+        const opacity = (settings.opacity ?? (isHighlighter ? 36 : 100)) / 100;
         const points = gesture.screenPoints ?? [gesture.screenStart];
         const pathData = buildFreehandPathData(points, {
           strokeWidth: settings.thickness,
           style: settings.style,
           isPen: gesture.isPen ?? false,
+          isHighlighter,
           last: false,
         });
         svg.style.display = pathData.d ? "block" : "none";
         path.setAttribute("d", pathData.d);
         if (pathData.mode === "fill") {
           path.setAttribute("fill", settings.color);
+          path.setAttribute("fill-opacity", String(opacity));
           path.setAttribute("stroke", "none");
+          path.removeAttribute("stroke-opacity");
           path.removeAttribute("stroke-width");
           path.removeAttribute("stroke-dasharray");
         } else {
           path.setAttribute("fill", "none");
+          path.removeAttribute("fill-opacity");
           path.setAttribute("stroke", settings.color);
+          path.setAttribute("stroke-opacity", String(opacity));
           path.setAttribute("stroke-width", String(pathData.strokeWidth));
           path.setAttribute("stroke-linecap", "round");
           path.setAttribute("stroke-linejoin", "round");
@@ -524,13 +543,16 @@ function DrawingPreviewOverlay({ overlayRef }: { overlayRef: RefObject<DrawingPr
         className="pointer-events-none absolute inset-0 z-[18] h-full w-full [.canvas-stage.exporting_&]:hidden"
         aria-hidden="true"
       />
-      {drawingPreview && drawingPreview.tool !== "pencil" && drawingPreview.tool !== "eraser" && (
-        <div
-          className={`pointer-events-none absolute z-[18] box-border [background:rgb(22_135_155_/_12%)] [border:2px_dashed_var(--color-ui-teal-770)] dark:border-ui-teal-610 dark:[background:rgb(74_174_189_/_16%)] [&.drawing-arrow::after]:absolute [&.drawing-arrow::after]:top-[50%] [&.drawing-arrow::after]:right-[-1px] [&.drawing-arrow::after]:h-0 [&.drawing-arrow::after]:w-0 [&.drawing-arrow::after]:[transform:translateY(-50%)] [&.drawing-arrow::after]:[content:''] [&.drawing-arrow::after]:[border-bottom:5px_solid_transparent] [&.drawing-arrow::after]:[border-left:8px_solid_var(--color-ui-teal-770)] [&.drawing-arrow::after]:[border-top:5px_solid_transparent] dark:[&.drawing-arrow::after]:[border-left-color:var(--color-ui-teal-610)] [&.drawing-container]:[background:rgb(22_135_155_/_4%)] dark:[&.drawing-container]:[background:rgb(74_174_189_/_5%)] [&.drawing-diamond]:[clip-path:polygon(50%_0,_100%_50%,_50%_100%,_0_50%)] [&.drawing-ellipse]:rounded-full [&:is(.drawing-arrow,_.drawing-line)]:h-0.5 [&:is(.drawing-arrow,_.drawing-line)]:[transform-origin:center] [&:is(.drawing-arrow,_.drawing-line)]:bg-ui-teal-770 [&:is(.drawing-arrow,_.drawing-line)]:[border:0] dark:[&:is(.drawing-arrow,_.drawing-line)]:bg-ui-teal-610 [.canvas-stage.exporting_&]:hidden drawing-${drawingPreview.tool}`}
-          style={drawingPreviewStyle(drawingPreview)}
-          aria-hidden="true"
-        />
-      )}
+      {drawingPreview &&
+        drawingPreview.tool !== "pencil" &&
+        drawingPreview.tool !== "highlighter" &&
+        drawingPreview.tool !== "eraser" && (
+          <div
+            className={`pointer-events-none absolute z-[18] box-border [background:rgb(22_135_155_/_12%)] [border:2px_dashed_var(--color-ui-teal-770)] dark:border-ui-teal-610 dark:[background:rgb(74_174_189_/_16%)] [&.drawing-arrow::after]:absolute [&.drawing-arrow::after]:top-[50%] [&.drawing-arrow::after]:right-[-1px] [&.drawing-arrow::after]:h-0 [&.drawing-arrow::after]:w-0 [&.drawing-arrow::after]:[transform:translateY(-50%)] [&.drawing-arrow::after]:[content:''] [&.drawing-arrow::after]:[border-bottom:5px_solid_transparent] [&.drawing-arrow::after]:[border-left:8px_solid_var(--color-ui-teal-770)] [&.drawing-arrow::after]:[border-top:5px_solid_transparent] dark:[&.drawing-arrow::after]:[border-left-color:var(--color-ui-teal-610)] [&.drawing-container]:[background:rgb(22_135_155_/_4%)] dark:[&.drawing-container]:[background:rgb(74_174_189_/_5%)] [&.drawing-diamond]:[clip-path:polygon(50%_0,_100%_50%,_50%_100%,_0_50%)] [&.drawing-ellipse]:rounded-full [&:is(.drawing-arrow,_.drawing-line)]:h-0.5 [&:is(.drawing-arrow,_.drawing-line)]:[transform-origin:center] [&:is(.drawing-arrow,_.drawing-line)]:bg-ui-teal-770 [&:is(.drawing-arrow,_.drawing-line)]:[border:0] dark:[&:is(.drawing-arrow,_.drawing-line)]:bg-ui-teal-610 [.canvas-stage.exporting_&]:hidden drawing-${drawingPreview.tool}`}
+            style={drawingPreviewStyle(drawingPreview)}
+            aria-hidden="true"
+          />
+        )}
     </>
   );
 }
@@ -753,6 +775,7 @@ export function Editor({
   const [tab, setTab] = useState<InspectorTab>(readInspectorTab);
   const [canvasGridStyle, setCanvasGridStyle] = useState(readCanvasGridStylePreference);
   const [canvasBackgroundColor, setCanvasBackgroundColor] = useState(readCanvasBackgroundColorPreference);
+  const [keepShapeProperties, setKeepShapeProperties] = useState(readKeepShapePropertiesPreference);
   const [snap] = useState(false);
   const [leftTab, setLeftTab] = useState<"layers" | "code">("layers");
   const [leftPanelOpen, setLeftPanelOpen] = useState(false);
@@ -762,6 +785,12 @@ export function Editor({
     color: "#176b7d",
     thickness: 2,
     style: "solid",
+  });
+  const [highlighterSettings, setHighlighterSettings] = useState<PencilSettings>({
+    color: "#FFD700",
+    thickness: 18,
+    style: "solid",
+    opacity: 36,
   });
   const drawingPreviewRef = useRef<DrawingPreviewHandle | null>(null);
   const pencilPreviewFrame = useRef<number | null>(null);
@@ -1653,15 +1682,31 @@ export function Editor({
   }, [redoDiagram, undoDiagram, copySelectedShapes, deleteSelected, deleteShapes, clearEraserVisuals]);
   const selected = nodes.find((n) => n.id === selectedId);
   const selectedEdge = edges.find((e) => e.id === selectedId);
-  const showPencilOptions = activeTool === "pencil" || selected?.data.kind === "freehand";
+  const activeFreehandMode: "pencil" | "highlighter" =
+    selected?.data.kind === "freehand"
+      ? selected.data.freehandHighlighter
+        ? "highlighter"
+        : "pencil"
+      : activeTool === "highlighter"
+        ? "highlighter"
+        : "pencil";
+  const showPencilOptions =
+    activeTool === "pencil" || activeTool === "highlighter" || selected?.data.kind === "freehand";
   const selectedPencilSettings =
     selected?.data.kind === "freehand"
       ? {
           color: selected.data.border,
           thickness: Number((selected.data.borderWidth * (viewport.zoom || 1)).toFixed(1)),
           style: selected.data.freehandStyle ?? "solid",
+          ...(selected.data.freehandHighlighter
+            ? { opacity: selected.data.borderOpacity ?? 36 }
+            : selected.data.borderOpacity !== undefined
+              ? { opacity: selected.data.borderOpacity }
+              : {}),
         }
-      : pencilSettings;
+      : activeFreehandMode === "highlighter"
+        ? highlighterSettings
+        : pencilSettings;
   const inspectorPopupVisible = Boolean(selected || selectedEdge || showPencilOptions);
   const setLabelShapeConfigurationOpen = useCallback(
     (isOpen: boolean) => setLabelShapeConfigurationTarget(isOpen ? selectedId : ""),
@@ -1934,7 +1979,8 @@ export function Editor({
       const height = placement.height ?? defaultHeight;
       const frame = kind === "container" ? undefined : frameAt(pos, width, height);
       const framePosition = frame ? absolutePosition(frame) : undefined;
-      const data: NodeData = { ...baseData(kind), width, height };
+      const savedPreset = getShapeStylePreset(kind);
+      const data: NodeData = { ...baseData(kind), ...savedPreset, width, height };
       if (kind === "line") {
         if (placement.lineArrow !== undefined) {
           data.lineArrow = placement.lineArrow;
@@ -1948,6 +1994,12 @@ export function Editor({
         data.freehandStyle = placement.freehand.style;
         data.border = placement.freehand.color;
         data.borderWidth = placement.freehand.thickness;
+        if (placement.freehand.isHighlighter) {
+          data.freehandHighlighter = true;
+        }
+        if (placement.freehand.opacity !== undefined) {
+          data.borderOpacity = placement.freehand.opacity;
+        }
       }
       const node: Node<NodeData> = {
         id,
@@ -2063,8 +2115,13 @@ export function Editor({
   const createShapeFromDrag = useCallback(
     (gesture: DrawingGesture, end: CanvasPoint, screenEnd: CanvasPoint, constrain: boolean) => {
       const zoom = reactFlow.getZoom();
-      if (gesture.tool === "pencil") {
-        const settings = gesture.pencil ?? { color: "#176b7d", thickness: 2, style: "solid" };
+      if (gesture.tool === "pencil" || gesture.tool === "highlighter") {
+        const isHighlighter = gesture.tool === "highlighter";
+        const settings =
+          gesture.pencil ??
+          (isHighlighter
+            ? { color: "#FFD700", thickness: 18, style: "solid", opacity: 36 }
+            : { color: "#176b7d", thickness: 2, style: "solid" });
         const points = gesture.flowPoints ? [...gesture.flowPoints] : [gesture.flowStart];
         const lastPoint = points.at(-1);
         if (!lastPoint || Math.hypot(end.x - lastPoint.x, end.y - lastPoint.y) > 0.01 / zoom) {
@@ -2102,6 +2159,11 @@ export function Editor({
               color: settings.color,
               thickness: strokeWidth,
               style: settings.style,
+              ...(isHighlighter
+                ? { isHighlighter: true, opacity: settings.opacity ?? 36 }
+                : settings.opacity !== undefined
+                  ? { opacity: settings.opacity }
+                  : {}),
             },
           },
         );
@@ -2193,6 +2255,7 @@ export function Editor({
     if (!selected) {
       return;
     }
+    recordShapeStylePreset(selected.data.kind, patch, clear);
     snapshot();
     setNodes((ns) =>
       ns.map((n) => {
@@ -2292,6 +2355,32 @@ export function Editor({
         ]),
       ),
     );
+  };
+  const handleNodeDragStart = (event: MouseEvent | TouchEvent, node: Node<NodeData>) => {
+    if (!event.altKey || node.data.kind === "line") {
+      return;
+    }
+    const toDuplicate = nodes.filter((item) => (item.selected || item.id === node.id) && item.data.kind !== "line");
+    if (toDuplicate.length === 0) {
+      return;
+    }
+    snapshot();
+    draggingSnapshotTaken.current = true;
+    const stamp = Date.now();
+    const clones: Array<Node<NodeData>> = toDuplicate.map((item, index) => {
+      const clone: Node<NodeData> = {
+        ...item,
+        id: `${item.data.kind}-${stamp}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+        selected: false,
+        position: { ...item.position },
+        data: { ...item.data },
+      };
+      if (item.style) {
+        clone.style = { ...item.style };
+      }
+      return clone;
+    });
+    setNodes((current) => [...current, ...clones]);
   };
   const handleNodeDragStop = (_event: MouseEvent | TouchEvent, node: Node<NodeData>) => {
     if (node.data.kind === "container") {
@@ -2927,14 +3016,14 @@ export function Editor({
       event.currentTarget.setPointerCapture(event.pointerId);
       return;
     }
-    if (activeTool === "pencil") {
+    if (activeTool === "pencil" || activeTool === "highlighter") {
       const flowPoint = reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false });
       const screenPoint = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
       const isPen = isPenPressure(event.pointerType, event.pressure);
       const pressure = isPen ? event.pressure : undefined;
       const gesture: DrawingGesture = {
         pointerId: event.pointerId,
-        tool: "pencil",
+        tool: activeTool,
         flowStart: flowPoint,
         flowEnd: flowPoint,
         screenStart: screenPoint,
@@ -2943,7 +3032,7 @@ export function Editor({
         isPen,
         flowPoints: [pressure !== undefined ? { ...flowPoint, pressure } : flowPoint],
         screenPoints: [pressure !== undefined ? { ...screenPoint, pressure } : screenPoint],
-        pencil: { ...pencilSettings },
+        pencil: activeTool === "highlighter" ? { ...highlighterSettings } : { ...pencilSettings },
       };
       event.preventDefault();
       event.stopPropagation();
@@ -3002,7 +3091,7 @@ export function Editor({
     event.preventDefault();
     event.stopPropagation();
     const bounds = event.currentTarget.getBoundingClientRect();
-    if (gesture.tool === "pencil") {
+    if (gesture.tool === "pencil" || gesture.tool === "highlighter") {
       const nativeSamples = "getCoalescedEvents" in event.nativeEvent ? event.nativeEvent.getCoalescedEvents() : [];
       const samples = nativeSamples.length > 0 ? nativeSamples : [event.nativeEvent];
       const flowPoints: Array<{ x: number; y: number; pressure?: number }> = gesture.flowPoints ?? [gesture.flowStart];
@@ -3070,7 +3159,7 @@ export function Editor({
     event.stopPropagation();
     const bounds = event.currentTarget.getBoundingClientRect();
     const screenEnd = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-    const isPencil = gesture.tool === "pencil";
+    const isPencil = gesture.tool === "pencil" || gesture.tool === "highlighter";
     if (pencilPreviewFrame.current !== null) {
       cancelAnimationFrame(pencilPreviewFrame.current);
       pencilPreviewFrame.current = null;
@@ -3172,6 +3261,11 @@ export function Editor({
               onBackgroundColorChange: (color) => {
                 setCanvasBackgroundColor(color);
                 writeCanvasBackgroundColorPreference(color);
+              },
+              keepShapeProperties,
+              onKeepShapePropertiesChange: (enabled) => {
+                setKeepShapeProperties(enabled);
+                writeKeepShapePropertiesPreference(enabled);
               },
             }}
             actions={{
@@ -3575,6 +3669,7 @@ export function Editor({
               nodesConnectable={activeTool === "select"}
               nodesDraggable={activeTool === "select"}
               elementsSelectable={activeTool === "select"}
+              onNodeDragStart={handleNodeDragStart}
               onNodeDragStop={handleNodeDragStop}
               onNodeDoubleClick={(_, node) => {
                 if (!assistantShapePicking) {
@@ -3821,7 +3916,9 @@ export function Editor({
                   <Eyebrow>Selection</Eyebrow>
                   <Heading>
                     {showPencilOptions
-                      ? "Pencil"
+                      ? activeFreehandMode === "highlighter"
+                        ? "Highlighter"
+                        : "Pencil"
                       : selectedEdge
                         ? "Connector"
                         : selected
@@ -3834,7 +3931,7 @@ export function Editor({
                 <div
                   className="inspector-tabs mt-[23px] mb-4 flex gap-ui-15"
                   role="tablist"
-                  aria-label="Pencil inspector"
+                  aria-label={activeFreehandMode === "highlighter" ? "Highlighter inspector" : "Pencil inspector"}
                 >
                   <InspectorTabButton active onClick={() => undefined}>
                     Appearance
@@ -3858,15 +3955,24 @@ export function Editor({
               >
                 {showPencilOptions && (
                   <PencilOptionsPanel
+                    mode={activeFreehandMode}
                     pencilSettings={selectedPencilSettings}
                     onPencilSettingsChange={(settings) => {
-                      setPencilSettings(settings);
+                      if (activeFreehandMode === "highlighter") {
+                        setHighlighterSettings(settings);
+                      } else {
+                        setPencilSettings(settings);
+                      }
                       if (selected?.data.kind === "freehand") {
-                        updateSelected({
+                        const patch: Partial<NodeData> = {
                           border: settings.color,
                           borderWidth: settings.thickness / (viewport.zoom || 1),
                           freehandStyle: settings.style,
-                        });
+                        };
+                        if (settings.opacity !== undefined) {
+                          patch.borderOpacity = settings.opacity;
+                        }
+                        updateSelected(patch);
                       }
                     }}
                   />
@@ -3891,6 +3997,8 @@ export function Editor({
                         textColor: t.text,
                       })
                     }
+                    sloppiness={selected.data.sloppiness ?? 0}
+                    onSloppinessChange={(sloppiness) => updateSelected({ sloppiness })}
                   />
                 )}
                 {selected?.data.kind === "line" && !selectedEdge && activeTab === "connector" && (

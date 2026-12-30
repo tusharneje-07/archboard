@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { ProjectSyncStatus } from "@/features/projects/projectSyncRetry";
 
+import { Checkbox } from "../../components/ui/Checkbox";
 import { ColorPicker } from "../../components/ui/ColorPicker";
 import { Segmented } from "../../components/ui/Segmented";
 import { isDomNode, isElement } from "../../lib/dom";
@@ -53,6 +54,8 @@ type WorkspaceMenuProps = {
     onGridStyleChange: (style: CanvasGridStyle) => void;
     backgroundColor: string;
     onBackgroundColorChange: (color: string) => void;
+    keepShapeProperties: boolean;
+    onKeepShapePropertiesChange: (enabled: boolean) => void;
   };
   actions: {
     home: MenuAction;
@@ -245,6 +248,19 @@ export function WorkspaceMenu({
                       onChange={canvas.onBackgroundColorChange}
                     />
                   </div>
+                  <label className="flex cursor-pointer items-center justify-between gap-2 pt-0.5 select-none">
+                    <span className="grid min-w-0 gap-0.5">
+                      <span className="text-ui-12 font-medium text-(--text-primary)">Keep shape properties</span>
+                      <span className="text-ui-10 leading-[1.3] text-(--text-secondary)">
+                        Reuse each shape&apos;s last style for new ones
+                      </span>
+                    </span>
+                    <Checkbox
+                      checked={canvas.keepShapeProperties}
+                      aria-label="Keep shape properties"
+                      onChange={canvas.onKeepShapePropertiesChange}
+                    />
+                  </label>
                 </div>
               </div>
             </div>

@@ -5,6 +5,7 @@ import {
   Eraser,
   Frame,
   Hand,
+  Highlighter,
   Image as ImageIcon,
   Minus,
   MousePointer2,
@@ -17,14 +18,20 @@ import type { LucideIcon } from "lucide-react";
 import { memo, useState } from "react";
 
 import { ColorPicker } from "../../components/ui/ColorPicker";
-import { Slider } from "../../components/ui/Slider";
 import type { ShapeKind } from "../diagram/types";
 import { SectionLabel } from "./InspectorField";
 import { InspectorContent } from "./InspectorLayout";
 
 export type PencilStrokeStyle = "solid" | "dashed" | "dotted";
-export type PencilSettings = { color: string; thickness: number; style: PencilStrokeStyle };
-export type CanvasTool = "select" | "hand" | "arrow" | "pencil" | "eraser" | Exclude<ShapeKind, "rounded" | "freehand">;
+export type PencilSettings = { color: string; thickness: number; style: PencilStrokeStyle; opacity?: number };
+export type CanvasTool =
+  | "select"
+  | "hand"
+  | "arrow"
+  | "pencil"
+  | "highlighter"
+  | "eraser"
+  | Exclude<ShapeKind, "rounded" | "freehand">;
 
 type CanvasToolDefinition = {
   tool: CanvasTool;
@@ -49,6 +56,7 @@ const canvasTools: Array<CanvasToolDefinition> = [
   },
   { tool: "line", label: "Line", shortcut: "L", icon: Minus },
   { tool: "pencil", label: "Pencil", shortcut: "P", icon: Pencil },
+  { tool: "highlighter", label: "Highlighter", shortcut: "M", icon: Highlighter },
   { tool: "eraser", label: "Eraser", shortcut: "E", icon: Eraser },
   { tool: "text", label: "Text", shortcut: "T", icon: Type, separatorBefore: true },
   { tool: "image", label: "Image", shortcut: "I", icon: ImageIcon },
@@ -68,6 +76,7 @@ type CanvasToolbarProps = {
 };
 
 type PencilOptionsProps = {
+  mode?: "pencil" | "highlighter";
   pencilSettings: PencilSettings;
   onPencilSettingsChange: (settings: PencilSettings) => void;
 };
@@ -87,6 +96,44 @@ const pencilColorPresets = [
   "#DC2626",
   "#7C3AED",
 ] as const;
+const highlighterColorPresets = [
+  "#FFD700",
+  "#A3E635",
+  "#4ADE80",
+  "#22D3EE",
+  "#60A5FA",
+  "#C084FC",
+  "#F472B6",
+  "#FB923C",
+] as const;
+const pencilThicknessPresets: ReadonlyArray<{ value: number; label: string; previewHeight: number }> = [
+  { value: 2, label: "Thin", previewHeight: 2 },
+  { value: 4, label: "Regular", previewHeight: 4 },
+  { value: 6, label: "Medium", previewHeight: 6 },
+  { value: 10, label: "Thick", previewHeight: 9 },
+];
+const highlighterThicknessPresets: ReadonlyArray<{ value: number; label: string; previewHeight: number }> = [
+  { value: 12, label: "Thin", previewHeight: 4 },
+  { value: 18, label: "Regular", previewHeight: 7 },
+  { value: 24, label: "Medium", previewHeight: 10 },
+  { value: 32, label: "Thick", previewHeight: 14 },
+];
+
+function nearestThicknessPreset(
+  value: number,
+  presets: ReadonlyArray<{ value: number; label: string; previewHeight: number }>,
+): number {
+  let closest = presets[0]?.value ?? value;
+  let minDiff = Math.abs(value - closest);
+  for (const preset of presets) {
+    const diff = Math.abs(value - preset.value);
+    if (diff < minDiff) {
+      minDiff = diff;
+      closest = preset.value;
+    }
+  }
+  return closest;
+}
 
 export const CanvasToolbar = memo(function CanvasToolbar({ activeTool, onSelectTool }: CanvasToolbarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -139,21 +186,36 @@ export const CanvasToolbar = memo(function CanvasToolbar({ activeTool, onSelectT
 });
 
 export const PencilOptionsPanel = memo(function PencilOptionsPanel({
+  mode = "pencil",
   pencilSettings,
   onPencilSettingsChange,
 }: PencilOptionsProps) {
+  const isHighlighter = mode === "highlighter";
+  const toolLabel = isHighlighter ? "Highlighter" : "Pencil";
+  const toolLower = toolLabel.toLowerCase();
+  const colorPresets = isHighlighter ? highlighterColorPresets : pencilColorPresets;
+  const thicknessPresets = isHighlighter ? highlighterThicknessPresets : pencilThicknessPresets;
+  const activeThickness = nearestThicknessPreset(pencilSettings.thickness, thicknessPresets);
+  const currentOpacity = pencilSettings.opacity ?? (isHighlighter ? 36 : 100);
   return (
-    <InspectorContent storageKey="tool:pencil">
+    <InspectorContent storageKey={isHighlighter ? "tool:highlighter" : "tool:pencil"}>
       <SectionLabel>Color</SectionLabel>
-      <div className="grid gap-2.5" role="group" aria-label="Pencil color options">
+      <div className="grid gap-2.5" role="group" aria-label={`${toolLabel} color options`}>
         <ColorPicker
-          aria-label="Pencil color"
-          showOpacity={false}
+          aria-label={`${toolLabel} color`}
+          showOpacity={isHighlighter}
           value={pencilSettings.color}
-          onChange={(color) => onPencilSettingsChange({ ...pencilSettings, color })}
+          opacity={currentOpacity}
+          onChange={(color, opacity) => {
+            const next: PencilSettings = { ...pencilSettings, color };
+            if (isHighlighter) {
+              next.opacity = opacity;
+            }
+            onPencilSettingsChange(next);
+          }}
         />
-        <div className="grid grid-cols-4 gap-2" role="group" aria-label="Predefined pencil colors">
-          {pencilColorPresets.map((preset) => {
+        <div className="grid grid-cols-4 gap-2" role="group" aria-label={`Predefined ${toolLower} colors`}>
+          {colorPresets.map((preset) => {
             const selected = pencilSettings.color.trim().toUpperCase() === preset;
             return (
               <button
@@ -162,7 +224,7 @@ export const PencilOptionsPanel = memo(function PencilOptionsPanel({
                 className={`h-10 w-full rounded-(--ui-radius) border transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--control-border-hover) ${selected ? "border-(--text-primary) ring-2 ring-(--control-border-hover) ring-offset-1 ring-offset-(--surface-panel)" : "border-(--border-subtle)"}`}
                 style={{ backgroundColor: preset }}
                 title={preset}
-                aria-label={`Set pencil color to ${preset}`}
+                aria-label={`Set ${toolLower} color to ${preset}`}
                 aria-pressed={selected}
                 onClick={() => onPencilSettingsChange({ ...pencilSettings, color: preset })}
               />
@@ -171,8 +233,8 @@ export const PencilOptionsPanel = memo(function PencilOptionsPanel({
         </div>
       </div>
       <SectionLabel>Stroke style</SectionLabel>
-      <div className="grid gap-2.5" role="group" aria-label="Pencil stroke style options">
-        <div className="grid grid-cols-3 gap-6" role="group" aria-label="Pencil stroke style">
+      <div className="grid gap-2.5" role="group" aria-label={`${toolLabel} stroke style options`}>
+        <div className="grid grid-cols-3 gap-6" role="group" aria-label={`${toolLabel} stroke style`}>
           {pencilStrokeStyles.map(({ style, label }) => (
             <button
               key={style}
@@ -192,23 +254,29 @@ export const PencilOptionsPanel = memo(function PencilOptionsPanel({
         </div>
       </div>
       <SectionLabel>Thickness</SectionLabel>
-      <div className="grid gap-2.5">
-        <label
-          className="flex items-center justify-between gap-2 text-ui-12 font-semibold text-(--text-secondary)"
-          htmlFor="pencil-tool-thickness"
-        >
-          <span>Thickness</span>
-          <output>{pencilSettings.thickness}px</output>
-        </label>
-        <Slider
-          id="pencil-tool-thickness"
-          aria-label="Pencil thickness"
-          min="1"
-          max="12"
-          step="0.5"
-          value={pencilSettings.thickness}
-          onChange={(event) => onPencilSettingsChange({ ...pencilSettings, thickness: Number(event.target.value) })}
-        />
+      <div className="grid gap-2.5" role="group" aria-label={`${toolLabel} thickness options`}>
+        <div className="grid grid-cols-4 gap-2" role="group" aria-label={`${toolLabel} thickness`}>
+          {thicknessPresets.map(({ value, label, previewHeight }) => {
+            const selected = activeThickness === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                className={`grid h-8 place-items-center rounded-[20px] border bg-(--surface-panel) text-(--text-secondary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--control-border-hover) ${selected ? "border-ui-teal-400 bg-ui-teal-150 text-ui-teal-880 dark:border-ui-teal-810 dark:bg-ui-teal-950 dark:text-ui-teal-480" : "border-(--control-border)"}`}
+                title={`${label} (${value}px)`}
+                aria-label={`${label} (${value}px)`}
+                aria-pressed={selected}
+                onClick={() => onPencilSettingsChange({ ...pencilSettings, thickness: value })}
+              >
+                <span
+                  className="block w-1/2 rounded-full bg-current"
+                  style={{ height: previewHeight }}
+                  aria-hidden="true"
+                />
+              </button>
+            );
+          })}
+        </div>
       </div>
     </InspectorContent>
   );
