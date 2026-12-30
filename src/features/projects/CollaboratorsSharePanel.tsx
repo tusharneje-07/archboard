@@ -1,9 +1,10 @@
-import { Effect, Fiber } from "effect";
+import { Data, Effect, Fiber } from "effect";
 import { Check, Copy, Link2, Radio, RefreshCw, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { Select } from "@/components/ui/Select";
 import { Text } from "@/components/ui/Text";
 import type { PeerPresence } from "@/features/collaboration/collaboration-protocol";
 import type { CollabConnectionStatus } from "@/features/collaboration/useCollaboration";
@@ -14,8 +15,49 @@ import {
   getProjectCollaborators,
   removeProjectCollaborator,
   updateProjectCollabLink,
+  updateProjectCollaborator,
 } from "./project-api";
-import type { ProjectCollabLink, ProjectCollaborator } from "./project-api";
+import type { ProjectCollabLink, ProjectCollaborator, ProjectCollaboratorRole } from "./project-api";
+
+class CopyProjectLinkError extends Data.TaggedError("CopyProjectLinkError") {}
+
+const ROLE_OPTIONS: ReadonlyArray<{ value: ProjectCollaboratorRole; label: string }> = [
+  { value: "viewer", label: "Can view" },
+  { value: "editor", label: "Can edit" },
+];
+
+function parseRole(value: string): ProjectCollaboratorRole {
+  return value === "editor" ? "editor" : "viewer";
+}
+
+function RoleSelect({
+  ariaLabel,
+  value,
+  disabled,
+  onChange,
+}: {
+  ariaLabel: string;
+  value: ProjectCollaboratorRole;
+  disabled: boolean;
+  onChange: (role: ProjectCollaboratorRole) => void;
+}) {
+  return (
+    <div className="w-24 shrink-0">
+      <Select
+        aria-label={ariaLabel}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(parseRole(event.target.value))}
+      >
+        {ROLE_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </Select>
+    </div>
+  );
+}
 
 function PeerList({ peers }: { peers: Array<PeerPresence> }) {
   if (peers.length === 0) {
@@ -64,12 +106,19 @@ export function CollaboratorsSharePanel({
   isShareGuest?: boolean;
 }) {
   const [collaborators, setCollaborators] = useState<Array<ProjectCollaborator>>([]);
-  const [canManage, setCanManage] = useState(true);
+  const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(!isShareGuest);
-  const [link, setLink] = useState<ProjectCollabLink>({ enabled: false, token: "", sharePath: "" });
+  const [link, setLink] = useState<ProjectCollabLink>({
+    enabled: false,
+    role: "viewer",
+    token: "",
+    sharePath: "",
+  });
   const [linkBusy, setLinkBusy] = useState(false);
   const [email, setEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<ProjectCollaboratorRole>("viewer");
   const [busy, setBusy] = useState(false);
+  const [updatingEmail, setUpdatingEmail] = useState("");
   const [removingEmail, setRemovingEmail] = useState("");
   const [error, setError] = useState("");
   const [copiedKey, setCopiedKey] = useState<"edit" | "share" | null>(null);
@@ -118,8 +167,9 @@ export function CollaboratorsSharePanel({
     Effect.runFork(
       Effect.tryPromise({
         try: () => navigator.clipboard.writeText(value),
-        catch: () => new Error("Copy failed"),
+        catch: () => new CopyProjectLinkError(),
       }).pipe(
+        Effect.withSpan("project.copyLink"),
         Effect.match({
           onSuccess: () => {
             setCopiedKey(key);
@@ -131,11 +181,11 @@ export function CollaboratorsSharePanel({
     );
   };
 
-  const handleLinkUpdate = (enabled: boolean, regenerate = false) => {
+  const handleLinkUpdate = (enabled: boolean, role: ProjectCollaboratorRole = link.role, regenerate = false) => {
     setLinkBusy(true);
     setError("");
     Effect.runFork(
-      updateProjectCollabLink(getAccessToken, { projectId, enabled, regenerate }).pipe(
+      updateProjectCollabLink(getAccessToken, { projectId, enabled, role, regenerate }).pipe(
         Effect.match({
           onSuccess: (result) => {
             setLink(result.link);
@@ -160,7 +210,7 @@ export function CollaboratorsSharePanel({
     setBusy(true);
     setError("");
     Effect.runFork(
-      addProjectCollaborator(getAccessToken, projectId, normalized).pipe(
+      addProjectCollaborator(getAccessToken, projectId, normalized, inviteRole).pipe(
         Effect.match({
           onSuccess: ({ collaborator }) => {
             setCollaborators((current) => {
@@ -173,6 +223,27 @@ export function CollaboratorsSharePanel({
           onFailure: (failure) => {
             setError(failure.message || "Could not share this project.");
             setBusy(false);
+          },
+        }),
+      ),
+    );
+  };
+
+  const handleRoleChange = (targetEmail: string, role: ProjectCollaboratorRole) => {
+    setUpdatingEmail(targetEmail);
+    setError("");
+    Effect.runFork(
+      updateProjectCollaborator(getAccessToken, projectId, targetEmail, role).pipe(
+        Effect.match({
+          onSuccess: ({ collaborator }) => {
+            setCollaborators((current) =>
+              current.map((person) => (person.email === targetEmail ? collaborator : person)),
+            );
+            setUpdatingEmail("");
+          },
+          onFailure: (failure) => {
+            setError(failure.message || "Could not update access level.");
+            setUpdatingEmail("");
           },
         }),
       ),
@@ -215,7 +286,7 @@ export function CollaboratorsSharePanel({
           </span>
         </div>
         <p className="m-0 text-ui-10 leading-[1.45] text-(--color-ui-slate-160) dark:text-(--text-secondary)">
-          You have edit access only to this shared project. Sharing settings can only be changed by the owner.
+          You have access only to this shared project. Sharing settings can only be changed by the owner.
         </p>
         <PeerList peers={peers} />
       </div>
@@ -247,12 +318,12 @@ export function CollaboratorsSharePanel({
           <Checkbox
             checked={link.enabled}
             disabled={loading || linkBusy}
-            onChange={(checked) => handleLinkUpdate(checked)}
+            onChange={(checked) => handleLinkUpdate(checked, link.role)}
           />
           <span className="grid min-w-0 gap-0.5">
-            <span className="text-ui-11 font-bold text-(--text-primary)">Enable live collaboration link</span>
+            <span className="text-ui-11 font-bold text-(--text-primary)">Enable live share link</span>
             <span className="text-ui-10 text-(--color-ui-slate-160) dark:text-(--text-secondary)">
-              Guests can edit this project with the link — no account required.
+              Defaults to view-only. Switch to edit when needed — no account required.
             </span>
           </span>
         </label>
@@ -270,15 +341,23 @@ export function CollaboratorsSharePanel({
                 {copiedKey === "share" ? "Copied" : "Copy link"}
               </Button>
               {canManage && (
-                <Button
-                  variant="quiet"
-                  size="compact"
-                  type="button"
-                  disabled={linkBusy}
-                  onClick={() => handleLinkUpdate(true, true)}
-                >
-                  <RefreshCw size={12} /> Rotate
-                </Button>
+                <>
+                  <RoleSelect
+                    ariaLabel="Share link access level"
+                    value={link.role}
+                    disabled={linkBusy}
+                    onChange={(role) => handleLinkUpdate(true, role)}
+                  />
+                  <Button
+                    variant="quiet"
+                    size="compact"
+                    type="button"
+                    disabled={linkBusy}
+                    onClick={() => handleLinkUpdate(true, link.role, true)}
+                  >
+                    <RefreshCw size={12} /> Rotate
+                  </Button>
+                </>
               )}
             </div>
             <span className="inline-flex items-center gap-1 text-ui-10 text-(--color-ui-slate-160) dark:text-(--text-secondary)">
@@ -294,15 +373,15 @@ export function CollaboratorsSharePanel({
       <div className="mt-4 mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-ui-11 font-bold text-(--color-ui-blue-170) dark:text-(--text-primary)">
           <Users size={14} />
-          <span>Share with people (Edit access)</span>
+          <span>Share with people</span>
         </div>
         <Button variant="secondary" size="compact" type="button" onClick={() => copyValue(editUrl, "edit")}>
           {copiedKey === "edit" ? <Check size={12} /> : <Copy size={12} />}
-          {copiedKey === "edit" ? "Copied" : "Copy edit link"}
+          {copiedKey === "edit" ? "Copied" : "Copy project link"}
         </Button>
       </div>
       <p className="m-0 mb-2.5 text-ui-10 leading-[1.45] text-(--color-ui-slate-160) dark:text-(--text-secondary)">
-        Invited people can sign in and edit this project using the exact same URL.
+        Invited people can sign in to view or edit this project based on the role you assign.
       </p>
       {canManage && (
         <form onSubmit={handleInvite} className="mb-2.5 flex items-center gap-2">
@@ -316,6 +395,12 @@ export function CollaboratorsSharePanel({
               disabled={busy}
             />
           </div>
+          <RoleSelect
+            ariaLabel="Access level for invited collaborator"
+            value={inviteRole}
+            disabled={busy}
+            onChange={setInviteRole}
+          />
           <Button variant="primary" type="submit" disabled={busy || !email.trim()}>
             <UserPlus size={13} /> {busy ? "Adding…" : "Add"}
           </Button>
@@ -349,9 +434,18 @@ export function CollaboratorsSharePanel({
                   <span className="truncate text-ui-11 text-(--text-primary)">{person.email}</span>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
-                  <span className="rounded-(--ui-radius) bg-(--color-ui-teal-100) px-1.5 py-0.5 text-ui-9 font-bold tracking-[0.04em] text-(--color-ui-teal-880) uppercase dark:bg-(--surface-hover) dark:text-(--text-secondary)">
-                    Editor
-                  </span>
+                  {canManage ? (
+                    <RoleSelect
+                      ariaLabel={`Access level for ${person.email}`}
+                      value={person.role}
+                      disabled={updatingEmail === person.email || removingEmail === person.email}
+                      onChange={(role) => handleRoleChange(person.email, role)}
+                    />
+                  ) : (
+                    <span className="rounded-(--ui-radius) bg-(--color-ui-teal-100) px-1.5 py-0.5 text-ui-9 font-bold tracking-[0.04em] text-(--color-ui-teal-880) uppercase dark:bg-(--surface-hover) dark:text-(--text-secondary)">
+                      {person.role === "editor" ? "Editor" : "Viewer"}
+                    </span>
+                  )}
                   {canManage && (
                     <Button
                       variant="quiet"

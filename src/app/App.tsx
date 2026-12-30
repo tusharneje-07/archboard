@@ -112,6 +112,7 @@ function App() {
     return [];
   });
   const [sharedProjects, setSharedProjects] = useState<Array<ProjectSummary>>([]);
+  const [aclVersions, setAclVersions] = useState<Record<string, number>>({});
   const [projectListStatus, setProjectListStatus] = useState<"loading" | "ready">("loading");
   const [loadedProject, setLoadedProject] = useState<Project | null>(null);
   const [failedProjectId, setFailedProjectId] = useState<string | null>(null);
@@ -183,21 +184,25 @@ function App() {
   }, [signOut, user?.id]);
   const syncProjectToRemote = useCallback<ProjectSave<Project>>(
     (project, options) => {
+      const aclVersion = aclVersions[project.id];
+      const saveOptions = aclVersion !== undefined ? { ...options, aclVersion } : options;
       if (!user && !isDev) {
         if (!shareToken) {
           return Effect.void;
         }
-        return saveSharedProjectByLink({ ...compressProject(project), workspaceId: null }, shareToken, options).pipe(
-          Effect.asVoid,
-        );
+        return saveSharedProjectByLink(
+          { ...compressProject(project), workspaceId: null },
+          shareToken,
+          saveOptions,
+        ).pipe(Effect.asVoid);
       }
       return saveRemoteProject(
         getAccessToken,
         { ...compressProject(project), workspaceId: readWorkspaces().membership[project.id] ?? null },
-        options,
+        saveOptions,
       ).pipe(Effect.asVoid);
     },
-    [getAccessToken, user, isDev, shareToken],
+    [getAccessToken, user, isDev, shareToken, aclVersions],
   );
 
   /* oxlint-disable react/set-state-in-effect -- Auth redirects synchronize the browser history entry and its React route snapshot. */
@@ -492,6 +497,12 @@ function App() {
               setLoadedProject(null);
               return;
             }
+            const summary = remoteProjectSummary(result.project);
+            setSharedProjects((current) => [...current.filter((item) => item.id !== result.project.id), summary]);
+            const projectAclVersion = result.project.aclVersion;
+            if (typeof projectAclVersion === "number") {
+              setAclVersions((current) => ({ ...current, [result.project.id]: projectAclVersion }));
+            }
             const opened = openSharedProject(decompressed) ?? decompressed;
             setLoadedProject(opened);
           },
@@ -709,6 +720,13 @@ function App() {
       );
     }
     return null;
+  }
+  if (sharedProjects.find((item) => item.id === loadedProject.id)?.sharedRole === "viewer") {
+    return (
+      <Suspense fallback={routeLoadingFallback}>
+        <PresentationRoute project={loadedProject} showToolbar={false} />
+      </Suspense>
+    );
   }
   return (
     <Suspense fallback={routeLoadingFallback}>
