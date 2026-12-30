@@ -2,14 +2,31 @@ import { eq } from "drizzle-orm";
 import { Effect } from "effect";
 import { afterAll, afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { canPerform } from "../../api/_access.js";
+import { authorizeCollabUser, canPerform } from "../../api/_access.js";
 import collaboratorsHandler from "../../api/_project-collaborators.js";
 import projectsHandler from "../../api/_projects.js";
-import { projectCollaborators, projects, users } from "../../api/_schema.js";
+import { projectCollabLinks, projectCollaborators, projects, users } from "../../api/_schema.js";
 import { ProjectRoom } from "../../api/collaboration/project-room.js";
 import { COLLAB_PROTOCOL_VERSION, collaboratorColor } from "../../src/features/collaboration/collaboration-protocol.js";
 import type { ServerMessage } from "../../src/features/collaboration/collaboration-protocol.js";
 import { isRecord } from "../../src/lib/validation.js";
+
+vi.mock("../../api/_workos-user.js", async () => {
+  const { Effect } = await import("effect");
+  return {
+    authenticate: () => Effect.succeed({ userId: "current-account", email: "current@example.test" }),
+    resolveWorkOSUserEmail: () => Effect.succeed(null),
+    verifyUser: (request: { headers?: Record<string, string | undefined> }) => {
+      const authorization = request.headers?.authorization ?? "";
+      const token = authorization.replace(/^Bearer\s+/i, "");
+      return Effect.succeed(
+        token === "signed-user-token"
+          ? { userId: "link-user", email: "link@example.test" }
+          : { userId: "current-account", email: "current@example.test" },
+      );
+    },
+  };
+});
 
 const db = await import("../../api/_db.js");
 
@@ -73,6 +90,7 @@ function readLink(body: ReturnType<typeof Object> | null) {
     enabled: body.link.enabled === true,
     role: body.link.role === "editor" ? "editor" : "viewer",
     token: typeof body.link.token === "string" ? body.link.token : "",
+    aclVersion: typeof body.aclVersion === "number" ? body.aclVersion : -1,
   };
 }
 
@@ -258,6 +276,14 @@ describe("HTTP collaborator & share-link access control", () => {
       ),
     );
 
+    const missingVersion = await call(
+      projectsHandler,
+      "POST",
+      "/api/projects",
+      makeProject("rebac-zookie-proj", "Missing version"),
+    );
+    expect(missingVersion.status).toBe(428);
+
     const staleSave = await call(
       projectsHandler,
       "POST",
@@ -266,6 +292,36 @@ describe("HTTP collaborator & share-link access control", () => {
       { "x-archboard-acl-version": "0" },
     );
     expect(staleSave.status).toBe(409);
+  });
+
+  it("does not disclose the share-link token to a viewer", async () => {
+    await insertForeignProject("rebac-link-token-viewer", "viewer");
+    await Effect.runPromise(
+      db.query(
+        (database) =>
+          database.insert(projectCollabLinks).values({
+            projectId: "rebac-link-token-viewer",
+            token: "private-share-token",
+            enabled: true,
+            role: "editor",
+            createdBy: "other-owner",
+            updatedAt: 1,
+          }),
+        "tests.insertPrivateCollabLink",
+      ),
+    );
+
+    const response = await call(
+      collaboratorsHandler,
+      "GET",
+      "/api/project-collaborators?projectId=rebac-link-token-viewer&resource=link",
+    );
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      canManage: false,
+      link: { enabled: true, token: "", sharePath: "" },
+    });
+    expect(JSON.stringify(response.body)).not.toContain("private-share-token");
   });
 
   it("defaults DB share links to viewer (least privilege) and enforces link role", async () => {
@@ -304,14 +360,243 @@ describe("HTTP collaborator & share-link access control", () => {
     const editorLink = readLink(promoted.body);
     expect(editorLink.role).toBe("editor");
 
+    const missingVersion = await call(
+      projectsHandler,
+      "POST",
+      `/api/projects?share=${editorLink.token}`,
+      makeProject(p.id, "Missing version"),
+    );
+    expect(missingVersion.status).toBe(428);
+
+    const staleVersion = await call(
+      projectsHandler,
+      "POST",
+      `/api/projects?share=${editorLink.token}`,
+      makeProject(p.id, "Stale version"),
+      { "x-archboard-acl-version": String(editorLink.aclVersion - 1) },
+    );
+    expect(staleVersion.status).toBe(409);
+
     const allowedSave = await call(
       projectsHandler,
       "POST",
       `/api/projects?share=${editorLink.token}`,
       makeProject(p.id, "Edited via link"),
+      { "x-archboard-acl-version": String(editorLink.aclVersion) },
     );
     expect(allowedSave.status).toBe(200);
     expect(allowedSave.body).toMatchObject({ project: { name: "Edited via link" } });
+  });
+});
+
+describe("share-link authorization provenance and active sessions", () => {
+  it("revokes link-only signed-in sessions but preserves their direct collaborator role", async () => {
+    const projectId = "rebac-link-provenance";
+    await call(projectsHandler, "POST", "/api/projects", makeProject(projectId));
+    await Effect.runPromise(
+      db.query(
+        (database) =>
+          database
+            .insert(users)
+            .values({ id: "link-user", email: "link@example.test", createdAt: 1, updatedAt: 1 })
+            .onConflictDoNothing(),
+        "tests.insertLinkUser",
+      ),
+    );
+    await Effect.runPromise(
+      db.query(
+        (database) =>
+          database.insert(projectCollaborators).values({
+            projectId,
+            email: "link@example.test",
+            userId: "link-user",
+            role: "viewer",
+            invitedBy: "current-account",
+            createdAt: 1,
+          }),
+        "tests.insertLinkCollaborator",
+      ),
+    );
+    const linkResponse = await call(collaboratorsHandler, "POST", "/api/project-collaborators", {
+      action: "link",
+      projectId,
+      enabled: true,
+      role: "editor",
+    });
+    const link = readLink(linkResponse.body);
+    const user = await Effect.runPromise(
+      authorizeCollabUser({ projectId, token: "signed-user-token", shareToken: link.token }),
+    );
+    expect(user).toMatchObject({
+      userId: "link-user",
+      role: "editor",
+      linkRole: "editor",
+      fallbackRole: "viewer",
+    });
+    if (!user) {
+      throw new Error("Expected signed-in share-link authorization.");
+    }
+
+    const room = new ProjectRoom(projectId);
+    const messages: Array<ServerMessage> = [];
+    room.handleRawMessage(
+      "signed-session",
+      user,
+      JSON.stringify({
+        type: "join",
+        projectId,
+        protocolVersion: COLLAB_PROTOCOL_VERSION,
+        user: {
+          userId: user.userId,
+          name: user.name ?? "Link user",
+          email: user.email,
+          color: collaboratorColor(user.userId),
+        },
+      }),
+      (message) => messages.push(message),
+    );
+
+    room.revokeLinkAccess();
+    expect(room.size).toBe(1);
+    room.handleRawMessage(
+      "signed-session",
+      user,
+      JSON.stringify({
+        type: "op",
+        opId: "viewer-link-op",
+        baseRevision: 0,
+        op: { type: "node.patch", id: "missing", patch: { type: "hacked" } },
+      }),
+      (message) => messages.push(message),
+    );
+    expect(room.currentRevision).toBe(0);
+    expect(messages.at(-1)).toMatchObject({ type: "error" });
+
+    const linkOnlyProject = "rebac-link-only-provenance";
+    await call(projectsHandler, "POST", "/api/projects", makeProject(linkOnlyProject));
+    const linkOnlyResult = await call(collaboratorsHandler, "POST", "/api/project-collaborators", {
+      action: "link",
+      projectId: linkOnlyProject,
+      enabled: true,
+      role: "editor",
+    });
+    const linkOnly = readLink(linkOnlyResult.body);
+    const linkOnlyUser = await Effect.runPromise(
+      authorizeCollabUser({ projectId: linkOnlyProject, token: "signed-user-token", shareToken: linkOnly.token }),
+    );
+    if (!linkOnlyUser) {
+      throw new Error("Expected link-only authorization.");
+    }
+    const linkOnlyRoom = new ProjectRoom(linkOnlyProject);
+    linkOnlyRoom.handleRawMessage(
+      "link-only-session",
+      linkOnlyUser,
+      JSON.stringify({
+        type: "join",
+        projectId: linkOnlyProject,
+        protocolVersion: COLLAB_PROTOCOL_VERSION,
+        user: {
+          userId: linkOnlyUser.userId,
+          name: linkOnlyUser.name ?? "Link user",
+          email: linkOnlyUser.email,
+          color: collaboratorColor(linkOnlyUser.userId),
+        },
+      }),
+      () => {},
+    );
+    linkOnlyRoom.revokeLinkAccess();
+    expect(linkOnlyRoom.size).toBe(0);
+  });
+
+  it("rechecks active-session permissions when a role changes without room sync", async () => {
+    const projectId = "rebac-active-role-refresh";
+    await call(projectsHandler, "POST", "/api/projects", makeProject(projectId));
+    await Effect.runPromise(
+      db.query(
+        (database) =>
+          database
+            .insert(users)
+            .values({ id: "link-user", email: "link@example.test", createdAt: 1, updatedAt: 1 })
+            .onConflictDoNothing(),
+        "tests.insertRefreshUser",
+      ),
+    );
+    await Effect.runPromise(
+      db.query(
+        (database) =>
+          database.insert(projectCollaborators).values({
+            projectId,
+            email: "link@example.test",
+            userId: "link-user",
+            role: "editor",
+            invitedBy: "current-account",
+            createdAt: 1,
+          }),
+        "tests.insertRefreshCollaborator",
+      ),
+    );
+    const linkResponse = await call(collaboratorsHandler, "POST", "/api/project-collaborators", {
+      action: "link",
+      projectId,
+      enabled: true,
+      role: "viewer",
+    });
+    const link = readLink(linkResponse.body);
+    const authorization = { projectId, token: "signed-user-token", shareToken: link.token };
+    const initialUser = await Effect.runPromise(authorizeCollabUser(authorization));
+    expect(initialUser?.role).toBe("editor");
+    if (!initialUser) {
+      throw new Error("Expected active editor authorization.");
+    }
+
+    const room = new ProjectRoom(projectId);
+    const messages: Array<ServerMessage> = [];
+    room.handleRawMessage(
+      "active-editor",
+      initialUser,
+      JSON.stringify({
+        type: "join",
+        projectId,
+        protocolVersion: COLLAB_PROTOCOL_VERSION,
+        user: {
+          userId: initialUser.userId,
+          name: initialUser.name ?? "Link user",
+          email: initialUser.email,
+          color: collaboratorColor(initialUser.userId),
+        },
+      }),
+      (message) => messages.push(message),
+    );
+    await Effect.runPromise(
+      db.query(
+        (database) =>
+          database
+            .update(projectCollaborators)
+            .set({ role: "viewer" })
+            .where(eq(projectCollaborators.projectId, projectId)),
+        "tests.downgradeWithoutRoomSync",
+      ),
+    );
+
+    const refreshedUser = await Effect.runPromise(authorizeCollabUser(authorization));
+    expect(refreshedUser?.role).toBe("viewer");
+    if (!refreshedUser) {
+      throw new Error("Expected viewer authorization after downgrade.");
+    }
+    expect(room.refreshSessionAccess("active-editor", refreshedUser)).toBe(true);
+    room.handleRawMessage(
+      "active-editor",
+      refreshedUser,
+      JSON.stringify({
+        type: "op",
+        opId: "stale-editor-op",
+        baseRevision: 0,
+        op: { type: "node.patch", id: "n1", patch: { type: "blocked" } },
+      }),
+      (message) => messages.push(message),
+    );
+    expect(room.currentRevision).toBe(0);
+    expect(messages.at(-1)).toMatchObject({ type: "error" });
   });
 });
 

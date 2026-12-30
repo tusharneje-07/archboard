@@ -64,6 +64,26 @@ function readAclVersionHeader(req: ApiRequest): number | null {
   return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
+function rejectInvalidAclVersion(res: ApiResponse, clientVersion: number | null, currentVersion: number): boolean {
+  if (clientVersion === null) {
+    sendJson(res, 428, {
+      ok: false,
+      error: "The project access version is required. Reload before saving.",
+      aclVersion: currentVersion,
+    });
+    return true;
+  }
+  if (clientVersion !== currentVersion) {
+    sendJson(res, 409, {
+      ok: false,
+      error: "Project access settings changed. Reload before saving.",
+      aclVersion: currentVersion,
+    });
+    return true;
+  }
+  return false;
+}
+
 function listProjects(userId: string) {
   return Effect.gen(function* () {
     const result = yield* query(
@@ -216,12 +236,8 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
         if (!link.allowed || !canPerform(link.role, "edit")) {
           return sendJson(res, 403, { ok: false, error: "Edit access via share link is required." });
         }
-        if (clientAclVersion !== null && clientAclVersion < link.aclVersion) {
-          return sendJson(res, 409, {
-            ok: false,
-            error: "Project access settings changed. Reload before saving.",
-            aclVersion: link.aclVersion,
-          });
+        if (rejectInvalidAclVersion(res, clientAclVersion, link.aclVersion)) {
+          return;
         }
         if (Buffer.byteLength(source.compression.data, "utf8") > 5 * 1024 * 1024) {
           return yield* new RequestError({ status: 400, message: "Compressed project exceeds 5 MB." });
@@ -235,7 +251,7 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
           return sendJson(res, 404, PROJECT_NOT_FOUND);
         }
         const savedAt = Math.max(existing.updatedAt, source.updatedAt, Date.now());
-        yield* query(
+        const saved = yield* query(
           (db) =>
             db
               .update(projects)
@@ -248,12 +264,20 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
                 compressionData: source.compression.data,
                 compressionOriginalSize: source.compression.originalSize,
               })
-              .where(eq(projects.id, source.id)),
+              .where(and(eq(projects.id, source.id), eq(projects.aclVersion, link.aclVersion)))
+              .returning({ aclVersion: projects.aclVersion }),
           "projects.saveByShareLink",
         );
+        if (!saved[0]) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: "Project access settings changed. Reload before saving.",
+            aclVersion: link.aclVersion,
+          });
+        }
         return sendJson(res, 200, {
           ok: true,
-          project: { ...source, updatedAt: savedAt, aclVersion: link.aclVersion },
+          project: { ...source, updatedAt: savedAt, aclVersion: saved[0].aclVersion },
         });
       }
 
@@ -324,12 +348,8 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
           return sendJson(res, 404, PROJECT_NOT_FOUND);
         }
         // Zanzibar zookie check: reject stale saves written against an older ACL snapshot.
-        if (access.found && clientAclVersion !== null && clientAclVersion < access.aclVersion) {
-          return sendJson(res, 409, {
-            ok: false,
-            error: "Project access settings changed. Reload before saving.",
-            aclVersion: access.aclVersion,
-          });
+        if (access.found && rejectInvalidAclVersion(res, clientAclVersion, access.aclVersion)) {
+          return;
         }
         if (access.found && access.isCollaborator) {
           const existing = (yield* query(
@@ -351,7 +371,7 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
                   compressionData: project.compression.data,
                   compressionOriginalSize: project.compression.originalSize,
                 })
-                .where(eq(projects.id, project.id))
+                .where(and(eq(projects.id, project.id), eq(projects.aclVersion, access.aclVersion)))
                 .returning({ id: projects.id, aclVersion: projects.aclVersion }),
             "projects.saveCollaborator",
           );
@@ -381,6 +401,9 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
           });
         }
         const savedAt = existing ? Math.max(existing.updatedAt, project.updatedAt, Date.now()) : project.updatedAt;
+        const setWhere = access.found
+          ? sql`${projects.userId} = ${auth.userId} AND ${projects.aclVersion} = ${access.aclVersion}`
+          : eq(projects.userId, auth.userId);
         const saved = yield* query(
           (db) =>
             db
@@ -410,12 +433,19 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
                   compressionOriginalSize: project.compression.originalSize,
                   workspaceId: project.workspaceId,
                 },
-                setWhere: sql`${projects.userId} = ${auth.userId}`,
+                setWhere,
               })
               .returning({ id: projects.id, aclVersion: projects.aclVersion }),
           "projects.save",
         );
         if (saved.length === 0) {
+          if (access.found) {
+            return sendJson(res, 409, {
+              ok: false,
+              error: "Project access settings changed. Reload before saving.",
+              aclVersion: access.aclVersion,
+            });
+          }
           return sendJson(res, 404, PROJECT_NOT_FOUND);
         }
         return sendJson(res, 200, {

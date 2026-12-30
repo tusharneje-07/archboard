@@ -1,9 +1,13 @@
 // Cloudflare Durable Object entrypoint for Archboard live collaboration.
 // Enforces authoritative Zanzibar roles with instant ACL push invalidation and SQLite persistence.
+import { Effect } from "effect";
+
+import { authorizeCollabUser } from "../../api/_access.js";
 import type { AclSyncEvent } from "../../api/collaboration/acl-sync.js";
 import { decodeAclSyncEvent } from "../../api/collaboration/acl-sync.js";
 import { ProjectRoom } from "../../api/collaboration/project-room.js";
-import type { PersistedRoomState, RoomRole } from "../../api/collaboration/project-room.js";
+import type { PersistedRoomState, RoomRole, RoomUser } from "../../api/collaboration/project-room.js";
+import { decodeClientMessage } from "../../src/features/collaboration/collaboration-protocol.js";
 
 const ROOM_STATE_KEY = "room_state";
 const PERSIST_DEBOUNCE_MS = 500;
@@ -104,10 +108,10 @@ export class ProjectRoomDurableObject {
         this.room.updateUserRole(event.userId, event.role);
       } else if (event.kind === "revoke_user") {
         this.room.revokeUser(event.userId);
-      } else if (event.kind === "guest_role") {
-        this.room.updateGuestRole(event.role);
+      } else if (event.kind === "link_role") {
+        this.room.updateLinkRole(event.role);
       } else {
-        this.room.revokeGuests();
+        this.room.revokeLinkAccess();
       }
       return Response.json({ ok: true });
     }
@@ -121,6 +125,10 @@ export class ProjectRoomDurableObject {
     const name = request.headers.get("x-archboard-user-name") ?? "";
     const role = parseRoomRole(request.headers.get("x-archboard-user-role"));
     const isGuest = request.headers.get("x-archboard-is-guest") === "1";
+    const linkRoleValue = request.headers.get("x-archboard-link-role");
+    const linkRole = linkRoleValue === "viewer" || linkRoleValue === "editor" ? linkRoleValue : null;
+    const fallbackRoleValue = request.headers.get("x-archboard-fallback-role");
+    const fallbackRole = fallbackRoleValue === "none" ? null : parseRoomRole(fallbackRoleValue);
     if (!userId) {
       return new Response("Unauthorized.", { status: 401 });
     }
@@ -139,6 +147,18 @@ export class ProjectRoomDurableObject {
     const onRevoke = () => {
       server.close?.(1008, "Access revoked.");
     };
+    const authInput = {
+      projectId: url.searchParams.get("projectId")?.trim() ?? "",
+      token: url.searchParams.get("token")?.trim() ?? "",
+      shareToken: url.searchParams.get("share")?.trim() ?? "",
+      guestId: url.searchParams.get("guest")?.trim() ?? "",
+    };
+    const roomUser: RoomUser = { ...user };
+    if (linkRole) {
+      roomUser.linkRole = linkRole;
+      roomUser.fallbackRole = fallbackRole;
+    }
+    let mutationQueue = Promise.resolve();
     const onDisconnect = () => {
       this.room.leave(sessionId);
       if (this.room.size === 0) {
@@ -152,7 +172,40 @@ export class ProjectRoomDurableObject {
 
     server.addEventListener("message", (event) => {
       if (typeof event.data === "string") {
-        this.room.handleRawMessage(sessionId, user, event.data, send, onRevoke);
+        const raw = event.data;
+        const decoded = (() => {
+          try {
+            return decodeClientMessage(JSON.parse(raw));
+          } catch {
+            return decodeClientMessage(null);
+          }
+        })();
+        mutationQueue = mutationQueue
+          .then(() =>
+            Effect.runPromise(
+              authorizeCollabUser(authInput).pipe(
+                Effect.match({
+                  onSuccess: (currentUser) => {
+                    if (
+                      !currentUser ||
+                      currentUser.userId !== userId ||
+                      (decoded._tag === "Some" &&
+                        decoded.value.type !== "join" &&
+                        !this.room.refreshSessionAccess(sessionId, currentUser))
+                    ) {
+                      this.room.revokeSessionAccess(sessionId, "Project access could not be verified.");
+                      return;
+                    }
+                    this.room.handleRawMessage(sessionId, currentUser, raw, send, onRevoke);
+                  },
+                  onFailure: () => {
+                    this.room.revokeSessionAccess(sessionId, "Project access could not be verified.");
+                  },
+                }),
+              ),
+            ),
+          )
+          .catch(() => this.room.revokeSessionAccess(sessionId, "Project access could not be verified."));
       }
     });
     server.addEventListener("close", onDisconnect);

@@ -74,6 +74,8 @@ export type AuthorizedCollabUser = {
   readonly isGuest?: boolean;
   readonly role: ProjectRole;
   readonly aclVersion: number;
+  readonly linkRole?: CollaboratorRole;
+  readonly fallbackRole?: ProjectRole | null;
 };
 
 export function normalizeEmail(email: string | null | undefined): string {
@@ -145,6 +147,11 @@ export function resolveGuestIdentity(role: ProjectRole, aclVersion: number, seed
     role,
     aclVersion,
   };
+}
+
+function strongerRole(left: ProjectRole | null, right: ProjectRole): ProjectRole {
+  const rank: Record<ProjectRole, number> = { viewer: 0, editor: 1, owner: 2 };
+  return left && rank[left] > rank[right] ? left : right;
 }
 
 export function resolveProjectAccess(projectId: string, userId: string, email: string) {
@@ -262,12 +269,21 @@ export function authorizeCollabUser(input: {
             normalizeEmail(maybeVerified.email) ||
             normalizeEmail(yield* resolveWorkOSUserEmail(workosApiBaseUrl, maybeVerified.userId));
           const access = yield* resolveProjectAccess(projectId, maybeVerified.userId, email);
-          // Signed-in user keeps their stronger role if they are already owner/editor.
-          const role: ProjectRole = access.role === "owner" || access.role === "editor" ? access.role : link.role;
-          return { userId: maybeVerified.userId, email, role, aclVersion: link.aclVersion };
+          return {
+            userId: maybeVerified.userId,
+            email,
+            role: strongerRole(access.role, link.role),
+            aclVersion: link.aclVersion,
+            linkRole: link.role,
+            fallbackRole: access.role,
+          };
         }
       }
-      return resolveGuestIdentity(link.role, link.aclVersion, guestId);
+      return {
+        ...resolveGuestIdentity(link.role, link.aclVersion, guestId),
+        linkRole: link.role,
+        fallbackRole: null,
+      };
     }
 
     const verified = yield* verifyUser({

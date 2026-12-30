@@ -62,9 +62,10 @@ function collabLinkPath(projectId: string, token: string): string {
 function formatLinkResponse(
   projectId: string,
   row: { token: string; enabled: boolean; role: CollaboratorRole } | undefined,
+  includeToken = true,
 ) {
   const enabled = row?.enabled === true;
-  const token = row?.token ?? "";
+  const token = includeToken ? (row?.token ?? "") : "";
   const role: CollaboratorRole = row?.role === "editor" ? "editor" : "viewer";
   return {
     enabled,
@@ -102,6 +103,7 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
         }
 
         if (requestUrl.searchParams.get("resource") === "link") {
+          const canManage = canPerform(access.role, "manage");
           const row = (yield* query(
             (db) =>
               db
@@ -117,9 +119,9 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
           ))[0];
           return sendJson(res, 200, {
             ok: true,
-            canManage: canPerform(access.role, "manage"),
+            canManage,
             aclVersion: access.aclVersion,
-            link: formatLinkResponse(projectId, row),
+            link: formatLinkResponse(projectId, row, canManage),
           });
         }
 
@@ -200,9 +202,9 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
           const room = collabRegistry.get(input.projectId);
           if (room) {
             if (!input.enabled || input.regenerate) {
-              room.revokeGuests();
+              room.revokeLinkAccess();
             } else {
-              room.updateGuestRole(role);
+              room.updateLinkRole(role);
             }
           }
 

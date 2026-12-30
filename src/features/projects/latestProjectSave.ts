@@ -10,7 +10,7 @@ import type { ProjectSyncStatus } from "./projectSyncRetry";
 
 export type ProjectSave<T> = (snapshot: T, options: ProjectSaveOptions) => Effect.Effect<void, Error>;
 
-export type ProjectSaveOptions = { keepalive?: boolean };
+export type ProjectSaveOptions = { keepalive?: boolean; aclVersion?: number };
 type WorkerOptions = {
   onStatusChange?: (status: ProjectSyncStatus) => void;
   isOnline?: () => boolean;

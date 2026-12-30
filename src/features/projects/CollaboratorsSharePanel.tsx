@@ -95,12 +95,14 @@ function PeerList({ peers }: { peers: Array<PeerPresence> }) {
 export function CollaboratorsSharePanel({
   projectId,
   getAccessToken,
+  onAclVersionChange,
   peers = [],
   status = "disconnected",
   isShareGuest = false,
 }: {
   projectId: string;
   getAccessToken: () => Promise<string | null>;
+  onAclVersionChange?: ((projectId: string, aclVersion: number) => void) | undefined;
   peers?: Array<PeerPresence>;
   status?: CollabConnectionStatus;
   isShareGuest?: boolean;
@@ -144,6 +146,10 @@ export function CollaboratorsSharePanel({
             setCollaborators(collabResult.collaborators);
             setCanManage(collabResult.canManage);
             setLink(linkResult.link);
+            const aclVersion = collabResult.aclVersion ?? linkResult.aclVersion;
+            if (aclVersion !== undefined) {
+              onAclVersionChange?.(projectId, aclVersion);
+            }
             setError("");
             setLoading(false);
           },
@@ -161,7 +167,7 @@ export function CollaboratorsSharePanel({
       active = false;
       Effect.runFork(Fiber.interrupt(fiber));
     };
-  }, [getAccessToken, projectId, isShareGuest]);
+  }, [getAccessToken, onAclVersionChange, projectId, isShareGuest]);
 
   const copyValue = (value: string, key: "edit" | "share") => {
     Effect.runFork(
@@ -189,6 +195,9 @@ export function CollaboratorsSharePanel({
         Effect.match({
           onSuccess: (result) => {
             setLink(result.link);
+            if (result.aclVersion !== undefined) {
+              onAclVersionChange?.(projectId, result.aclVersion);
+            }
             setLinkBusy(false);
           },
           onFailure: (failure) => {
@@ -212,11 +221,14 @@ export function CollaboratorsSharePanel({
     Effect.runFork(
       addProjectCollaborator(getAccessToken, projectId, normalized, inviteRole).pipe(
         Effect.match({
-          onSuccess: ({ collaborator }) => {
+          onSuccess: ({ collaborator, aclVersion }) => {
             setCollaborators((current) => {
               const filtered = current.filter((item) => item.email !== collaborator.email);
               return [...filtered, collaborator];
             });
+            if (aclVersion !== undefined) {
+              onAclVersionChange?.(projectId, aclVersion);
+            }
             setEmail("");
             setBusy(false);
           },
@@ -235,10 +247,13 @@ export function CollaboratorsSharePanel({
     Effect.runFork(
       updateProjectCollaborator(getAccessToken, projectId, targetEmail, role).pipe(
         Effect.match({
-          onSuccess: ({ collaborator }) => {
+          onSuccess: ({ collaborator, aclVersion }) => {
             setCollaborators((current) =>
               current.map((person) => (person.email === targetEmail ? collaborator : person)),
             );
+            if (aclVersion !== undefined) {
+              onAclVersionChange?.(projectId, aclVersion);
+            }
             setUpdatingEmail("");
           },
           onFailure: (failure) => {
@@ -256,8 +271,11 @@ export function CollaboratorsSharePanel({
     Effect.runFork(
       removeProjectCollaborator(getAccessToken, projectId, targetEmail).pipe(
         Effect.match({
-          onSuccess: () => {
+          onSuccess: ({ aclVersion }) => {
             setCollaborators((current) => current.filter((item) => item.email !== targetEmail));
+            if (aclVersion !== undefined) {
+              onAclVersionChange?.(projectId, aclVersion);
+            }
             setRemovingEmail("");
           },
           onFailure: (failure) => {

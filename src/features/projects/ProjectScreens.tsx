@@ -865,10 +865,16 @@ export function HomeScreen({
         continue;
       }
       syncChange(
-        saveRemoteProject(getAccessToken, {
-          ...compressProject(project),
-          workspaceId,
-        }),
+        saveRemoteProject(
+          getAccessToken,
+          {
+            ...compressProject(project),
+            workspaceId,
+          },
+          {
+            aclVersion: projects.find((summary) => summary.id === id)?.aclVersion ?? 0,
+          },
+        ),
       );
     }
   };
@@ -1132,11 +1138,17 @@ export function HomeScreen({
       const renamed = readProject(dialog.project.id);
       if (renamed) {
         syncChange(
-          saveRemoteProject(getAccessToken, {
-            ...compressProject(renamed),
-            name,
-            workspaceId: readWorkspaces().membership[renamed.id] ?? null,
-          }),
+          saveRemoteProject(
+            getAccessToken,
+            {
+              ...compressProject(renamed),
+              name,
+              workspaceId: readWorkspaces().membership[renamed.id] ?? null,
+            },
+            {
+              aclVersion: dialog.project.aclVersion ?? 0,
+            },
+          ),
         );
       }
     } else if (dialog.type === "delete") {

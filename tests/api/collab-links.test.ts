@@ -53,6 +53,7 @@ function readLink(body: ReturnType<typeof Object> | null) {
     enabled: body.link.enabled === true,
     token: typeof body.link.token === "string" ? body.link.token : "",
     sharePath: typeof body.link.sharePath === "string" ? body.link.sharePath : "",
+    aclVersion: typeof body.aclVersion === "number" ? body.aclVersion : -1,
   };
 }
 
@@ -100,7 +101,10 @@ describe("prod collaboration share links", () => {
       "POST",
       `/api/projects?share=${encodeURIComponent(enabledLink.token)}`,
       { ...projectA, name: "Edited by guest", updatedAt: 10 },
-      { "x-archboard-share-token": enabledLink.token },
+      {
+        "x-archboard-share-token": enabledLink.token,
+        "x-archboard-acl-version": String(enabledLink.aclVersion),
+      },
     );
     expect(saveA.status).toBe(200);
     expect(saveA.body).toMatchObject({ project: { name: "Edited by guest" } });

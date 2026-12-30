@@ -537,6 +537,7 @@ type EditorProps = {
   project: Project;
   getAccessToken: () => Promise<string | null>;
   syncProjectToRemote: ProjectSave<Project>;
+  onAclVersionChange?: (projectId: string, aclVersion: number) => void;
   isDev: boolean;
   isTrial: boolean;
   onSignIn: () => void;
@@ -581,6 +582,7 @@ export function Editor({
   project,
   getAccessToken,
   syncProjectToRemote,
+  onAclVersionChange,
   isDev,
   isTrial,
   onSignIn,
@@ -4435,6 +4437,7 @@ export function Editor({
                   <CollaboratorsSharePanel
                     projectId={project.id}
                     getAccessToken={getAccessToken}
+                    onAclVersionChange={onAclVersionChange}
                     peers={collabPeers}
                     status={collabStatus}
                     isShareGuest={isShareGuest}

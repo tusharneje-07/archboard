@@ -185,8 +185,7 @@ function App() {
   }, [signOut, user?.id]);
   const syncProjectToRemote = useCallback<ProjectSave<Project>>(
     (project, options) => {
-      const aclVersion = aclVersions[project.id];
-      const saveOptions = aclVersion !== undefined ? { ...options, aclVersion } : options;
+      const saveOptions = { ...options, aclVersion: options.aclVersion ?? aclVersions[project.id] ?? 0 };
       if (isShareGuest) {
         return saveSharedProjectByLink(
           { ...compressProject(project), workspaceId: null },
@@ -205,6 +204,15 @@ function App() {
     },
     [getAccessToken, user, isDev, isShareGuest, shareToken, aclVersions],
   );
+  const updateProjectAclVersion = useCallback((projectId: string, aclVersion: number) => {
+    setAclVersions((current) => ({ ...current, [projectId]: aclVersion }));
+    setProjects((current) =>
+      current.map((project) => (project.id === projectId ? { ...project, aclVersion } : project)),
+    );
+    setSharedProjects((current) =>
+      current.map((project) => (project.id === projectId ? { ...project, aclVersion } : project)),
+    );
+  }, []);
 
   /* oxlint-disable react/set-state-in-effect -- Auth redirects synchronize the browser history entry and its React route snapshot. */
   useEffect(() => {
@@ -247,23 +255,27 @@ function App() {
     if (isShareGuest) {
       setProjects([]);
       setSharedProjects([]);
+      setAclVersions({});
       setProjectListStatus("ready");
       setLoadedProject(null);
       return;
     }
     if (isDev) {
       setProjects(readProjectSummaries(false));
+      setAclVersions({});
       setProjectListStatus("loading");
       return;
     }
     if (!user) {
       setProjects([]);
       setSharedProjects([]);
+      setAclVersions({});
       setProjectListStatus("ready");
       setLoadedProject(null);
     } else {
       setProjects(readProjectSummaries(false));
       setSharedProjects([]);
+      setAclVersions({});
       setProjectListStatus("loading");
       setLoadedProject(null);
     }
@@ -286,13 +298,19 @@ function App() {
       const summaries = remote.projects.map(remoteProjectSummary);
       const shared = (remote.sharedProjects ?? []).map(remoteProjectSummary);
       writeProjectSummaries(summaries);
-      return { summaries, shared };
-    }).pipe(Effect.catch(() => Effect.sync(() => ({ summaries: readProjectSummaries(false), shared: [] }))));
+      const versions = [...remote.projects, ...(remote.sharedProjects ?? [])].flatMap((project) =>
+        project.aclVersion === undefined ? [] : [[project.id, project.aclVersion] as const],
+      );
+      return { summaries, shared, aclVersions: Object.fromEntries(versions) };
+    }).pipe(
+      Effect.catch(() => Effect.sync(() => ({ summaries: readProjectSummaries(false), shared: [], aclVersions: {} }))),
+    );
     const loading = Effect.runFork(
       Effect.gen(function* () {
-        const { summaries, shared } = yield* load;
+        const { summaries, shared, aclVersions } = yield* load;
         setProjects(summaries);
         setSharedProjects(shared);
+        setAclVersions(aclVersions);
         setRemoteError("");
         setProjectListStatus("ready");
       }),
@@ -753,6 +771,7 @@ function App() {
         project={loadedProject}
         getAccessToken={getAccessToken}
         syncProjectToRemote={syncProjectToRemote}
+        onAclVersionChange={updateProjectAclVersion}
         isDev={isDev}
         isTrial={!user && !isDev}
         onSignIn={startAuth}

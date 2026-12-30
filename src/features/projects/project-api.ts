@@ -93,13 +93,12 @@ export const saveSharedProjectByLink = (
   options: Pick<RequestInit, "keepalive"> & { aclVersion?: number } = {},
 ) =>
   Effect.gen(function* () {
+    const aclVersion = options.aclVersion ?? project.aclVersion ?? 0;
     const headers = new Headers({
       "Content-Type": "application/json",
       "X-Archboard-Share-Token": shareToken,
+      "X-Archboard-Acl-Version": String(aclVersion),
     });
-    if (options.aclVersion !== undefined) {
-      headers.set("X-Archboard-Acl-Version", String(options.aclVersion));
-    }
     const init: RequestInit = {
       method: "POST",
       headers,
@@ -200,7 +199,7 @@ export const removeProjectCollaborator = (
   email: string,
 ) =>
   projectRequest(
-    Schema.Struct({ ok: Schema.Literal(true), deleted: Schema.Boolean }),
+    Schema.Struct({ ok: Schema.Literal(true), deleted: Schema.Boolean, aclVersion: Schema.optional(Schema.Finite) }),
     getAccessToken,
     "/api/project-collaborators",
     {
@@ -214,10 +213,8 @@ export const saveRemoteProject = (
   project: RemoteProject,
   options: Pick<RequestInit, "keepalive"> & { aclVersion?: number } = {},
 ) => {
-  const headers = new Headers();
-  if (options.aclVersion !== undefined) {
-    headers.set("X-Archboard-Acl-Version", String(options.aclVersion));
-  }
+  const aclVersion = options.aclVersion ?? project.aclVersion ?? 0;
+  const headers = new Headers({ "X-Archboard-Acl-Version": String(aclVersion) });
   const init: Omit<RequestInit, "signal"> = {
     method: "POST",
     headers,

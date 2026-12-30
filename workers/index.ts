@@ -108,6 +108,10 @@ async function handleCollabWebSocket(request: Request, env: WorkerEnv): Promise<
   forwardedHeaders.set("x-archboard-user-email", authUser.email);
   forwardedHeaders.set("x-archboard-user-role", authUser.role);
   forwardedHeaders.set("x-archboard-is-guest", authUser.isGuest ? "1" : "0");
+  if (authUser.linkRole) {
+    forwardedHeaders.set("x-archboard-link-role", authUser.linkRole);
+    forwardedHeaders.set("x-archboard-fallback-role", authUser.fallbackRole ?? "none");
+  }
   if (authUser.name) {
     forwardedHeaders.set("x-archboard-user-name", authUser.name);
   }
@@ -141,9 +145,9 @@ async function syncCollaboratorAclToRoom(request: Request, response: Response, e
 
     if (request.method === "POST" && rawBody.action === "link" && isRecord(rawResult.link)) {
       if (rawResult.link.enabled === false || rawBody.regenerate === true) {
-        await notify({ kind: "revoke_guests" });
+        await notify({ kind: "revoke_link" });
       } else if (rawResult.link.role === "viewer" || rawResult.link.role === "editor") {
-        await notify({ kind: "guest_role", role: rawResult.link.role });
+        await notify({ kind: "link_role", role: rawResult.link.role });
       }
       return;
     }
@@ -159,7 +163,7 @@ async function syncCollaboratorAclToRoom(request: Request, response: Response, e
       }
     }
   } catch {
-    // Non-fatal: reconnects always re-check authoritative DB role.
+    // Non-fatal: every message re-checks current authorization before the room handles it.
   }
 }
 

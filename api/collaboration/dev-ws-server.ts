@@ -6,6 +6,7 @@ import { Effect } from "effect";
 import { WebSocketServer } from "ws";
 import type { WebSocket } from "ws";
 
+import { decodeClientMessage } from "../../src/features/collaboration/collaboration-protocol.js";
 import { normalizeIpAddress } from "../../src/features/collaboration/cosmosNames.js";
 import { authorizeCollabUser, resolveGuestIdentity } from "../_access.js";
 import { RoomRegistry } from "./project-room.js";
@@ -94,12 +95,47 @@ export function attachCollaborationWebSocket(httpServer: UpgradeableServer) {
               const onRevoke = () => {
                 ws.close(1008, "Access revoked.");
               };
+              const authInput = { projectId, token, shareToken, guestId };
+              let mutationQueue = Promise.resolve();
 
               ws.on("message", (data) => {
                 const raw = typeof data === "string" ? data : Buffer.isBuffer(data) ? data.toString("utf8") : "";
-                if (raw) {
-                  room.handleRawMessage(sessionId, authUser, raw, send, onRevoke);
+                if (!raw) {
+                  return;
                 }
+                const decoded = (() => {
+                  try {
+                    return decodeClientMessage(JSON.parse(raw));
+                  } catch {
+                    return decodeClientMessage(null);
+                  }
+                })();
+                mutationQueue = mutationQueue
+                  .then(() =>
+                    Effect.runPromise(
+                      authorizeCollabUser(authInput).pipe(
+                        Effect.match({
+                          onSuccess: (currentUser) => {
+                            if (
+                              !currentUser ||
+                              currentUser.userId !== authUser.userId ||
+                              (decoded._tag === "Some" &&
+                                decoded.value.type !== "join" &&
+                                !room.refreshSessionAccess(sessionId, currentUser))
+                            ) {
+                              room.revokeSessionAccess(sessionId, "Project access could not be verified.");
+                              return;
+                            }
+                            room.handleRawMessage(sessionId, currentUser, raw, send, onRevoke);
+                          },
+                          onFailure: () => {
+                            room.revokeSessionAccess(sessionId, "Project access could not be verified.");
+                          },
+                        }),
+                      ),
+                    ),
+                  )
+                  .catch(() => room.revokeSessionAccess(sessionId, "Project access could not be verified."));
               });
               ws.on("close", () => {
                 room.leave(sessionId);

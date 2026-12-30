@@ -20,6 +20,8 @@ export type RoomUser = {
   name?: string;
   role?: RoomRole;
   isGuest?: boolean;
+  linkRole?: Exclude<RoomRole, "owner"> | null;
+  fallbackRole?: RoomRole | null;
 };
 
 export type RoomSend = (message: ServerMessage) => void;
@@ -34,6 +36,8 @@ type RoomSession = {
   userId: string;
   role: RoomRole;
   isGuest: boolean;
+  linkRole: Exclude<RoomRole, "owner"> | null;
+  fallbackRole: RoomRole | null;
   send: RoomSend;
   peer: PeerPresence;
   onRevoke?: (() => void) | undefined;
@@ -43,6 +47,11 @@ const MAX_SEEN_OP_IDS = 1000;
 
 function canEdit(role: RoomRole): boolean {
   return role === "owner" || role === "editor";
+}
+
+function strongerRole(left: RoomRole | null, right: RoomRole): RoomRole {
+  const rank: Record<RoomRole, number> = { viewer: 0, editor: 1, owner: 2 };
+  return left && rank[left] > rank[right] ? left : right;
 }
 
 /**
@@ -95,40 +104,79 @@ export class ProjectRoom {
   updateUserRole(userId: string, role: RoomRole): void {
     for (const session of this.sessions.values()) {
       if (session.userId === userId) {
-        session.role = role;
+        session.fallbackRole = role;
+        session.role = session.linkRole ? strongerRole(role, session.linkRole) : role;
       }
     }
   }
 
-  /** Immediately update role for all active share-link guest sessions. */
-  updateGuestRole(role: Exclude<RoomRole, "owner">): void {
+  /** Immediately update role for every active session that depends on a share link. */
+  updateLinkRole(role: Exclude<RoomRole, "owner">): void {
     for (const session of this.sessions.values()) {
-      if (session.isGuest) {
-        session.role = role;
+      if (session.linkRole) {
+        session.linkRole = role;
+        session.role = strongerRole(session.fallbackRole, role);
       }
     }
+  }
+
+  /** Refresh one active session from the current authorization result. */
+  refreshSessionAccess(sessionId: string, user: RoomUser): boolean {
+    const session = this.sessions.get(sessionId);
+    if (!session || session.userId !== user.userId) {
+      this.revokeSession(sessionId, "Project access could not be verified.");
+      return false;
+    }
+    const role = user.role ?? "viewer";
+    const linkRole = user.linkRole ?? null;
+    session.role = role;
+    session.isGuest = user.isGuest === true;
+    session.linkRole = linkRole;
+    session.fallbackRole = linkRole ? (user.fallbackRole ?? null) : role;
+    return true;
   }
 
   /** Immediately revoke and remove all active sessions matching a userId. */
   revokeUser(userId: string): void {
     for (const [sessionId, session] of this.sessions) {
       if (session.userId === userId) {
-        session.send({ type: "error", message: "Access to this project has been revoked." });
-        this.leave(sessionId);
-        session.onRevoke?.();
+        if (session.linkRole) {
+          session.fallbackRole = null;
+          session.role = session.linkRole;
+        } else {
+          this.revokeSession(sessionId, "Access to this project has been revoked.");
+        }
       }
     }
   }
 
-  /** Immediately revoke and remove all active share-link guest sessions. */
-  revokeGuests(): void {
+  /** Revoke link-only sessions while retaining their independent collaborator access. */
+  revokeLinkAccess(): void {
     for (const [sessionId, session] of this.sessions) {
-      if (session.isGuest) {
-        session.send({ type: "error", message: "This share link is no longer active." });
-        this.leave(sessionId);
-        session.onRevoke?.();
+      if (session.linkRole) {
+        if (session.fallbackRole) {
+          session.role = session.fallbackRole;
+          session.linkRole = null;
+          session.isGuest = false;
+        } else {
+          this.revokeSession(sessionId, "This share link is no longer active.");
+        }
       }
     }
+  }
+
+  private revokeSession(sessionId: string, message: string): void {
+    const session = this.sessions.get(sessionId);
+    if (!session) {
+      return;
+    }
+    session.send({ type: "error", message });
+    this.leave(sessionId);
+    session.onRevoke?.();
+  }
+
+  revokeSessionAccess(sessionId: string, message: string): void {
+    this.revokeSession(sessionId, message);
   }
 
   handleRawMessage(
@@ -195,6 +243,10 @@ export class ProjectRoom {
         userId: authenticatedUser.userId,
         role,
         isGuest: authenticatedUser.isGuest === true,
+        linkRole: authenticatedUser.linkRole ?? null,
+        fallbackRole: authenticatedUser.linkRole
+          ? (authenticatedUser.fallbackRole ?? null)
+          : (authenticatedUser.fallbackRole ?? role),
         send,
         peer,
         onRevoke,

@@ -11,11 +11,11 @@ export const aclSyncEventSchema = Schema.Union([
     userId: Schema.NonEmptyString,
   }),
   Schema.Struct({
-    kind: Schema.Literal("guest_role"),
+    kind: Schema.Literal("link_role"),
     role: Schema.Literals(["viewer", "editor"]),
   }),
   Schema.Struct({
-    kind: Schema.Literal("revoke_guests"),
+    kind: Schema.Literal("revoke_link"),
   }),
 ]);
 export type AclSyncEvent = typeof aclSyncEventSchema.Type;

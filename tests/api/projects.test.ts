@@ -51,7 +51,7 @@ async function post(body: ReturnType<typeof project>) {
     setHeader: vi.fn(),
     end: vi.fn<(body?: string | Buffer) => void>(),
   };
-  await handler({ method: "POST", headers: {}, body }, response);
+  await handler({ method: "POST", headers: { "x-archboard-acl-version": "0" }, body }, response);
   const payload = response.end.mock.calls[0]?.[0];
   return { status: response.statusCode, body: JSON.parse(payload?.toString() ?? "null") };
 }
