@@ -248,7 +248,7 @@ export function buildFreehandPathData(
   }
   const strokeOptions = getFreehandStrokeOptions({ ...options, strokeWidth, style: strokeStyle, isPen });
   const input = toInputTuples(points, isPen);
-  if (options.isHighlighter || strokeStyle === "solid") {
+  if (strokeStyle === "solid") {
     const outline = getStroke(input, strokeOptions);
     return { mode: "fill", d: getSvgPathFromStroke(outline, true) };
   }
@@ -260,10 +260,11 @@ export function buildFreehandPathData(
   if (!d && first) {
     return { mode: "fill", d: getFreehandDotPath(first, strokeWidth) };
   }
+  const effectiveStrokeWidth = options.isHighlighter ? strokeOptions.size : strokeWidth;
   return {
     mode: "stroke",
     d,
-    strokeWidth,
-    strokeDasharray: getFreehandDashArray(strokeStyle, strokeWidth, options.dotAdjustment ?? 0.1),
+    strokeWidth: effectiveStrokeWidth,
+    strokeDasharray: getFreehandDashArray(strokeStyle, effectiveStrokeWidth, options.dotAdjustment ?? 0.1),
   };
 }

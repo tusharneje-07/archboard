@@ -7,12 +7,13 @@ import { Segmented } from "../../components/ui/Segmented";
 import { Select } from "../../components/ui/Select";
 import { Slider } from "../../components/ui/Slider";
 import { Text } from "../../components/ui/Text";
-import { isOption } from "../diagram/editorModel";
 import { readImageUpload } from "../diagram/imageUpload";
 import { DEFAULT_LABEL_APPEARANCE } from "../diagram/labelShapes";
 import type { EdgeData, LabelShape, Theme } from "../diagram/types";
+import { BorderStyleControl } from "./BorderStyleControl";
 import { ColorGradientPicker } from "./ColorGradientPicker";
 import { FontPicker } from "./FontPicker";
+import { ImageFitControl } from "./ImageLayoutControls";
 import { Field, InspectorTabButton, SectionLabel } from "./InspectorField";
 import { InspectorContent, InspectorColumns, EditorHint } from "./InspectorLayout";
 import { ThemePanel } from "./ThemePanel";
@@ -106,18 +107,10 @@ export function LabelShapeConfiguration({ data, update, onBack }: LabelShapeConf
               <b>{data.labelBorderWidth ?? DEFAULT_LABEL_APPEARANCE.labelBorderWidth}px</b>
             </Field>
             <Field label="Border style">
-              <Select
+              <BorderStyleControl
                 value={data.labelBorderStyle ?? "solid"}
-                onChange={(event) => {
-                  const labelBorderStyle = event.target.value;
-                  if (isOption(labelBorderStyle, "solid", "dashed")) {
-                    update({ labelBorderStyle });
-                  }
-                }}
-              >
-                <option value="solid">Solid</option>
-                <option value="dashed">Dashed</option>
-              </Select>
+                onChange={(labelBorderStyle) => update({ labelBorderStyle })}
+              />
             </Field>
           </InspectorColumns>
           <SectionLabel>Dimensions</SectionLabel>
@@ -218,19 +211,10 @@ export function LabelShapeConfiguration({ data, update, onBack }: LabelShapeConf
                 />
               </Field>
               <Field label="Image fit">
-                <Select
+                <ImageFitControl
                   value={data.labelImageFit ?? DEFAULT_LABEL_APPEARANCE.labelImageFit}
-                  onChange={(event) => {
-                    const labelImageFit = event.target.value;
-                    if (isOption(labelImageFit, "cover", "contain", "fill")) {
-                      update({ labelImageFit });
-                    }
-                  }}
-                >
-                  <option value="cover">Cover</option>
-                  <option value="contain">Contain</option>
-                  <option value="fill">Stretch</option>
-                </Select>
+                  onChange={(labelImageFit) => update({ labelImageFit })}
+                />
               </Field>
               <Field label="Image opacity">
                 <Slider

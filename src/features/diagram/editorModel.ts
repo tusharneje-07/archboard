@@ -333,14 +333,14 @@ const themeColors = [
   ["Peach", "#FFE0CA", "#D69A6A", "#57351F"],
   ["Light Cyan", "#CFF8F8", "#60B7B7", "#153D3D"],
   ["Teal Mint", "#D1F1EB", "#4B9D91", "#153F3B"],
-  ["Deep Teal", "#00546D", "#003A4C", "#FFFFFF"],
-  ["Navy Blue", "#003B5C", "#002B43", "#FFFFFF"],
-  ["Dark Plum", "#4A004B", "#300031", "#FFFFFF"],
-  ["Violet", "#5D4380", "#42305B", "#FFFFFF"],
   ["Soft Red", "#F5B9B9", "#C86E6E", "#4C2525"],
   ["Light Slate", "#EEF1F6", "#9AA4B2", "#28313D"],
   ["Clean White", "#FFFFFF", "#333333", "#202020"],
   ["Warm Beige", "#FFF0DD", "#CDAF87", "#4B3824"],
+  ["Deep Teal", "#00546D", "#003A4C", "#FFFFFF"],
+  ["Navy Blue", "#003B5C", "#002B43", "#FFFFFF"],
+  ["Dark Plum", "#4A004B", "#300031", "#FFFFFF"],
+  ["Violet", "#5D4380", "#42305B", "#FFFFFF"],
   ["Transparent", "transparent", "transparent", "#173746"],
 ] satisfies Array<[string, string, string, string]>;
 export const themes: Array<Theme> = themeColors.map(([name, fill, border, text]) => ({ name, fill, border, text }));

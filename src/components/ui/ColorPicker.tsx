@@ -76,10 +76,10 @@ export function ColorPicker({
   value,
   opacity = 100,
   onChange,
-  showValue = false,
+  size = "default",
+  showValue = size !== "compact",
   showOpacity = true,
   disabled = false,
-  size = "default",
   "aria-label": ariaLabel,
   "aria-labelledby": labelledBy,
 }: ColorPickerProps) {
@@ -157,7 +157,7 @@ export function ColorPicker({
     setOpen(!open);
   };
   return (
-    <div className={`color-picker relative`} ref={root}>
+    <div className="color-picker relative min-w-0" ref={root}>
       <button
         className={`color-swatch${showValue ? " flex min-h-11 min-w-0 items-center gap-2 text-(--control-text) [&>svg]:flex-none [&>svg]:text-(--text-secondary)" : ""} ${showValue ? "px-2 py-ui-5" : size === "compact" ? "h-[26px] p-0.5" : "h-8 p-ui-3"} w-full cursor-pointer rounded-(--ui-radius) [background:var(--surface-control)] [border:1px_solid_var(--control-border)]`}
         type="button"
@@ -199,7 +199,7 @@ export function ColorPicker({
             </div>
             <div className="[margin:12px_5px_10px] flex items-center gap-2.5">
               <button
-                className="grid [height:22px] [width:22px] [flex:0_0_auto] [place-items:center] [border-radius:var(--ui-radius)] [padding:0] [color:#e7e7e7] hover:[color:#fff] hover:[background:#454545] focus-visible:[outline:2px_solid_#76c8d4] focus-visible:[outline-offset:2px]"
+                className="grid size-[22px] flex-none place-items-center rounded-(--ui-radius) p-0 text-(--control-text) hover:bg-(--surface-hover) hover:text-(--button-hover-color) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--control-border-hover)"
                 type="button"
                 title="Pick a color from the screen"
                 aria-label="Pick a color from the screen"
@@ -240,7 +240,7 @@ export function ColorPicker({
               </div>
             )}
             <div
-              className={`grid gap-ui-5 dark:[&_:is(select,_input)]:border-(--border-subtle) dark:[&_:is(select,_input)]:bg-(--surface-control) dark:[&_:is(select,_input)]:text-(--text-primary) light:[&_:is(select,_input)]:border-(--border-subtle) light:[&_:is(select,_input)]:bg-(--surface-control) light:[&_:is(select,_input)]:text-(--text-primary) [&_input]:h-7.5 [&_input]:min-w-0 [&_input]:rounded-(--ui-radius) [&_input]:bg-ui-slate-300 [&_input]:p-[0_8px] [&_input]:text-ui-slate-20 [&_input]:outline-none [&_input]:[border:1px_solid_var(--color-ui-slate-290)] [&_input]:[font:var(--text-ui-11)_'Google_Sans',_monospace] [&_select]:h-7.5 [&_select]:min-w-0 [&_select]:rounded-(--ui-radius) [&_select]:bg-ui-slate-300 [&_select]:p-[0_8px] [&_select]:text-ui-slate-20 [&_select]:outline-none [&_select]:[border:1px_solid_var(--color-ui-slate-290)] [&_select]:[font:var(--text-ui-11)_'Google_Sans',_monospace] [&_span]:text-ui-11 [&_span]:text-[#a7a7a7] items-center${showOpacity ? " [grid-template-columns:68px_1fr_54px_12px]" : " grid-cols-[68px_minmax(0,1fr)]"}`}
+              className={`grid items-center gap-ui-5 [&_input]:h-8 [&_input]:px-2 [&_input]:py-0 [&_input]:[font:var(--text-ui-11)_'Google_Sans',_monospace] [&_span]:text-ui-11 [&_span]:text-(--text-secondary)${showOpacity ? " [grid-template-columns:68px_1fr_54px_12px]" : " grid-cols-[68px_minmax(0,1fr)]"}`}
             >
               <Select aria-label="Color format" defaultValue="hex">
                 <option value="hex">Hex</option>

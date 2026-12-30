@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from "react";
 
+import { makeGradient, parseGradient } from "../../lib/gradients";
+
 type RGB = { b: number; g: number; r: number };
 
 const parseHex = (value: string): RGB | null => {
@@ -91,19 +93,14 @@ export function renderedColor(color: string, background: string, minimumContrast
 }
 
 export function renderedGradient(gradient: string, background: string, minimumContrast: number): string {
-  const match = gradient.match(
-    /^linear-gradient\((\d+(?:\.\d+)?)deg,\s*(#[\da-f]{3,6})\s+0%,\s*(#[\da-f]{3,6})\s+100%\)$/i,
-  );
-  if (!match) {
+  const parsed = parseGradient(gradient);
+  if (!parsed) {
     return gradient;
   }
-  const angle = match[1];
-  const first = match[2];
-  const second = match[3];
-  if (!angle || !first || !second) {
-    return gradient;
-  }
-  return `linear-gradient(${angle}deg, ${renderedColor(first, background, minimumContrast)} 0%, ${renderedColor(second, background, minimumContrast)} 100%)`;
+  return makeGradient({
+    ...parsed,
+    stops: parsed.stops.map((stop) => ({ ...stop, color: renderedColor(stop.color, background, minimumContrast) })),
+  });
 }
 
 export function renderedPaint(paint: string, background: string, minimumContrast: number): string {

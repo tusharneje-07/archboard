@@ -34,6 +34,7 @@ import { Text } from "../../components/ui/Text";
 import { Textarea } from "../../components/ui/Textarea";
 import { fetchCatalogJson } from "../../lib/assetCatalog";
 import { connectionPointCount, connectionPointOptions } from "../diagram/dataSchemas";
+import { BorderStyleControl } from "./BorderStyleControl";
 import { CodeEditor } from "./CodeEditor";
 import { ColorGradientPicker, gradientValues } from "./ColorGradientPicker";
 import { Field, SectionLabel } from "./InspectorField";
@@ -53,6 +54,7 @@ import { filterStoreIcons } from "./iconSearch";
 import type { StoreIcon } from "./iconStore";
 import { iconCategories, iconManifest } from "./iconStore";
 import type { StoreTab } from "./iconStore";
+import { ImageFitControl, ImagePositionControl } from "./ImageLayoutControls";
 import { LabelShapeConfiguration } from "./LabelShapeConfiguration";
 
 const cleanLabel = (value?: string) =>
@@ -418,40 +420,15 @@ export const TextPanel = memo(function TextPanel({ data, update }: { data: NodeD
           )}
           <SvgColorControls data={data} update={update} />
           <SectionLabel>Position</SectionLabel>
-          <InspectorColumns>
-            <Field label="Image position">
-              <Select
-                value={data.imagePosition ?? "center"}
-                onChange={(event) => {
-                  const imagePosition = event.target.value;
-                  if (isOption(imagePosition, "left", "right", "top", "bottom", "center")) {
-                    update({ imagePosition });
-                  }
-                }}
-              >
-                <option value="left">Left</option>
-                <option value="right">Right</option>
-                <option value="top">Top</option>
-                <option value="bottom">Bottom</option>
-                <option value="center">Center</option>
-              </Select>
-            </Field>
-            <Field label="Image fit">
-              <Select
-                value={data.imageFit ?? "contain"}
-                onChange={(event) => {
-                  const imageFit = event.target.value;
-                  if (isOption(imageFit, "contain", "cover", "fill")) {
-                    update({ imageFit });
-                  }
-                }}
-              >
-                <option value="contain">Contain</option>
-                <option value="cover">Cover</option>
-                <option value="fill">Stretch</option>
-              </Select>
-            </Field>
-          </InspectorColumns>
+          <Field label="Image position">
+            <ImagePositionControl
+              value={data.imagePosition ?? "center"}
+              onChange={(imagePosition) => update({ imagePosition })}
+            />
+          </Field>
+          <Field label="Image fit">
+            <ImageFitControl value={data.imageFit ?? "contain"} onChange={(imageFit) => update({ imageFit })} />
+          </Field>
           <InspectorColumns>
             <Field label="Image size">
               <Slider
@@ -1126,16 +1103,41 @@ export const AppearancePanel = memo(function AppearancePanel({
           })}
         </div>
         <SectionLabel>Thickness</SectionLabel>
-        <Field label="Thickness">
-          <Slider
-            min="0.5"
-            max="12"
-            step="0.5"
-            value={data.borderWidth}
-            onChange={(event) => update({ borderWidth: +event.target.value })}
-          />
-          <b>{data.borderWidth}px</b>
-        </Field>
+        <div className="grid grid-cols-4 gap-2" role="group" aria-label="Thickness">
+          {(data.freehandHighlighter
+            ? [
+                { value: 12, label: "Thin", previewHeight: 4 },
+                { value: 18, label: "Regular", previewHeight: 7 },
+                { value: 24, label: "Medium", previewHeight: 10 },
+                { value: 32, label: "Thick", previewHeight: 14 },
+              ]
+            : [
+                { value: 2, label: "Thin", previewHeight: 2 },
+                { value: 4, label: "Regular", previewHeight: 4 },
+                { value: 6, label: "Medium", previewHeight: 6 },
+                { value: 10, label: "Thick", previewHeight: 9 },
+              ]
+          ).map(({ value, label, previewHeight }) => {
+            const active = Math.abs(data.borderWidth - value) < 1;
+            return (
+              <button
+                key={value}
+                type="button"
+                className={`grid h-8 place-items-center rounded-[20px] border bg-(--surface-panel) text-(--text-secondary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--control-border-hover) ${active ? "border-ui-teal-400 bg-ui-teal-150 text-ui-teal-880 dark:border-ui-teal-810 dark:bg-ui-teal-950 dark:text-ui-teal-480" : "border-(--control-border)"}`}
+                title={`${label} (${value}px)`}
+                aria-label={`${label} (${value}px)`}
+                aria-pressed={active}
+                onClick={() => update({ borderWidth: value })}
+              >
+                <span
+                  className="block w-1/2 rounded-full bg-current"
+                  style={{ height: previewHeight }}
+                  aria-hidden="true"
+                />
+              </button>
+            );
+          })}
+        </div>
       </InspectorContent>
     );
   }
@@ -1150,7 +1152,7 @@ export const AppearancePanel = memo(function AppearancePanel({
         </Field>
       ) : (
         <div
-          className={`grid min-w-0 grid-cols-[repeat(auto-fit,_minmax(min(100%,_98px),_1fr))]! items-start gap-ui-9${hasFillGradient ? " color-row-gradient" : " color-row-solid"}`}
+          className={`flex min-w-0 flex-wrap items-start gap-ui-9${hasFillGradient ? " color-row-gradient" : " color-row-solid"}`}
         >
           {data.kind !== "text" && (
             <Field label="Fill">
@@ -1183,25 +1185,29 @@ export const AppearancePanel = memo(function AppearancePanel({
           <Field label="Width">
             <Text
               type="number"
-              value={data.width ?? 170}
-              onChange={(e) =>
+              step="1"
+              value={Math.ceil(data.width ?? 170)}
+              onChange={(e) => {
+                const nextWidth = Math.ceil(+e.target.value);
                 update({
-                  width: +e.target.value,
-                  style: { width: +e.target.value },
-                })
-              }
+                  width: nextWidth,
+                  style: { width: nextWidth },
+                });
+              }}
             />
           </Field>
           <Field label="Height">
             <Text
               type="number"
-              value={data.height ?? 76}
-              onChange={(e) =>
+              step="1"
+              value={Math.ceil(data.height ?? 76)}
+              onChange={(e) => {
+                const nextHeight = Math.ceil(+e.target.value);
                 update({
-                  height: +e.target.value,
-                  style: { height: +e.target.value },
-                })
-              }
+                  height: nextHeight,
+                  style: { height: nextHeight },
+                });
+              }}
             />
           </Field>
         </InspectorColumns>
@@ -1281,15 +1287,7 @@ export const AppearancePanel = memo(function AppearancePanel({
       {data.kind !== "line" && (
         <InspectorColumns>
           <Field label="Border style">
-            <Select
-              value={data.borderStyle}
-              onChange={(e) =>
-                update({ borderStyle: Schema.decodeUnknownSync(Schema.Literals(["solid", "dashed"]))(e.target.value) })
-              }
-            >
-              <option>solid</option>
-              <option>dashed</option>
-            </Select>
+            <BorderStyleControl value={data.borderStyle} onChange={(borderStyle) => update({ borderStyle })} />
           </Field>
           {data.kind === "container" && data.borderStyle === "dashed" && (
             <>
@@ -1526,7 +1524,7 @@ export const ConnectorPanel = memo(function ConnectorPanel({
           <SectionLabel>Appearance · Colors</SectionLabel>
           {includeLabelColors && (
             <div
-              className={`grid [min-width:0] grid-cols-[repeat(auto-fit,_minmax(min(100%,_98px),_1fr))]! items-start gap-ui-9${gradientValues(data.labelFill ?? "#FFFFFF") !== null ? " color-row-gradient" : " color-row-solid"}`}
+              className={`flex min-w-0 flex-wrap items-start gap-ui-9${gradientValues(data.labelFill ?? "#FFFFFF") !== null ? " color-row-gradient" : " color-row-solid"}`}
             >
               <Field label="Fill">
                 <ColorGradientPicker
@@ -1728,7 +1726,13 @@ export const Layers = memo(function Layers({
     const Icon = layerShapeIcons[node.data.kind];
     const label =
       cleanLabel(node.data.label) ||
-      (node.data.kind === "line" ? "Line" : node.data.kind === "freehand" ? "Pencil drawing" : "Untitled");
+      (node.data.kind === "line"
+        ? "Line"
+        : node.data.kind === "freehand"
+          ? node.data.freehandHighlighter
+            ? "Highlighter stroke"
+            : "Pencil drawing"
+          : "Untitled");
     return (
       <div className="layer-node relative" key={node.id}>
         <div
