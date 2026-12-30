@@ -1,11 +1,14 @@
-import { and, asc, eq, or, sql } from "drizzle-orm";
+import { randomBytes } from "node:crypto";
+
+import { and, asc, eq, sql } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 
+import { normalizeEmail, resolveProjectAccess } from "./_access.js";
 import { query } from "./_db.js";
 import { devUserEmail, devUserId, isDev } from "./_env.js";
 import type { ApiRequest, ApiResponse } from "./_request-stream.js";
-import { badRequest, readBody, runHandler, sendJson } from "./_request-stream.js";
-import { projectCollaborators, projects, users } from "./_schema.js";
+import { badRequest, decodeMetadata, readBody, runHandler, sendJson } from "./_request-stream.js";
+import { projectCollabLinks, projectCollaborators, projects, users } from "./_schema.js";
 import { authenticate } from "./_workos-user.js";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -15,58 +18,42 @@ const addCollaboratorSchema = Schema.Struct({
   email: Schema.NonEmptyString,
 });
 
+const updateCollabLinkSchema = Schema.Struct({
+  action: Schema.Literal("link"),
+  projectId: Schema.NonEmptyString,
+  enabled: Schema.Boolean,
+  regenerate: Schema.optional(Schema.Boolean),
+});
+
 const removeCollaboratorSchema = Schema.Struct({
   projectId: Schema.NonEmptyString,
   email: Schema.NonEmptyString,
 });
 
 const decodeAddCollaborator = Schema.decodeUnknownSync(addCollaboratorSchema);
+const decodeUpdateCollabLink = Schema.decodeUnknownSync(updateCollabLinkSchema);
 const decodeRemoveCollaborator = Schema.decodeUnknownSync(removeCollaboratorSchema);
-
-function normalizeEmail(email: string) {
-  return email.trim().toLowerCase();
-}
 
 function getAuth(req: ApiRequest) {
   return isDev ? Effect.succeed({ userId: devUserId, email: devUserEmail }) : authenticate(req);
 }
 
-function findProjectAccess(projectId: string, userId: string, email: string) {
-  return Effect.gen(function* () {
-    const project = (yield* query(
-      (db) =>
-        db
-          .select({ id: projects.id, userId: projects.userId })
-          .from(projects)
-          .where(eq(projects.id, projectId))
-          .limit(1),
-      "collaborators.findProject",
-    ))[0];
-    if (!project) {
-      return { found: false as const, isOwner: false, isCollaborator: false };
-    }
-    if (project.userId === userId) {
-      return { found: true as const, isOwner: true, isCollaborator: false };
-    }
-    const normalized = normalizeEmail(email);
-    const matchCondition = normalized
-      ? or(eq(projectCollaborators.userId, userId), sql`lower(${projectCollaborators.email}) = ${normalized}`)
-      : eq(projectCollaborators.userId, userId);
-    const member = (yield* query(
-      (db) =>
-        db
-          .select({ email: projectCollaborators.email, userId: projectCollaborators.userId })
-          .from(projectCollaborators)
-          .where(and(eq(projectCollaborators.projectId, projectId), matchCondition))
-          .limit(1),
-      "collaborators.checkMember",
-    ))[0];
-    return {
-      found: true as const,
-      isOwner: false,
-      isCollaborator: Boolean(member),
-    };
-  }).pipe(Effect.withSpan("collaborators.findProjectAccess"));
+function generateShareToken(): string {
+  return randomBytes(18).toString("base64url");
+}
+
+function collabLinkPath(projectId: string, token: string): string {
+  return `/project/${encodeURIComponent(projectId)}?share=${encodeURIComponent(token)}`;
+}
+
+function formatLinkResponse(projectId: string, row: { token: string; enabled: boolean } | undefined) {
+  const enabled = row?.enabled === true;
+  const token = row?.token ?? "";
+  return {
+    enabled,
+    token: enabled ? token : "",
+    sharePath: enabled && token ? collabLinkPath(projectId, token) : "",
+  };
 }
 
 export default function handler(req: ApiRequest, res: ApiResponse) {
@@ -91,10 +78,28 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
         if (!projectId) {
           return sendJson(res, 400, { ok: false, error: "projectId is required." });
         }
-        const access = yield* findProjectAccess(projectId, auth.userId, authEmail);
+        const access = yield* resolveProjectAccess(projectId, auth.userId, authEmail);
         if (!access.found || (!access.isOwner && !access.isCollaborator)) {
           return sendJson(res, 404, { ok: false, error: "Project not found." });
         }
+
+        if (requestUrl.searchParams.get("resource") === "link") {
+          const row = (yield* query(
+            (db) =>
+              db
+                .select({ token: projectCollabLinks.token, enabled: projectCollabLinks.enabled })
+                .from(projectCollabLinks)
+                .where(eq(projectCollabLinks.projectId, projectId))
+                .limit(1),
+            "collaborators.getLink",
+          ))[0];
+          return sendJson(res, 200, {
+            ok: true,
+            canManage: access.isOwner,
+            link: formatLinkResponse(projectId, row),
+          });
+        }
+
         const rows = yield* query(
           (db) =>
             db
@@ -121,8 +126,66 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
         if (raw.length > 64 * 1024) {
           return sendJson(res, 413, { ok: false, error: "Request payload is too large." });
         }
+        const parsed = yield* Effect.try({
+          try: () => decodeMetadata(JSON.parse(raw.toString("utf8"))),
+          catch: badRequest,
+        });
+
+        if (parsed.action === "link") {
+          const input = yield* Effect.try({
+            try: () => decodeUpdateCollabLink(parsed),
+            catch: badRequest,
+          });
+          const project = (yield* query(
+            (db) =>
+              db
+                .select({ id: projects.id })
+                .from(projects)
+                .where(and(eq(projects.id, input.projectId), eq(projects.userId, auth.userId)))
+                .limit(1),
+            "collaborators.verifyLinkOwner",
+          ))[0];
+          if (!project) {
+            return sendJson(res, 404, { ok: false, error: "Project not found." });
+          }
+
+          const existing = (yield* query(
+            (db) =>
+              db
+                .select({ token: projectCollabLinks.token })
+                .from(projectCollabLinks)
+                .where(eq(projectCollabLinks.projectId, input.projectId))
+                .limit(1),
+            "collaborators.findLink",
+          ))[0];
+          const token = !existing || input.regenerate ? generateShareToken() : existing.token;
+          const now = Date.now();
+          yield* query(
+            (db) =>
+              db
+                .insert(projectCollabLinks)
+                .values({
+                  projectId: input.projectId,
+                  token,
+                  enabled: input.enabled,
+                  createdBy: auth.userId,
+                  updatedAt: now,
+                })
+                .onConflictDoUpdate({
+                  target: projectCollabLinks.projectId,
+                  set: { token, enabled: input.enabled, updatedAt: now },
+                }),
+            "collaborators.upsertLink",
+          );
+
+          return sendJson(res, 200, {
+            ok: true,
+            link: formatLinkResponse(input.projectId, { token, enabled: input.enabled }),
+          });
+        }
+
         const input = yield* Effect.try({
-          try: () => decodeAddCollaborator(JSON.parse(raw.toString("utf8"))),
+          try: () => decodeAddCollaborator(parsed),
           catch: badRequest,
         });
         const email = normalizeEmail(input.email);
@@ -201,7 +264,7 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
         if (!EMAIL_PATTERN.test(email)) {
           return sendJson(res, 400, { ok: false, error: "Enter a valid email address." });
         }
-        const access = yield* findProjectAccess(input.projectId, auth.userId, authEmail);
+        const access = yield* resolveProjectAccess(input.projectId, auth.userId, authEmail);
         const isSelfRemoval = access.isCollaborator && Boolean(authEmail) && email === authEmail;
         if (!access.found || (!access.isOwner && !isSelfRemoval)) {
           return sendJson(res, 404, { ok: false, error: "Project not found." });

@@ -127,6 +127,22 @@ export const projectCollaborators = sqliteTable(
   ],
 );
 
+export const projectCollabLinks = sqliteTable(
+  "project_collab_links",
+  {
+    projectId: text("project_id")
+      .primaryKey()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    token: text("token").notNull(),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(false),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [unique("project_collab_links_token_unique").on(table.token)],
+);
+
 export const schema = {
   users,
   projects,
@@ -135,4 +151,5 @@ export const schema = {
   projectLiveShares,
   userSkills,
   projectCollaborators,
+  projectCollabLinks,
 };

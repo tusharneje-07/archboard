@@ -1,22 +1,31 @@
 import { createHash } from "node:crypto";
 
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 
 import { remoteProjectSchema } from "../src/lib/projectContract.js";
 import type { RemoteProject } from "../src/lib/projectContract.js";
-import type { ApiRequest, ApiResponse } from "./_request-stream.js";
-import { RequestError, readBody, runHandler, sendJson, decodeMetadata, badRequest } from "./_request-stream.js";
-import { authenticate } from "./_workos-user.js";
-export type { ApiRequest, ApiResponse } from "./_request-stream.js";
+import {
+  backfillCollaboratorUserId,
+  collaboratorMatch,
+  normalizeEmail,
+  resolveCollabLinkAccess,
+  resolveProjectAccess,
+} from "./_access.js";
 import { projectCount, query } from "./_db.js";
-import { getDevTunnelConfig, isGuestTunnelRequest } from "./_dev-tunnel.js";
 import { devUserEmail, devUserId, isDev } from "./_env.js";
+import type { ApiRequest, ApiResponse } from "./_request-stream.js";
+import { badRequest, decodeMetadata, header, readBody, RequestError, runHandler, sendJson } from "./_request-stream.js";
 import { projectCollaborators, projects, users } from "./_schema.js";
 import { handleSkills } from "./_skills.js";
+import { authenticate } from "./_workos-user.js";
+
+export type { ApiRequest, ApiResponse } from "./_request-stream.js";
+
 const FREE_PROJECT_LIMIT = 25;
 const projectLimit = isDev ? Number.POSITIVE_INFINITY : FREE_PROJECT_LIMIT;
 const PROJECT_NOT_FOUND = { ok: false, error: "Project not found." };
+
 function rowToProject(
   row: typeof projects.$inferSelect,
   extras?: { sharedRole?: "owner" | "editor"; ownerEmail?: string | null },
@@ -41,30 +50,6 @@ function rowToProject(
     return { ...base, ownerEmail: extras.ownerEmail };
   }
   return base;
-}
-
-function normalizedEmail(email: string | null | undefined) {
-  return email?.trim().toLowerCase() ?? "";
-}
-
-function collaboratorMatch(userId: string, email: string) {
-  return email
-    ? or(eq(projectCollaborators.userId, userId), sql`lower(${projectCollaborators.email}) = ${email}`)
-    : eq(projectCollaborators.userId, userId);
-}
-
-function backfillCollaboratorUserId(userId: string, email: string) {
-  if (!email) {
-    return Effect.void;
-  }
-  return query(
-    (db) =>
-      db
-        .update(projectCollaborators)
-        .set({ userId })
-        .where(and(sql`lower(${projectCollaborators.email}) = ${email}`, sql`${projectCollaborators.userId} IS NULL`)),
-    "projects.backfillCollaboratorUser",
-  ).pipe(Effect.asVoid);
 }
 
 function listProjects(userId: string) {
@@ -138,19 +123,31 @@ function getAccessibleProject(projectId: string, userId: string, email: string) 
   }).pipe(Effect.withSpan("projects.getAccessible"));
 }
 
-function isEditorCollaborator(projectId: string, userId: string, email: string) {
-  return Effect.gen(function* () {
-    const row = (yield* query(
-      (db) =>
-        db
-          .select({ role: projectCollaborators.role })
-          .from(projectCollaborators)
-          .where(and(eq(projectCollaborators.projectId, projectId), collaboratorMatch(userId, email)))
-          .limit(1),
-      "projects.checkCollaborator",
-    ))[0];
-    return row?.role === "editor";
-  }).pipe(Effect.withSpan("projects.isEditorCollaborator"));
+function getProjectById(projectId: string) {
+  return query(
+    (db) =>
+      db
+        .select({ project: projects, ownerEmail: users.email })
+        .from(projects)
+        .leftJoin(users, eq(users.id, projects.userId))
+        .where(eq(projects.id, projectId))
+        .limit(1),
+    "projects.getById",
+  ).pipe(
+    Effect.map((rows) => {
+      const row = rows[0];
+      return row ? rowToProject(row.project, { sharedRole: "editor", ownerEmail: row.ownerEmail ?? null }) : null;
+    }),
+    Effect.withSpan("projects.getById"),
+  );
+}
+
+function readShareToken(req: ApiRequest, requestUrl: URL): string {
+  const fromQuery = requestUrl.searchParams.get("share")?.trim() ?? "";
+  if (fromQuery) {
+    return fromQuery;
+  }
+  return header(req, "x-archboard-share-token")?.trim() ?? "";
 }
 
 const decodeProject = Schema.decodeUnknownSync(remoteProjectSchema);
@@ -165,7 +162,7 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
       }
 
       res.setHeader("Access-Control-Allow-Origin", "*");
-      res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+      res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Archboard-Share-Token");
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
       if (req.method === "OPTIONS") {
         res.statusCode = 204;
@@ -173,23 +170,73 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
         return;
       }
 
-      const isTunnelGuest = isDev && isGuestTunnelRequest(req);
-      const tunnelConfig = isTunnelGuest ? getDevTunnelConfig() : null;
-      const sharedTunnelProjectId = tunnelConfig?.enabled ? tunnelConfig.sharedProjectId : null;
-      if (isTunnelGuest && !sharedTunnelProjectId) {
-        return sendJson(res, 403, { ok: false, error: "This tunnel is not currently sharing a project." });
+      const shareToken = readShareToken(req, requestUrl);
+      const requestedProjectId = requestUrl.searchParams.get("projectId")?.trim() ?? "";
+
+      // Share-link guest read (works in both dev and production, strictly scoped to one project).
+      if (req.method === "GET" && shareToken && requestedProjectId) {
+        const linkAllowed = yield* resolveCollabLinkAccess(requestedProjectId, shareToken);
+        if (!linkAllowed) {
+          return sendJson(res, 404, PROJECT_NOT_FOUND);
+        }
+        const project = yield* getProjectById(requestedProjectId);
+        if (!project) {
+          return sendJson(res, 404, PROJECT_NOT_FOUND);
+        }
+        return sendJson(res, 200, { ok: true, project });
+      }
+
+      // Share-link guest save (strictly scoped to the project matching the enabled token).
+      if (req.method === "POST" && shareToken) {
+        const raw = yield* readBody(req);
+        if (raw.length > 6 * 1024 * 1024) {
+          return sendJson(res, 413, { ok: false, error: "Project payload is too large." });
+        }
+        const source = yield* Effect.try({
+          try: () => decodeProject(JSON.parse(raw.toString("utf8"))),
+          catch: badRequest,
+        });
+        const linkAllowed = yield* resolveCollabLinkAccess(source.id, shareToken);
+        if (!linkAllowed) {
+          return sendJson(res, 403, { ok: false, error: "Share link is invalid or disabled." });
+        }
+        if (Buffer.byteLength(source.compression.data, "utf8") > 5 * 1024 * 1024) {
+          return yield* new RequestError({ status: 400, message: "Compressed project exceeds 5 MB." });
+        }
+        const existing = (yield* query(
+          (db) =>
+            db.select({ updatedAt: projects.updatedAt }).from(projects).where(eq(projects.id, source.id)).limit(1),
+          "projects.findSharedExisting",
+        ))[0];
+        if (!existing) {
+          return sendJson(res, 404, PROJECT_NOT_FOUND);
+        }
+        const savedAt = Math.max(existing.updatedAt, source.updatedAt, Date.now());
+        yield* query(
+          (db) =>
+            db
+              .update(projects)
+              .set({
+                name: source.name.slice(0, 160),
+                updatedAt: savedAt,
+                presentation: source.presentation ?? false,
+                nodeCount: source.nodeCount,
+                compressionCodec: source.compression.codec,
+                compressionData: source.compression.data,
+                compressionOriginalSize: source.compression.originalSize,
+              })
+              .where(eq(projects.id, source.id)),
+          "projects.saveByShareLink",
+        );
+        return sendJson(res, 200, { ok: true, project: { ...source, updatedAt: savedAt } });
       }
 
       const auth = isDev ? { userId: devUserId, email: devUserEmail } : yield* authenticate(req);
       const [pathname = ""] = (req.url ?? "").split("?");
       const profileMatch = pathname.match(/^\/([a-f0-9]{32})\/profile\/?$/);
       if (profileMatch && req.method === "GET") {
-        if (isTunnelGuest) {
-          return sendJson(res, 403, { ok: false, error: "Access restricted to the shared project." });
-        }
         const hash = profileMatch[1];
-
-        const email = auth.email?.trim().toLowerCase() ?? "";
+        const email = normalizeEmail(auth.email);
         if (!email || createHash("md5").update(email).digest("hex") !== hash) {
           return sendJson(res, 403, { ok: false, error: "Profile hash does not belong to the authenticated user." });
         }
@@ -207,12 +254,9 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
           },
         });
       }
+
       if (req.method === "GET") {
-        const authEmail = normalizedEmail(auth.email);
-        const requestedProjectId = requestUrl.searchParams.get("projectId")?.trim();
-        if (isTunnelGuest && (!requestedProjectId || requestedProjectId !== sharedTunnelProjectId)) {
-          return sendJson(res, 403, { ok: false, error: "Access restricted to the shared project." });
-        }
+        const authEmail = normalizeEmail(auth.email);
         if (requestedProjectId) {
           const accessible = yield* getAccessibleProject(requestedProjectId, auth.userId, authEmail);
           if (!accessible) {
@@ -239,9 +283,6 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
           try: () => decodeProject(JSON.parse(raw.toString("utf8"))),
           catch: badRequest,
         });
-        if (isTunnelGuest && source.id !== sharedTunnelProjectId) {
-          return sendJson(res, 403, { ok: false, error: "Access restricted to the shared project." });
-        }
         if (Buffer.byteLength(source.compression.data, "utf8") > 5 * 1024 * 1024) {
           return yield* new RequestError({ status: 400, message: "Compressed project exceeds 5 MB." });
         }
@@ -251,24 +292,18 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
           presentation: source.presentation ?? false,
           workspaceId: source.workspaceId ?? null,
         };
-        const existing = (yield* query(
-          (db) =>
-            db
-              .select({ userId: projects.userId, updatedAt: projects.updatedAt })
-              .from(projects)
-              .where(eq(projects.id, project.id))
-              .limit(1),
-          "projects.findExisting",
-        ))[0];
-        const authEmail = normalizedEmail(auth.email);
-        const isOwner = existing?.userId === auth.userId;
-        const canEditAsCollaborator =
-          Boolean(existing) && !isOwner && (yield* isEditorCollaborator(project.id, auth.userId, authEmail));
-        if (existing && !isOwner && !canEditAsCollaborator) {
+        const authEmail = normalizeEmail(auth.email);
+        const access = yield* resolveProjectAccess(project.id, auth.userId, authEmail);
+        if (access.found && !access.isOwner && !access.isCollaborator) {
           return sendJson(res, 404, PROJECT_NOT_FOUND);
         }
-        if (canEditAsCollaborator && existing) {
-          const savedAt = Math.max(existing.updatedAt, project.updatedAt, Date.now());
+        if (access.found && access.isCollaborator) {
+          const existing = (yield* query(
+            (db) =>
+              db.select({ updatedAt: projects.updatedAt }).from(projects).where(eq(projects.id, project.id)).limit(1),
+            "projects.findExisting",
+          ))[0];
+          const savedAt = Math.max(existing?.updatedAt ?? 0, project.updatedAt, Date.now());
           const updated = yield* query(
             (db) =>
               db
@@ -291,8 +326,15 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
           }
           return sendJson(res, 200, { ok: true, project: { ...project, updatedAt: savedAt } });
         }
-        const count = yield* projectCount(auth.userId);
 
+        const existing = access.found
+          ? (yield* query(
+              (db) =>
+                db.select({ updatedAt: projects.updatedAt }).from(projects).where(eq(projects.id, project.id)).limit(1),
+              "projects.findExisting",
+            ))[0]
+          : undefined;
+        const count = yield* projectCount(auth.userId);
         if (!existing && count >= projectLimit) {
           return sendJson(res, 403, {
             ok: false,
@@ -343,9 +385,6 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
       }
 
       if (req.method === "DELETE") {
-        if (isTunnelGuest) {
-          return sendJson(res, 403, { ok: false, error: "Only the local host can delete projects." });
-        }
         const raw = yield* readBody(req);
         const value = raw.length ? decodeMetadata(JSON.parse(raw.toString("utf8"))) : {};
         const ids = Array.isArray(value.ids) ? value.ids.filter((id): id is string => typeof id === "string") : [];
