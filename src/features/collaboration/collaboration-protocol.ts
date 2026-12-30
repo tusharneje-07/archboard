@@ -1,5 +1,8 @@
 import { Schema } from "effect";
 
+import { isRecord, metadataSchema } from "../../lib/validation.js";
+import type { Metadata } from "../../lib/validation.js";
+
 export const COLLAB_PROTOCOL_VERSION = 1;
 
 export const COLLAB_COLORS = [
@@ -47,6 +50,66 @@ export const peerPresenceSchema = Schema.Struct({
 });
 export type PeerPresence = typeof peerPresenceSchema.Type;
 
+export type DiagramSnapshot = {
+  nodes: Array<unknown>;
+  edges: Array<unknown>;
+};
+
+export type CollabEntity = Metadata & { id: string };
+
+const EPHEMERAL_NODE_KEYS = new Set(["selected", "dragging"]);
+const EPHEMERAL_EDGE_KEYS = new Set(["selected"]);
+
+function stripKeys(value: unknown, keys: ReadonlySet<string>): Metadata {
+  if (!isRecord(value)) {
+    return {};
+  }
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.has(key)));
+}
+
+export function sanitizeNode(node: unknown): Metadata {
+  return stripKeys(node, EPHEMERAL_NODE_KEYS);
+}
+
+export function sanitizeEdge(edge: unknown): Metadata {
+  return stripKeys(edge, EPHEMERAL_EDGE_KEYS);
+}
+
+export function sanitizeDiagram(diagram: {
+  nodes: ReadonlyArray<unknown>;
+  edges: ReadonlyArray<unknown>;
+}): DiagramSnapshot {
+  return {
+    nodes: diagram.nodes.map((node) => (isRecord(node) ? sanitizeNode(node) : node)),
+    edges: diagram.edges.map((edge) => (isRecord(edge) ? sanitizeEdge(edge) : edge)),
+  };
+}
+
+export function hasStringId(value: unknown): value is CollabEntity {
+  return isRecord(value) && typeof value.id === "string";
+}
+
+function deepEqual(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) {
+    return true;
+  }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) {
+      return false;
+    }
+    return a.every((item, index) => deepEqual(item, b[index]));
+  }
+  if (isRecord(a) && isRecord(b)) {
+    const keysA = Object.keys(a);
+    const keysB = Object.keys(b);
+    if (keysA.length !== keysB.length) {
+      return false;
+    }
+    return keysA.every((key) => Object.hasOwn(b, key) && deepEqual(a[key], b[key]));
+  }
+  return false;
+}
+
 export const nodePositionUpdateSchema = Schema.Struct({
   id: Schema.String,
   position: flowPointSchema,
@@ -59,27 +122,58 @@ export const nodesPositionOpSchema = Schema.Struct({
   updates: Schema.Array(nodePositionUpdateSchema),
 });
 
+export const nodeUpsertOpSchema = Schema.Struct({
+  type: Schema.Literal("node.upsert"),
+  node: Schema.Unknown,
+});
+
+export const nodePatchOpSchema = Schema.Struct({
+  type: Schema.Literal("node.patch"),
+  id: Schema.NonEmptyString,
+  patch: metadataSchema,
+});
+
+export const nodeDeleteOpSchema = Schema.Struct({
+  type: Schema.Literal("node.delete"),
+  id: Schema.NonEmptyString,
+});
+
+export const edgeUpsertOpSchema = Schema.Struct({
+  type: Schema.Literal("edge.upsert"),
+  edge: Schema.Unknown,
+});
+
+export const edgeDeleteOpSchema = Schema.Struct({
+  type: Schema.Literal("edge.delete"),
+  id: Schema.NonEmptyString,
+});
+
 export const diagramSyncOpSchema = Schema.Struct({
   type: Schema.Literal("diagram.sync"),
   nodes: Schema.Array(Schema.Unknown),
   edges: Schema.Array(Schema.Unknown),
-  referenceImage: Schema.Unknown,
 });
 
-export const collabOperationSchema = Schema.Union([nodesPositionOpSchema, diagramSyncOpSchema]);
+export const collabOperationSchema = Schema.Union([
+  nodesPositionOpSchema,
+  nodeUpsertOpSchema,
+  nodePatchOpSchema,
+  nodeDeleteOpSchema,
+  edgeUpsertOpSchema,
+  edgeDeleteOpSchema,
+  diagramSyncOpSchema,
+]);
 export type CollabOperation = typeof collabOperationSchema.Type;
 
 export const clientJoinMessageSchema = Schema.Struct({
   type: Schema.Literal("join"),
   projectId: Schema.NonEmptyString,
   protocolVersion: Schema.Finite,
-  lastKnownRevision: Schema.Finite,
   user: peerUserSchema,
   initialDiagram: Schema.optional(
     Schema.Struct({
       nodes: Schema.Array(Schema.Unknown),
       edges: Schema.Array(Schema.Unknown),
-      referenceImage: Schema.Unknown,
     }),
   ),
 });
@@ -116,7 +210,6 @@ export const serverSnapshotMessageSchema = Schema.Struct({
   hasDiagram: Schema.Boolean,
   nodes: Schema.Array(Schema.Unknown),
   edges: Schema.Array(Schema.Unknown),
-  referenceImage: Schema.Unknown,
   peers: Schema.Array(peerPresenceSchema),
 });
 
@@ -172,3 +265,176 @@ export type ServerMessage = typeof serverMessageSchema.Type;
 
 export const decodeClientMessage = Schema.decodeUnknownOption(clientMessageSchema);
 export const decodeServerMessage = Schema.decodeUnknownOption(serverMessageSchema);
+
+/** Apply a single collaboration operation to a sanitized diagram snapshot. */
+export function applyCollabOperation(snapshot: DiagramSnapshot | null, op: CollabOperation): DiagramSnapshot | null {
+  if (op.type === "diagram.sync") {
+    return sanitizeDiagram({ nodes: op.nodes, edges: op.edges });
+  }
+  const base: DiagramSnapshot = snapshot ?? { nodes: [], edges: [] };
+
+  if (op.type === "nodes.position") {
+    const updatesById = new Map(op.updates.map((update) => [update.id, update]));
+    return {
+      ...base,
+      nodes: base.nodes.map((node) => {
+        if (!hasStringId(node)) {
+          return node;
+        }
+        const update = updatesById.get(node.id);
+        if (!update) {
+          return node;
+        }
+        if (update.parentId !== undefined) {
+          return {
+            ...node,
+            position: { x: update.position.x, y: update.position.y },
+            parentId: update.parentId ?? undefined,
+          };
+        }
+        return {
+          ...node,
+          position: { x: update.position.x, y: update.position.y },
+        };
+      }),
+    };
+  }
+
+  if (op.type === "node.upsert") {
+    const sanitized = sanitizeNode(op.node);
+    const id = sanitized.id;
+    if (typeof id !== "string") {
+      return base;
+    }
+    const index = base.nodes.findIndex((item) => hasStringId(item) && item.id === id);
+    if (index < 0) {
+      return { ...base, nodes: [...base.nodes, sanitized] };
+    }
+    const nodes = [...base.nodes];
+    nodes[index] = sanitized;
+    return { ...base, nodes };
+  }
+
+  if (op.type === "node.patch") {
+    const cleanPatch = stripKeys(op.patch, EPHEMERAL_NODE_KEYS);
+    if (!isRecord(cleanPatch)) {
+      return base;
+    }
+    return {
+      ...base,
+      nodes: base.nodes.map((node) => {
+        if (!hasStringId(node) || node.id !== op.id) {
+          return node;
+        }
+        return { ...node, ...cleanPatch, id: node.id };
+      }),
+    };
+  }
+
+  if (op.type === "node.delete") {
+    return {
+      ...base,
+      nodes: base.nodes.filter((node) => !hasStringId(node) || node.id !== op.id),
+    };
+  }
+
+  if (op.type === "edge.upsert") {
+    const sanitized = sanitizeEdge(op.edge);
+    const id = sanitized.id;
+    if (typeof id !== "string") {
+      return base;
+    }
+    const index = base.edges.findIndex((item) => hasStringId(item) && item.id === id);
+    if (index < 0) {
+      return { ...base, edges: [...base.edges, sanitized] };
+    }
+    const edges = [...base.edges];
+    edges[index] = sanitized;
+    return { ...base, edges };
+  }
+
+  if (op.type === "edge.delete") {
+    return {
+      ...base,
+      edges: base.edges.filter((edge) => !hasStringId(edge) || edge.id !== op.id),
+    };
+  }
+
+  return base;
+}
+
+/**
+ * Diff two sanitized diagrams into the smallest set of per-entity operations.
+ * Falls back to `node.upsert` if a property key was removed (since patches merge).
+ */
+export function diffDiagramToOps(prev: DiagramSnapshot, next: DiagramSnapshot): Array<CollabOperation> {
+  const ops: Array<CollabOperation> = [];
+
+  const prevNodes = new Map<string, CollabEntity>();
+  for (const node of prev.nodes) {
+    if (hasStringId(node)) {
+      prevNodes.set(node.id, node);
+    }
+  }
+  const nextNodeIds = new Set<string>();
+  for (const node of next.nodes) {
+    if (!hasStringId(node)) {
+      continue;
+    }
+    nextNodeIds.add(node.id);
+    const previous = prevNodes.get(node.id);
+    if (!previous) {
+      ops.push({ type: "node.upsert", node });
+      continue;
+    }
+    const removedKey = Object.keys(previous).some((key) => key !== "id" && !Object.hasOwn(node, key));
+    if (removedKey) {
+      ops.push({ type: "node.upsert", node });
+      continue;
+    }
+    const patch: Metadata = {};
+    let changed = false;
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "id") {
+        continue;
+      }
+      if (!deepEqual(previous[key], value)) {
+        patch[key] = value;
+        changed = true;
+      }
+    }
+    if (changed) {
+      ops.push({ type: "node.patch", id: node.id, patch });
+    }
+  }
+  for (const id of prevNodes.keys()) {
+    if (!nextNodeIds.has(id)) {
+      ops.push({ type: "node.delete", id });
+    }
+  }
+
+  const prevEdges = new Map<string, CollabEntity>();
+  for (const edge of prev.edges) {
+    if (hasStringId(edge)) {
+      prevEdges.set(edge.id, edge);
+    }
+  }
+  const nextEdgeIds = new Set<string>();
+  for (const edge of next.edges) {
+    if (!hasStringId(edge)) {
+      continue;
+    }
+    nextEdgeIds.add(edge.id);
+    const previous = prevEdges.get(edge.id);
+    if (!previous || !deepEqual(previous, edge)) {
+      ops.push({ type: "edge.upsert", edge });
+    }
+  }
+  for (const id of prevEdges.keys()) {
+    if (!nextEdgeIds.has(id)) {
+      ops.push({ type: "edge.delete", id });
+    }
+  }
+
+  return ops;
+}

@@ -2,87 +2,114 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { logger } from "@/lib/logger";
 
-import { COLLAB_PROTOCOL_VERSION, collaboratorColor, decodeServerMessage } from "./collaboration-protocol";
-import type { CollabOperation, FlowPoint, NodePositionUpdate, PeerPresence } from "./collaboration-protocol";
+import {
+  COLLAB_PROTOCOL_VERSION,
+  applyCollabOperation,
+  collaboratorColor,
+  decodeServerMessage,
+  diffDiagramToOps,
+  hasStringId,
+  sanitizeDiagram,
+} from "./collaboration-protocol";
+import type {
+  CollabOperation,
+  DiagramSnapshot,
+  FlowPoint,
+  NodePositionUpdate,
+  PeerPresence,
+} from "./collaboration-protocol";
 
 export type CollabConnectionStatus = "connecting" | "connected" | "disconnected";
-
-type RemoteDiagramPatch = {
-  nodes: Array<unknown>;
-  edges: Array<unknown>;
-  referenceImage: unknown;
-};
 
 type UseCollaborationOptions = {
   enabled: boolean;
   projectId: string;
+  shareToken?: string;
   userId: string;
   userName: string;
   userEmail: string;
   getAccessToken: () => Promise<string | null>;
-  getCurrentDiagram: () => RemoteDiagramPatch;
-  onRemoteDiagram: (diagram: RemoteDiagramPatch) => void;
+  getCurrentDiagram: () => DiagramSnapshot;
+  onRemoteDiagram: (diagram: DiagramSnapshot) => void;
   onRemotePositions: (updates: Array<NodePositionUpdate>) => void;
 };
 
 const CURSOR_THROTTLE_MS = 32;
 const POSITION_THROTTLE_MS = 32;
-const DIAGRAM_DEBOUNCE_MS = 180;
+const DIAGRAM_DEBOUNCE_MS = 120;
 const HEARTBEAT_MS = 25_000;
 
-function stripEphemeralKeys(value: unknown, keys: ReadonlySet<string>) {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return value;
+function makeOpId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
   }
-  return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.has(key)));
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-const EPHEMERAL_NODE_KEYS = new Set(["selected", "dragging"]);
-const EPHEMERAL_EDGE_KEYS = new Set(["selected"]);
-
-function stripEphemeralNode(node: unknown) {
-  return stripEphemeralKeys(node, EPHEMERAL_NODE_KEYS);
-}
-
-function stripEphemeralEdge(edge: unknown) {
-  return stripEphemeralKeys(edge, EPHEMERAL_EDGE_KEYS);
-}
-
-function serializeDiagramContent(diagram: RemoteDiagramPatch): string {
-  return JSON.stringify({
-    nodes: diagram.nodes.map(stripEphemeralNode),
-    edges: diagram.edges.map(stripEphemeralEdge),
-    referenceImage: diagram.referenceImage ?? null,
-  });
-}
-
-function buildWebSocketUrl(projectId: string, token: string): string {
+function buildWebSocketUrl(projectId: string, token: string, shareToken: string): string {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const params = new URLSearchParams({ projectId });
   if (token) {
     params.set("token", token);
   }
+  if (shareToken) {
+    params.set("share", shareToken);
+  }
   return `${protocol}//${window.location.host}/api/collab/ws?${params.toString()}`;
 }
 
+function opPropertyKeys(op: CollabOperation): Array<[string, string]> {
+  if (op.type === "node.patch") {
+    return Object.keys(op.patch).map((key) => [op.id, key]);
+  }
+  if (op.type === "nodes.position") {
+    return op.updates.map((update) => [update.id, "position"]);
+  }
+  return [];
+}
+
+function filterPendingOpProperties(
+  op: CollabOperation,
+  pendingByNode: ReadonlyMap<string, ReadonlySet<string>>,
+): CollabOperation | null {
+  if (pendingByNode.size === 0) {
+    return op;
+  }
+  if (op.type === "node.patch") {
+    const locked = pendingByNode.get(op.id);
+    if (!locked || locked.size === 0) {
+      return op;
+    }
+    const patch = Object.fromEntries(Object.entries(op.patch).filter(([key]) => !locked.has(key)));
+    return Object.keys(patch).length > 0 ? { ...op, patch } : null;
+  }
+  if (op.type === "nodes.position") {
+    const updates = op.updates.filter((update) => !pendingByNode.get(update.id)?.has("position"));
+    return updates.length > 0 ? { ...op, updates } : null;
+  }
+  return op;
+}
+
 export function useCollaboration(options: UseCollaborationOptions) {
-  const { enabled, projectId, userId, userName, userEmail } = options;
+  const { enabled, projectId, shareToken = "", userId, userName, userEmail } = options;
   const [status, setStatus] = useState<CollabConnectionStatus>(enabled ? "connecting" : "disconnected");
   const [peers, setPeers] = useState<Array<PeerPresence>>([]);
 
   const wsRef = useRef<WebSocket | null>(null);
   const revisionRef = useRef(0);
-  const isApplyingRemoteRef = useRef(false);
-  const skipNextDiagramBroadcastRef = useRef(false);
+  const lastSyncedDiagramRef = useRef<DiagramSnapshot | null>(null);
+  const pendingByOpIdRef = useRef<Map<string, Array<[string, string]>>>(new Map());
+  const pendingByNodeRef = useRef<Map<string, Set<string>>>(new Map());
   const lastCursorSentRef = useRef(0);
   const lastCursorRef = useRef<FlowPoint | null>(null);
   const lastSelectedNodeIdsRef = useRef<Array<string>>([]);
-  const lastBroadcastContentRef = useRef<string | null>(null);
   const cursorTimerRef = useRef<number | null>(null);
   const pendingCursorRef = useRef<{ cursor: FlowPoint | null; selectedNodeIds: Array<string> } | null>(null);
   const lastPosSentRef = useRef(0);
+  const posTimerRef = useRef<number | null>(null);
+  const pendingPositionsRef = useRef<Map<string, NodePositionUpdate>>(new Map());
   const diagramTimerRef = useRef<number | null>(null);
-  const pendingDiagramRef = useRef<RemoteDiagramPatch | null>(null);
+  const pendingDiagramRef = useRef<DiagramSnapshot | null>(null);
   const callbacksRef = useRef(options);
   useEffect(() => {
     callbacksRef.current = options;
@@ -95,9 +122,44 @@ export function useCollaboration(options: UseCollaborationOptions) {
     }
   }, []);
 
+  const trackPendingOp = useCallback((opId: string, op: CollabOperation) => {
+    const keys = opPropertyKeys(op);
+    if (keys.length === 0) {
+      return;
+    }
+    pendingByOpIdRef.current.set(opId, keys);
+    for (const [nodeId, prop] of keys) {
+      let set = pendingByNodeRef.current.get(nodeId);
+      if (!set) {
+        set = new Set<string>();
+        pendingByNodeRef.current.set(nodeId, set);
+      }
+      set.add(prop);
+    }
+  }, []);
+
+  const clearPendingOp = useCallback((opId: string) => {
+    const keys = pendingByOpIdRef.current.get(opId);
+    if (!keys) {
+      return;
+    }
+    pendingByOpIdRef.current.delete(opId);
+    for (const [nodeId, prop] of keys) {
+      const set = pendingByNodeRef.current.get(nodeId);
+      if (!set) {
+        continue;
+      }
+      set.delete(prop);
+      if (set.size === 0) {
+        pendingByNodeRef.current.delete(nodeId);
+      }
+    }
+  }, []);
+
   const sendOp = useCallback(
     (op: CollabOperation) => {
-      const opId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      const opId = makeOpId();
+      trackPendingOp(opId, op);
       sendJson({
         type: "op",
         opId,
@@ -105,15 +167,26 @@ export function useCollaboration(options: UseCollaborationOptions) {
         op,
       });
     },
-    [sendJson],
+    [sendJson, trackPendingOp],
   );
+
+  const flushPositions = useCallback(() => {
+    if (pendingPositionsRef.current.size === 0) {
+      return;
+    }
+    const updates = Array.from(pendingPositionsRef.current.values());
+    pendingPositionsRef.current.clear();
+    lastPosSentRef.current = Date.now();
+    lastSyncedDiagramRef.current = applyCollabOperation(lastSyncedDiagramRef.current, {
+      type: "nodes.position",
+      updates,
+    });
+    sendOp({ type: "nodes.position", updates });
+  }, [sendOp]);
 
   const broadcastCursor = useCallback(
     (cursor: FlowPoint | null) => {
-      if (!enabled) {
-        return;
-      }
-      if (cursor === null) {
+      if (!enabled || cursor === null) {
         return;
       }
       lastCursorRef.current = cursor;
@@ -175,41 +248,37 @@ export function useCollaboration(options: UseCollaborationOptions) {
 
   const broadcastPositions = useCallback(
     (updates: Array<NodePositionUpdate>) => {
-      if (!enabled || isApplyingRemoteRef.current || updates.length === 0) {
+      if (!enabled || updates.length === 0) {
         return;
       }
-      const now = Date.now();
-      if (now - lastPosSentRef.current < POSITION_THROTTLE_MS) {
+      for (const update of updates) {
+        pendingPositionsRef.current.set(update.id, update);
+      }
+      const elapsed = Date.now() - lastPosSentRef.current;
+      if (elapsed >= POSITION_THROTTLE_MS) {
+        if (posTimerRef.current !== null) {
+          window.clearTimeout(posTimerRef.current);
+          posTimerRef.current = null;
+        }
+        flushPositions();
         return;
       }
-      lastPosSentRef.current = now;
-      sendOp({ type: "nodes.position", updates });
+      if (posTimerRef.current === null) {
+        posTimerRef.current = window.setTimeout(() => {
+          posTimerRef.current = null;
+          flushPositions();
+        }, POSITION_THROTTLE_MS - elapsed);
+      }
     },
-    [enabled, sendOp],
+    [enabled, flushPositions],
   );
 
   const broadcastDiagram = useCallback(
-    (diagram: RemoteDiagramPatch) => {
+    (diagram: DiagramSnapshot) => {
       if (!enabled) {
         return;
       }
-      if (skipNextDiagramBroadcastRef.current) {
-        skipNextDiagramBroadcastRef.current = false;
-        return;
-      }
-      if (isApplyingRemoteRef.current) {
-        return;
-      }
-      const serialized = serializeDiagramContent(diagram);
-      if (serialized === lastBroadcastContentRef.current) {
-        return;
-      }
-      lastBroadcastContentRef.current = serialized;
-      pendingDiagramRef.current = {
-        nodes: diagram.nodes.map(stripEphemeralNode),
-        edges: diagram.edges.map(stripEphemeralEdge),
-        referenceImage: diagram.referenceImage,
-      };
+      pendingDiagramRef.current = sanitizeDiagram(diagram);
       if (diagramTimerRef.current !== null) {
         window.clearTimeout(diagramTimerRef.current);
       }
@@ -217,13 +286,18 @@ export function useCollaboration(options: UseCollaborationOptions) {
         diagramTimerRef.current = null;
         const latest = pendingDiagramRef.current;
         pendingDiagramRef.current = null;
-        if (latest && !isApplyingRemoteRef.current && !skipNextDiagramBroadcastRef.current) {
-          sendOp({
-            type: "diagram.sync",
-            nodes: latest.nodes,
-            edges: latest.edges,
-            referenceImage: latest.referenceImage,
-          });
+        if (!latest) {
+          return;
+        }
+        const previous = lastSyncedDiagramRef.current;
+        lastSyncedDiagramRef.current = latest;
+        if (!previous) {
+          sendOp({ type: "diagram.sync", nodes: latest.nodes, edges: latest.edges });
+          return;
+        }
+        const ops = diffDiagramToOps(previous, latest);
+        for (const op of ops) {
+          sendOp(op);
         }
       }, DIAGRAM_DEBOUNCE_MS);
     },
@@ -252,7 +326,7 @@ export function useCollaboration(options: UseCollaborationOptions) {
           if (disposed) {
             return;
           }
-          const ws = new WebSocket(buildWebSocketUrl(projectId, token ?? ""));
+          const ws = new WebSocket(buildWebSocketUrl(projectId, token ?? "", shareToken));
           wsRef.current = ws;
 
           ws.addEventListener("open", () => {
@@ -261,20 +335,16 @@ export function useCollaboration(options: UseCollaborationOptions) {
               return;
             }
             reconnectAttempt = 0;
+            pendingByOpIdRef.current.clear();
+            pendingByNodeRef.current.clear();
             setStatus("connected");
-            const current = callbacksRef.current.getCurrentDiagram();
-            const sanitizedInitial = {
-              nodes: current.nodes.map(stripEphemeralNode),
-              edges: current.edges.map(stripEphemeralEdge),
-              referenceImage: current.referenceImage,
-            };
-            lastBroadcastContentRef.current = serializeDiagramContent(sanitizedInitial);
+            const sanitizedInitial = sanitizeDiagram(callbacksRef.current.getCurrentDiagram());
+            lastSyncedDiagramRef.current = sanitizedInitial;
             ws.send(
               JSON.stringify({
                 type: "join",
                 projectId,
                 protocolVersion: COLLAB_PROTOCOL_VERSION,
-                lastKnownRevision: revisionRef.current,
                 user: {
                   userId,
                   name: userName || userEmail.split("@")[0] || "Collaborator",
@@ -317,50 +387,58 @@ export function useCollaboration(options: UseCollaborationOptions) {
                   diagramTimerRef.current = null;
                   pendingDiagramRef.current = null;
                 }
-                skipNextDiagramBroadcastRef.current = true;
-                isApplyingRemoteRef.current = true;
-                const incoming = {
-                  nodes: message.nodes.map(stripEphemeralNode),
-                  edges: message.edges.map(stripEphemeralEdge),
-                  referenceImage: message.referenceImage,
-                };
-                lastBroadcastContentRef.current = serializeDiagramContent(incoming);
+                const incoming = sanitizeDiagram({ nodes: message.nodes, edges: message.edges });
+                lastSyncedDiagramRef.current = incoming;
                 callbacksRef.current.onRemoteDiagram(incoming);
-                window.setTimeout(() => {
-                  isApplyingRemoteRef.current = false;
-                }, 0);
               }
               return;
             }
 
             if (message.type === "ack") {
               revisionRef.current = Math.max(revisionRef.current, message.revision);
+              clearPendingOp(message.opId);
               return;
             }
 
             if (message.type === "patch") {
               revisionRef.current = Math.max(revisionRef.current, message.revision);
-              if (diagramTimerRef.current !== null) {
-                window.clearTimeout(diagramTimerRef.current);
-                diagramTimerRef.current = null;
-                pendingDiagramRef.current = null;
+              const op = filterPendingOpProperties(message.op, pendingByNodeRef.current);
+              if (!op) {
+                return;
               }
-              skipNextDiagramBroadcastRef.current = true;
-              isApplyingRemoteRef.current = true;
-              if (message.op.type === "diagram.sync") {
-                const incoming = {
-                  nodes: message.op.nodes.map(stripEphemeralNode),
-                  edges: message.op.edges.map(stripEphemeralEdge),
-                  referenceImage: message.op.referenceImage,
-                };
-                lastBroadcastContentRef.current = serializeDiagramContent(incoming);
-                callbacksRef.current.onRemoteDiagram(incoming);
-              } else if (message.op.type === "nodes.position") {
-                callbacksRef.current.onRemotePositions([...message.op.updates]);
+              if (op.type === "nodes.position") {
+                lastSyncedDiagramRef.current = applyCollabOperation(lastSyncedDiagramRef.current, op);
+                callbacksRef.current.onRemotePositions([...op.updates]);
+                return;
               }
-              window.setTimeout(() => {
-                isApplyingRemoteRef.current = false;
-              }, 0);
+              const base = lastSyncedDiagramRef.current ?? sanitizeDiagram(callbacksRef.current.getCurrentDiagram());
+              const next = applyCollabOperation(base, op);
+              if (!next) {
+                return;
+              }
+              // Keep pending local property values when merging a full diagram.sync fallback.
+              if (op.type === "diagram.sync" && pendingByNodeRef.current.size > 0) {
+                const prevById = new Map(base.nodes.filter(hasStringId).map((node) => [node.id, node]));
+                next.nodes = next.nodes.map((node) => {
+                  if (!hasStringId(node)) {
+                    return node;
+                  }
+                  const locked = pendingByNodeRef.current.get(node.id);
+                  const prevNode = prevById.get(node.id);
+                  if (!locked || !prevNode) {
+                    return node;
+                  }
+                  const merged = { ...node };
+                  for (const prop of locked) {
+                    if (Object.hasOwn(prevNode, prop)) {
+                      merged[prop] = prevNode[prop];
+                    }
+                  }
+                  return merged;
+                });
+              }
+              lastSyncedDiagramRef.current = next;
+              callbacksRef.current.onRemoteDiagram(next);
               return;
             }
 
@@ -433,6 +511,10 @@ export function useCollaboration(options: UseCollaborationOptions) {
         window.clearTimeout(cursorTimerRef.current);
         cursorTimerRef.current = null;
       }
+      if (posTimerRef.current !== null) {
+        window.clearTimeout(posTimerRef.current);
+        posTimerRef.current = null;
+      }
       if (diagramTimerRef.current !== null) {
         window.clearTimeout(diagramTimerRef.current);
         diagramTimerRef.current = null;
@@ -451,12 +533,11 @@ export function useCollaboration(options: UseCollaborationOptions) {
       setPeers([]);
       setStatus("disconnected");
     };
-  }, [enabled, projectId, userId, userName, userEmail, sendJson]);
+  }, [enabled, projectId, shareToken, userId, userName, userEmail, sendJson, clearPendingOp]);
 
   return {
     peers,
     status,
-    isApplyingRemoteRef,
     broadcastCursor,
     broadcastSelection,
     broadcastPositions,

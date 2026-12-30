@@ -1,17 +1,14 @@
-import { and, eq, or, sql } from "drizzle-orm";
 import { Effect } from "effect";
 
-import { query } from "../api/_db.js";
-import { devUserEmail, devUserId, isDev, setRuntimeEnv, workosApiBaseUrl } from "../api/_env.js";
+import { authorizeCollabUser } from "../api/_access.js";
+import { setRuntimeEnv } from "../api/_env.js";
 import fonts from "../api/_fonts.js";
 import livePresentation from "../api/_live-presentation.js";
 import profile from "../api/_profile.js";
 import projectCollaborators from "../api/_project-collaborators.js";
 import projectShare from "../api/_project-share.js";
 import projects from "../api/_projects.js";
-import { projectCollaborators as collaboratorsTable, projects as projectsTable } from "../api/_schema.js";
 import viewArchboardDig from "../api/_view-archboard-dig.js";
-import { resolveWorkOSUserEmail, verifyUser } from "../api/_workos-user.js";
 import workspaces from "../api/_workspaces.js";
 import { ProjectRoomDurableObject } from "./collaboration/project-room-do.js";
 import { runApiHandler } from "./node-adapter.js";
@@ -80,58 +77,6 @@ function serveIndexHtml(request: Request, env: WorkerEnv): Promise<Response> {
   return env.ASSETS.fetch(new Request(indexUrl.toString(), { method: "GET" }));
 }
 
-async function authorizeCollabWebSocket(projectId: string, token: string) {
-  return Effect.runPromise(
-    Effect.gen(function* () {
-      if (isDev) {
-        return { userId: devUserId, email: devUserEmail };
-      }
-      const syntheticReq = {
-        method: "GET",
-        url: "/api/collab/ws",
-        headers: { authorization: token ? `Bearer ${token}` : "" },
-      };
-      const verified = yield* verifyUser(syntheticReq);
-      const email =
-        verified.email?.trim().toLowerCase() ||
-        (yield* resolveWorkOSUserEmail(workosApiBaseUrl, verified.userId)) ||
-        "";
-
-      const project = (yield* query(
-        (db) =>
-          db
-            .select({ id: projectsTable.id, userId: projectsTable.userId })
-            .from(projectsTable)
-            .where(eq(projectsTable.id, projectId))
-            .limit(1),
-        "collab.findProject",
-      ))[0];
-      if (!project) {
-        return null;
-      }
-      if (project.userId === verified.userId) {
-        return { userId: verified.userId, email };
-      }
-      const matchCondition = email
-        ? or(eq(collaboratorsTable.userId, verified.userId), sql`lower(${collaboratorsTable.email}) = ${email}`)
-        : eq(collaboratorsTable.userId, verified.userId);
-      const member = (yield* query(
-        (db) =>
-          db
-            .select({ role: collaboratorsTable.role })
-            .from(collaboratorsTable)
-            .where(and(eq(collaboratorsTable.projectId, projectId), matchCondition))
-            .limit(1),
-        "collab.checkMember",
-      ))[0];
-      if (!member) {
-        return null;
-      }
-      return { userId: verified.userId, email };
-    }).pipe(Effect.catch(() => Effect.succeed("unauthorized" as const))),
-  );
-}
-
 async function handleCollabWebSocket(request: Request, env: WorkerEnv): Promise<Response> {
   if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
     return new Response("Expected WebSocket upgrade.", { status: 426 });
@@ -139,10 +84,20 @@ async function handleCollabWebSocket(request: Request, env: WorkerEnv): Promise<
   const url = new URL(request.url);
   const projectId = url.searchParams.get("projectId")?.trim() ?? "";
   const token = url.searchParams.get("token")?.trim() ?? "";
+  const shareToken = url.searchParams.get("share")?.trim() ?? "";
   if (!projectId) {
     return new Response("Missing projectId.", { status: 400 });
   }
-  const authUser = await authorizeCollabWebSocket(projectId, token);
+  const clientIp =
+    request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-forwarded-for") ??
+    request.headers.get("x-real-ip") ??
+    "127.0.0.1";
+  const authUser = await Effect.runPromise(
+    authorizeCollabUser({ projectId, token, shareToken, clientIp }).pipe(
+      Effect.catch(() => Effect.succeed("unauthorized" as const)),
+    ),
+  );
   if (authUser === "unauthorized") {
     return new Response("Unauthorized.", { status: 401 });
   }
@@ -153,6 +108,9 @@ async function handleCollabWebSocket(request: Request, env: WorkerEnv): Promise<
   const forwardedHeaders = new Headers(request.headers);
   forwardedHeaders.set("x-archboard-user-id", authUser.userId);
   forwardedHeaders.set("x-archboard-user-email", authUser.email);
+  if (authUser.name) {
+    forwardedHeaders.set("x-archboard-user-name", authUser.name);
+  }
   const stub = env.PROJECT_ROOMS.get(env.PROJECT_ROOMS.idFromName(projectId));
   return stub.fetch(new Request(request.url, { headers: forwardedHeaders }));
 }
