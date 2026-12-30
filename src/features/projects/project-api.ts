@@ -27,6 +27,92 @@ export const listRemoteProjects = (getAccessToken: () => Promise<string | null>)
     "/api/projects",
   );
 
+const collabLinkSchema = Schema.Struct({
+  enabled: Schema.Boolean,
+  token: Schema.String,
+  sharePath: Schema.String,
+});
+export type ProjectCollabLink = typeof collabLinkSchema.Type;
+
+export const getProjectCollabLink = (getAccessToken: () => Promise<string | null>, projectId: string) =>
+  projectRequest(
+    Schema.Struct({
+      ok: Schema.Literal(true),
+      canManage: Schema.Boolean,
+      link: collabLinkSchema,
+    }),
+    getAccessToken,
+    `/api/project-collaborators?projectId=${encodeURIComponent(projectId)}&resource=link`,
+  );
+
+export const updateProjectCollabLink = (
+  getAccessToken: () => Promise<string | null>,
+  payload: { projectId: string; enabled: boolean; regenerate?: boolean },
+) =>
+  projectRequest(
+    Schema.Struct({
+      ok: Schema.Literal(true),
+      link: collabLinkSchema,
+    }),
+    getAccessToken,
+    "/api/project-collaborators",
+    {
+      method: "POST",
+      body: JSON.stringify({ action: "link", ...payload }),
+    },
+  );
+
+export const getSharedProjectByLink = (projectId: string, shareToken: string) =>
+  Effect.gen(function* () {
+    const url = `/api/projects?projectId=${encodeURIComponent(projectId)}&share=${encodeURIComponent(shareToken)}`;
+    const response = yield* Effect.tryPromise({
+      try: (signal) => fetch(url, { method: "GET", headers: { Accept: "application/json" }, signal }),
+      catch: (cause) => new ProjectRequestError({ message: "Could not load shared project.", kind: "network", cause }),
+    });
+    const payload = yield* readResponseMetadata(response);
+    if (!response.ok) {
+      return yield* new ProjectRequestError({
+        message: typeof payload.error === "string" ? payload.error : "Share link is invalid or disabled.",
+        status: response.status,
+      });
+    }
+    return yield* Schema.decodeUnknownEffect(Schema.Struct({ ok: Schema.Literal(true), project: remoteProjectSchema }))(
+      payload,
+    ).pipe(Effect.mapError((cause) => new ProjectRequestError({ message: "Invalid shared project response.", cause })));
+  }).pipe(Effect.withSpan("project.getSharedByLink"));
+
+export const saveSharedProjectByLink = (
+  project: RemoteProject,
+  shareToken: string,
+  options: Pick<RequestInit, "keepalive"> = {},
+) =>
+  Effect.gen(function* () {
+    const response = yield* Effect.tryPromise({
+      try: (signal) =>
+        fetch(`/api/projects?share=${encodeURIComponent(shareToken)}`, {
+          ...options,
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Archboard-Share-Token": shareToken,
+          },
+          body: JSON.stringify(project),
+          signal,
+        }),
+      catch: (cause) => new ProjectRequestError({ message: "Could not save shared project.", kind: "network", cause }),
+    });
+    const payload = yield* readResponseMetadata(response);
+    if (!response.ok) {
+      return yield* new ProjectRequestError({
+        message: typeof payload.error === "string" ? payload.error : "Could not save shared project.",
+        status: response.status,
+      });
+    }
+    return yield* Schema.decodeUnknownEffect(Schema.Struct({ ok: Schema.Literal(true), project: remoteProjectSchema }))(
+      payload,
+    ).pipe(Effect.mapError((cause) => new ProjectRequestError({ message: "Invalid shared project response.", cause })));
+  }).pipe(Effect.withSpan("project.saveSharedByLink"));
+
 export const getRemoteProject = (getAccessToken: () => Promise<string | null>, projectId: string) =>
   projectRequest(
     Schema.Struct({

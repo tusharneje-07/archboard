@@ -1,42 +1,100 @@
 import { Effect, Fiber } from "effect";
-import { Copy, Trash2, UserPlus, Users } from "lucide-react";
+import { Check, Copy, Link2, Radio, RefreshCw, ShieldCheck, Trash2, UserPlus, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/Button";
+import { Checkbox } from "@/components/ui/Checkbox";
 import { Text } from "@/components/ui/Text";
+import type { PeerPresence } from "@/features/collaboration/collaboration-protocol";
+import type { CollabConnectionStatus } from "@/features/collaboration/useCollaboration";
 
-import { addProjectCollaborator, getProjectCollaborators, removeProjectCollaborator } from "./project-api";
-import type { ProjectCollaborator } from "./project-api";
+import {
+  addProjectCollaborator,
+  getProjectCollabLink,
+  getProjectCollaborators,
+  removeProjectCollaborator,
+  updateProjectCollabLink,
+} from "./project-api";
+import type { ProjectCollabLink, ProjectCollaborator } from "./project-api";
+
+function PeerList({ peers }: { peers: Array<PeerPresence> }) {
+  if (peers.length === 0) {
+    return null;
+  }
+  return (
+    <ul className="m-0 mt-2.5 grid list-none gap-1.5 p-0">
+      {peers.map((peer) => {
+        const initial = (peer.name[0] ?? "?").toUpperCase();
+        return (
+          <li
+            key={peer.sessionId}
+            className="flex items-center justify-between gap-2 rounded-(--ui-radius) border border-(--color-ui-teal-330) bg-(--surface-panel) px-2.5 py-1.5 dark:border-(--border-subtle)"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className="grid size-6 shrink-0 place-items-center rounded-full text-ui-10 font-bold text-white"
+                style={{ backgroundColor: peer.color }}
+                aria-hidden="true"
+              >
+                {initial}
+              </span>
+              <span className="truncate text-ui-11 text-(--text-primary)">{peer.name}</span>
+            </div>
+            <span className="rounded-(--ui-radius) bg-(--color-ui-teal-100) px-1.5 py-0.5 text-ui-9 font-bold tracking-[0.04em] text-(--color-ui-teal-880) uppercase dark:bg-(--surface-hover) dark:text-(--text-secondary)">
+              Live
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 export function CollaboratorsSharePanel({
   projectId,
   getAccessToken,
+  peers = [],
+  status = "disconnected",
+  isShareGuest = false,
 }: {
   projectId: string;
   getAccessToken: () => Promise<string | null>;
+  peers?: Array<PeerPresence>;
+  status?: CollabConnectionStatus;
+  isShareGuest?: boolean;
 }) {
   const [collaborators, setCollaborators] = useState<Array<ProjectCollaborator>>([]);
   const [canManage, setCanManage] = useState(true);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!isShareGuest);
+  const [link, setLink] = useState<ProjectCollabLink>({ enabled: false, token: "", sharePath: "" });
+  const [linkBusy, setLinkBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [removingEmail, setRemovingEmail] = useState("");
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<"edit" | "share" | null>(null);
 
   const editUrl = `${window.location.origin}/project/${encodeURIComponent(projectId)}`;
+  const shareUrl = link.sharePath ? `${window.location.origin}${link.sharePath}` : "";
 
   useEffect(() => {
+    if (isShareGuest) {
+      return;
+    }
     let active = true;
     const fiber = Effect.runFork(
-      getProjectCollaborators(getAccessToken, projectId).pipe(
+      Effect.all([
+        getProjectCollaborators(getAccessToken, projectId),
+        getProjectCollabLink(getAccessToken, projectId),
+      ]).pipe(
         Effect.match({
-          onSuccess: (result) => {
+          onSuccess: ([collabResult, linkResult]) => {
             if (!active) {
               return;
             }
-            setCollaborators(result.collaborators);
-            setCanManage(result.canManage);
+            setCollaborators(collabResult.collaborators);
+            setCanManage(collabResult.canManage);
+            setLink(linkResult.link);
             setError("");
             setLoading(false);
           },
@@ -44,7 +102,7 @@ export function CollaboratorsSharePanel({
             if (!active) {
               return;
             }
-            setError("Could not load collaborators.");
+            setError("Could not load sharing settings.");
             setLoading(false);
           },
         }),
@@ -54,20 +112,39 @@ export function CollaboratorsSharePanel({
       active = false;
       Effect.runFork(Fiber.interrupt(fiber));
     };
-  }, [getAccessToken, projectId]);
+  }, [getAccessToken, projectId, isShareGuest]);
 
-  const copyEditLink = () => {
+  const copyValue = (value: string, key: "edit" | "share") => {
     Effect.runFork(
       Effect.tryPromise({
-        try: () => navigator.clipboard.writeText(editUrl),
+        try: () => navigator.clipboard.writeText(value),
         catch: () => new Error("Copy failed"),
       }).pipe(
         Effect.match({
           onSuccess: () => {
-            setCopied(true);
-            window.setTimeout(() => setCopied(false), 1800);
+            setCopiedKey(key);
+            window.setTimeout(() => setCopiedKey(null), 1800);
           },
-          onFailure: () => setError("Could not copy the project link."),
+          onFailure: () => setError("Could not copy the link."),
+        }),
+      ),
+    );
+  };
+
+  const handleLinkUpdate = (enabled: boolean, regenerate = false) => {
+    setLinkBusy(true);
+    setError("");
+    Effect.runFork(
+      updateProjectCollabLink(getAccessToken, { projectId, enabled, regenerate }).pipe(
+        Effect.match({
+          onSuccess: (result) => {
+            setLink(result.link);
+            setLinkBusy(false);
+          },
+          onFailure: (failure) => {
+            setError(failure.message || "Could not update share link.");
+            setLinkBusy(false);
+          },
         }),
       ),
     );
@@ -121,15 +198,107 @@ export function CollaboratorsSharePanel({
     );
   };
 
+  if (isShareGuest) {
+    return (
+      <div className="mb-4 border-b border-(--color-ui-slate-40) pb-4 dark:border-(--border-subtle)">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-ui-11 font-bold text-(--color-ui-blue-170) dark:text-(--text-primary)">
+            <ShieldCheck size={14} />
+            <span>Shared project session</span>
+          </div>
+          <span
+            className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-ui-9 font-bold tracking-[0.04em] text-emerald-800 uppercase dark:bg-emerald-950/60 dark:text-emerald-300"
+            role="status"
+          >
+            <Radio size={10} aria-hidden="true" />
+            {status === "connected" ? "Live" : "Connecting"}
+          </span>
+        </div>
+        <p className="m-0 text-ui-10 leading-[1.45] text-(--color-ui-slate-160) dark:text-(--text-secondary)">
+          You have edit access only to this shared project. Sharing settings can only be changed by the owner.
+        </p>
+        <PeerList peers={peers} />
+      </div>
+    );
+  }
+
   return (
     <div className="mb-4 border-b border-(--color-ui-slate-40) pb-4 dark:border-(--border-subtle)">
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-ui-11 font-bold text-(--color-ui-blue-170) dark:text-(--text-primary)">
+          <Link2 size={14} />
+          <span>Share link (anyone with link)</span>
+        </div>
+        <span
+          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-ui-9 font-bold tracking-[0.04em] uppercase ${
+            link.enabled
+              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+              : "bg-(--surface-hover) text-(--text-secondary)"
+          }`}
+          role="status"
+        >
+          <Radio size={10} aria-hidden="true" />
+          {link.enabled ? (status === "connected" ? "Live" : "Enabled") : "Off"}
+        </span>
+      </div>
+
+      {canManage && (
+        <label className="mb-2.5 flex cursor-pointer items-center gap-2 rounded-(--ui-radius) border border-(--color-ui-teal-340) bg-(--color-ui-teal-20) px-2.5 py-2 dark:border-(--border-subtle) dark:bg-(--surface-panel)">
+          <Checkbox
+            checked={link.enabled}
+            disabled={loading || linkBusy}
+            onChange={(checked) => handleLinkUpdate(checked)}
+          />
+          <span className="grid min-w-0 gap-0.5">
+            <span className="text-ui-11 font-bold text-(--text-primary)">Enable live collaboration link</span>
+            <span className="text-ui-10 text-(--color-ui-slate-160) dark:text-(--text-secondary)">
+              Guests can edit this project with the link — no account required.
+            </span>
+          </span>
+        </label>
+      )}
+
+      {link.enabled && shareUrl && (
+        <div className="mb-3 grid gap-1.5 rounded-(--ui-radius) border border-(--color-ui-teal-370) bg-(--color-ui-teal-100) p-2.5 dark:border-(--border-subtle) dark:bg-(--surface-panel)">
+          <code className="block max-h-14 overflow-auto font-mono text-ui-10 [overflow-wrap:anywhere] text-(--color-ui-teal-900) dark:text-(--text-primary)">
+            {shareUrl}
+          </code>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <div className="flex items-center gap-1.5">
+              <Button variant="secondary" size="compact" type="button" onClick={() => copyValue(shareUrl, "share")}>
+                {copiedKey === "share" ? <Check size={12} /> : <Copy size={12} />}
+                {copiedKey === "share" ? "Copied" : "Copy link"}
+              </Button>
+              {canManage && (
+                <Button
+                  variant="quiet"
+                  size="compact"
+                  type="button"
+                  disabled={linkBusy}
+                  onClick={() => handleLinkUpdate(true, true)}
+                >
+                  <RefreshCw size={12} /> Rotate
+                </Button>
+              )}
+            </div>
+            <span className="inline-flex items-center gap-1 text-ui-10 text-(--color-ui-slate-160) dark:text-(--text-secondary)">
+              <Users size={12} aria-hidden="true" />
+              {peers.length === 0 ? "Waiting for peers" : `${peers.length} connected`}
+            </span>
+          </div>
+        </div>
+      )}
+
+      <PeerList peers={peers} />
+
+      <div className="mt-4 mb-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-ui-11 font-bold text-(--color-ui-blue-170) dark:text-(--text-primary)">
           <Users size={14} />
           <span>Share with people (Edit access)</span>
         </div>
-        <Button variant="secondary" type="button" onClick={copyEditLink}>
-          <Copy size={12} /> {copied ? "Copied" : "Copy edit link"}
+        <Button variant="secondary" size="compact" type="button" onClick={() => copyValue(editUrl, "edit")}>
+          {copiedKey === "edit" ? <Check size={12} /> : <Copy size={12} />}
+          {copiedKey === "edit" ? "Copied" : "Copy edit link"}
         </Button>
       </div>
       <p className="m-0 mb-2.5 text-ui-10 leading-[1.45] text-(--color-ui-slate-160) dark:text-(--text-secondary)">

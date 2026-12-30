@@ -13,7 +13,7 @@ import {
   useViewport,
   ViewportPortal,
 } from "@xyflow/react";
-import { Effect, Fiber, Schema } from "effect";
+import { Effect, Schema } from "effect";
 import {
   AlignCenter,
   AlignLeft,
@@ -58,7 +58,6 @@ import type { RefObject } from "react";
 import { NounProjectAiIcon } from "@/components/ui/NounProjectAiIcon";
 import { CollaboratorAvatars } from "@/features/collaboration/CollaboratorAvatars";
 import { RemoteCursors } from "@/features/collaboration/RemoteCursors";
-import { getLocalTunnelConfig, isRemoteBrowserHost } from "@/features/collaboration/tunnelConfig";
 import { useCollaboration } from "@/features/collaboration/useCollaboration";
 import type { ProjectSave } from "@/features/projects/latestProjectSave";
 import { useProjectPersistence } from "@/features/projects/useProjectPersistence";
@@ -116,7 +115,6 @@ import type { UploadedImage } from "../diagram/imageUpload";
 import { lineConnectorData, lineNodePatch } from "../diagram/lineData";
 import type { EdgeData, NodeData, Project, ShapeKind } from "../diagram/types";
 import { CollaboratorsSharePanel } from "../projects/CollaboratorsSharePanel";
-import { LocalTunnelSharePanel } from "../projects/LocalTunnelSharePanel";
 import type { ShareFormat } from "../projects/project-api";
 import {
   deleteProjectShare,
@@ -545,6 +543,8 @@ type EditorProps = {
   userId?: string;
   userName?: string;
   userEmail?: string;
+  shareToken?: string;
+  isShareGuest?: boolean;
 };
 
 function changedAssistantNodeIds(
@@ -587,6 +587,8 @@ export function Editor({
   userId = "",
   userName = "",
   userEmail = "",
+  shareToken = "",
+  isShareGuest = false,
 }: EditorProps) {
   const hasCoarsePointer = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
   const renderedTheme = useRenderedTheme();
@@ -1293,38 +1295,11 @@ export function Editor({
     localDatabase: isDev,
     skipNextCloudSaveRef,
   });
-  const latestDiagramRef = useRef({ nodes, edges, referenceImage });
+  const latestDiagramRef = useRef({ nodes, edges });
   useEffect(() => {
-    latestDiagramRef.current = { nodes, edges, referenceImage };
-  }, [nodes, edges, referenceImage]);
-  const [localTunnelEnabled, setLocalTunnelEnabled] = useState(
-    () => isDev && isRemoteBrowserHost(window.location.hostname),
-  );
-  useEffect(() => {
-    if (!isDev) {
-      return;
-    }
-    let active = true;
-    const fiber = Effect.runFork(
-      getLocalTunnelConfig().pipe(
-        Effect.match({
-          onSuccess: ({ config }) => {
-            if (active && (config.enabled || !isRemoteBrowserHost(window.location.hostname))) {
-              setLocalTunnelEnabled(config.enabled && config.sharedProjectId === project.id);
-            }
-          },
-          onFailure: () => {
-            // Keep default local-only state if dev tunnel endpoint is unavailable.
-          },
-        }),
-      ),
-    );
-    return () => {
-      active = false;
-      Effect.runFork(Fiber.interrupt(fiber));
-    };
-  }, [isDev, project.id]);
-  const collaborationEnabled = !isTrial && (!isDev || localTunnelEnabled);
+    latestDiagramRef.current = { nodes, edges };
+  }, [nodes, edges]);
+  const collaborationEnabled = !isTrial || Boolean(shareToken);
   const {
     peers: collabPeers,
     status: collabStatus,
@@ -1335,6 +1310,7 @@ export function Editor({
   } = useCollaboration({
     enabled: collaborationEnabled,
     projectId: project.id,
+    shareToken,
     userId,
     userName,
     userEmail,
@@ -1358,9 +1334,6 @@ export function Editor({
           selected: localSelected.has(edge.id),
         }));
       });
-      if (remote.referenceImage === null) {
-        setReferenceImage(null);
-      }
     },
     onRemotePositions: (updates) => {
       skipNextCloudSaveRef.current = true;
@@ -1392,8 +1365,8 @@ export function Editor({
       hasMountedCollabRef.current = true;
       return;
     }
-    broadcastDiagram({ nodes, edges, referenceImage });
-  }, [nodes, edges, referenceImage, broadcastDiagram]);
+    broadcastDiagram({ nodes, edges });
+  }, [nodes, edges, broadcastDiagram]);
   const setNodeErasingVisual = useCallback((id: string, erasing: boolean) => {
     const stage = canvas.current;
     if (!stage) {
@@ -4455,21 +4428,17 @@ export function Editor({
                     </div>
                   </div>
                 )
-              ) : isTrial ? (
+              ) : isTrial && !isShareGuest ? (
                 <TrialFeaturePrompt feature="Share" onSignIn={onSignIn} />
               ) : (
                 <div className="live-share-panel pt-4.5">
-                  {isDev ? (
-                    <LocalTunnelSharePanel
-                      projectId={project.id}
-                      enabled={localTunnelEnabled}
-                      onEnabledChange={setLocalTunnelEnabled}
-                      peers={collabPeers}
-                      status={collabStatus}
-                    />
-                  ) : (
-                    <CollaboratorsSharePanel projectId={project.id} getAccessToken={getAccessToken} />
-                  )}
+                  <CollaboratorsSharePanel
+                    projectId={project.id}
+                    getAccessToken={getAccessToken}
+                    peers={collabPeers}
+                    status={collabStatus}
+                    isShareGuest={isShareGuest}
+                  />
                   <EditorHint>
                     Embed this diagram in presentation mode anywhere with an iframe. The link always shows the latest
                     saved version and needs no account.

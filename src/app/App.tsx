@@ -10,7 +10,13 @@ import { useAppAuth } from "../features/auth/useAppAuth";
 import type { Project } from "../features/diagram/types";
 import { BrandMark } from "../features/projects/BrandMark";
 import type { ProjectSave } from "../features/projects/latestProjectSave";
-import { getRemoteProject, listRemoteProjects, saveRemoteProject } from "../features/projects/project-api";
+import {
+  getRemoteProject,
+  getSharedProjectByLink,
+  listRemoteProjects,
+  saveRemoteProject,
+  saveSharedProjectByLink,
+} from "../features/projects/project-api";
 import { accessToken } from "../features/projects/projectRequest";
 import {
   clearLegacySharedProjectStorage,
@@ -94,7 +100,9 @@ function App() {
     saveThemePreference(preference);
   };
   const [path, setPath] = useState(window.location.pathname);
+  const [search, setSearch] = useState(window.location.search);
   const [hash, setHash] = useState(window.location.hash);
+  const shareToken = useMemo(() => new URLSearchParams(search).get("share")?.trim() ?? "", [search]);
   const [projects, setProjects] = useState<Array<ProjectSummary>>(() => {
     if (isDev) {
       setProjectStorageScope("dev-user");
@@ -176,7 +184,12 @@ function App() {
   const syncProjectToRemote = useCallback<ProjectSave<Project>>(
     (project, options) => {
       if (!user && !isDev) {
-        return Effect.void;
+        if (!shareToken) {
+          return Effect.void;
+        }
+        return saveSharedProjectByLink({ ...compressProject(project), workspaceId: null }, shareToken, options).pipe(
+          Effect.asVoid,
+        );
       }
       return saveRemoteProject(
         getAccessToken,
@@ -184,7 +197,7 @@ function App() {
         options,
       ).pipe(Effect.asVoid);
     },
-    [getAccessToken, user, isDev],
+    [getAccessToken, user, isDev, shareToken],
   );
 
   /* oxlint-disable react/set-state-in-effect -- Auth redirects synchronize the browser history entry and its React route snapshot. */
@@ -334,6 +347,7 @@ function App() {
   useEffect(() => {
     const onPopState = () => {
       setPath(window.location.pathname);
+      setSearch(window.location.search);
       setHash(window.location.hash);
       setProjects(readProjectSummaries(false));
     };
@@ -453,7 +467,7 @@ function App() {
         }
       }
     }
-    if (!isDev && !user) {
+    if (!isDev && !user && !shareToken) {
       setFailedProjectId(projectId);
       setLoadedProject(null);
       return;
@@ -463,8 +477,12 @@ function App() {
     }
     setFailedProjectId(null);
     setRemoteProjectLoadingId(projectId);
+    const request =
+      !isDev && !user && shareToken
+        ? getSharedProjectByLink(projectId, shareToken)
+        : getRemoteProject(getAccessToken, projectId);
     const fetching = Effect.runFork(
-      getRemoteProject(getAccessToken, projectId).pipe(
+      request.pipe(
         Effect.match({
           onSuccess: (result) => {
             setRemoteProjectLoadingId(null);
@@ -488,7 +506,7 @@ function App() {
     return () => {
       Effect.runFork(Fiber.interrupt(fetching));
     };
-  }, [isHome, projectId, isDev, loadedProject?.id, isLoading, user, sharedProjects, getAccessToken]);
+  }, [isHome, projectId, isDev, loadedProject?.id, isLoading, user, shareToken, sharedProjects, getAccessToken]);
   /* oxlint-enable react/set-state-in-effect */
   if (livePresentationId) {
     return (
@@ -669,7 +687,7 @@ function App() {
   // Remote sync runs in the background. Cached projects render immediately,
   // so a slow or unavailable SQLite API cannot block an authenticated user.
   if (!loadedProject || loadedProject.id !== projectId) {
-    if (hashedProjectRoute || (projectId && (isDev || user))) {
+    if (hashedProjectRoute || (projectId && (isDev || user || shareToken))) {
       if (
         remoteProjectLoadingId !== projectId &&
         projectListStatus === "ready" &&
@@ -712,6 +730,8 @@ function App() {
                 .trim() || (typeof user?.email === "string" ? (user.email.split("@")[0] ?? "Archboard user") : "")
         }
         userEmail={isDev ? "dev@localhost" : (user?.email ?? "")}
+        shareToken={shareToken}
+        isShareGuest={!isDev && !user && Boolean(shareToken)}
       />
     </Suspense>
   );
