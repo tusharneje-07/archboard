@@ -103,8 +103,9 @@ function App() {
   const [search, setSearch] = useState(window.location.search);
   const [hash, setHash] = useState(window.location.hash);
   const shareToken = useMemo(() => new URLSearchParams(search).get("share")?.trim() ?? "", [search]);
+  const isShareGuest = Boolean(shareToken) && (isDev || !user);
   const [projects, setProjects] = useState<Array<ProjectSummary>>(() => {
-    if (isDev) {
+    if (isDev && !shareToken) {
       setProjectStorageScope("dev-user");
       return readProjectSummaries(false);
     }
@@ -186,15 +187,15 @@ function App() {
     (project, options) => {
       const aclVersion = aclVersions[project.id];
       const saveOptions = aclVersion !== undefined ? { ...options, aclVersion } : options;
-      if (!user && !isDev) {
-        if (!shareToken) {
-          return Effect.void;
-        }
+      if (isShareGuest) {
         return saveSharedProjectByLink(
           { ...compressProject(project), workspaceId: null },
           shareToken,
           saveOptions,
         ).pipe(Effect.asVoid);
+      }
+      if (!user && !isDev) {
+        return Effect.void;
       }
       return saveRemoteProject(
         getAccessToken,
@@ -202,7 +203,7 @@ function App() {
         saveOptions,
       ).pipe(Effect.asVoid);
     },
-    [getAccessToken, user, isDev, shareToken, aclVersions],
+    [getAccessToken, user, isDev, isShareGuest, shareToken, aclVersions],
   );
 
   /* oxlint-disable react/set-state-in-effect -- Auth redirects synchronize the browser history entry and its React route snapshot. */
@@ -242,7 +243,14 @@ function App() {
 
   /* oxlint-disable react/set-state-in-effect -- Account changes synchronize scoped localStorage with the displayed project snapshots. */
   useEffect(() => {
-    setProjectStorageScope(isDev ? "dev-user" : (user?.id ?? null));
+    setProjectStorageScope(isShareGuest ? null : isDev ? "dev-user" : (user?.id ?? null));
+    if (isShareGuest) {
+      setProjects([]);
+      setSharedProjects([]);
+      setProjectListStatus("ready");
+      setLoadedProject(null);
+      return;
+    }
     if (isDev) {
       setProjects(readProjectSummaries(false));
       setProjectListStatus("loading");
@@ -259,7 +267,7 @@ function App() {
       setProjectListStatus("loading");
       setLoadedProject(null);
     }
-  }, [isDev, user?.id, user]);
+  }, [isDev, isShareGuest, user?.id, user]);
   /* oxlint-enable react/set-state-in-effect */
   /* oxlint-disable react/set-state-in-effect -- Resolve a deep-linked project after the auth effect selects its storage scope. */
   useEffect(() => {
@@ -270,7 +278,7 @@ function App() {
     if (isLoading) {
       return;
     }
-    if (!user && !isDev) {
+    if (isShareGuest || (!user && !isDev)) {
       return;
     }
     const load = Effect.gen(function* () {
@@ -292,7 +300,7 @@ function App() {
     return () => {
       Effect.runFork(Fiber.interrupt(loading));
     };
-  }, [isLoading, user, isDev, getAccessToken]);
+  }, [isLoading, user, isDev, isShareGuest, getAccessToken]);
   useEffect(() => {
     if (!presentationId || isDev || isLoading || user || isLocalTrialPresentation) {
       return;
@@ -453,7 +461,7 @@ function App() {
     if (loadedProject?.id === projectId) {
       return;
     }
-    if (!isDev) {
+    if (!isDev && !isShareGuest) {
       const localProject = openProject(projectId);
       if (localProject) {
         setFailedProjectId(null);
@@ -482,10 +490,9 @@ function App() {
     }
     setFailedProjectId(null);
     setRemoteProjectLoadingId(projectId);
-    const request =
-      !isDev && !user && shareToken
-        ? getSharedProjectByLink(projectId, shareToken)
-        : getRemoteProject(getAccessToken, projectId);
+    const request = isShareGuest
+      ? getSharedProjectByLink(projectId, shareToken)
+      : getRemoteProject(getAccessToken, projectId);
     const fetching = Effect.runFork(
       request.pipe(
         Effect.match({
@@ -517,7 +524,18 @@ function App() {
     return () => {
       Effect.runFork(Fiber.interrupt(fetching));
     };
-  }, [isHome, projectId, isDev, loadedProject?.id, isLoading, user, shareToken, sharedProjects, getAccessToken]);
+  }, [
+    isHome,
+    projectId,
+    isDev,
+    isShareGuest,
+    loadedProject?.id,
+    isLoading,
+    user,
+    shareToken,
+    sharedProjects,
+    getAccessToken,
+  ]);
   /* oxlint-enable react/set-state-in-effect */
   if (livePresentationId) {
     return (
@@ -615,7 +633,7 @@ function App() {
       </ScreenMessage>
     );
   }
-  if (!user && !isDev && !isRoot) {
+  if (!user && !isDev && !isRoot && !(projectId && shareToken)) {
     if (isAuth || isHome || isProfilePage) {
       return (
         <Suspense fallback={routeLoadingFallback}>
@@ -738,18 +756,20 @@ function App() {
         isDev={isDev}
         isTrial={!user && !isDev}
         onSignIn={startAuth}
-        userId={isDev ? "dev-user" : (user?.id ?? "")}
+        userId={isShareGuest ? "" : isDev ? "dev-user" : (user?.id ?? "")}
         userName={
-          isDev
-            ? "Local workspace"
-            : [user?.firstName, user?.lastName]
-                .filter((value): value is string => Boolean(value))
-                .join(" ")
-                .trim() || (typeof user?.email === "string" ? (user.email.split("@")[0] ?? "Archboard user") : "")
+          isShareGuest
+            ? ""
+            : isDev
+              ? "Local workspace"
+              : [user?.firstName, user?.lastName]
+                  .filter((value): value is string => Boolean(value))
+                  .join(" ")
+                  .trim() || (typeof user?.email === "string" ? (user.email.split("@")[0] ?? "Archboard user") : "")
         }
-        userEmail={isDev ? "dev@localhost" : (user?.email ?? "")}
+        userEmail={isShareGuest ? "" : isDev ? "dev@localhost" : (user?.email ?? "")}
         shareToken={shareToken}
-        isShareGuest={!isDev && !user && Boolean(shareToken)}
+        isShareGuest={isShareGuest}
       />
     </Suspense>
   );

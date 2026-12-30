@@ -1292,7 +1292,7 @@ export function Editor({
     referenceImage,
     setDiagram,
     syncProjectToRemote,
-    localDatabase: isDev,
+    localDatabase: isDev && !isShareGuest,
     skipNextCloudSaveRef,
   });
   const latestDiagramRef = useRef({ nodes, edges });
