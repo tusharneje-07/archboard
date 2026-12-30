@@ -4470,6 +4470,7 @@ export function Editor({
                   ) : (
                     <CollaboratorsSharePanel projectId={project.id} getAccessToken={getAccessToken} />
                   )}
+                  <h3 className="mb-2 text-ui-11 font-bold text-(--text-primary)">Public sharing settings</h3>
                   <EditorHint>
                     Embed this diagram in presentation mode anywhere with an iframe. The link always shows the latest
                     saved version and needs no account.

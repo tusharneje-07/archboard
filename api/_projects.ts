@@ -19,7 +19,7 @@ const projectLimit = isDev ? Number.POSITIVE_INFINITY : FREE_PROJECT_LIMIT;
 const PROJECT_NOT_FOUND = { ok: false, error: "Project not found." };
 function rowToProject(
   row: typeof projects.$inferSelect,
-  extras?: { sharedRole?: "owner" | "editor"; ownerEmail?: string | null },
+  extras?: { sharedRole?: "owner" | "viewer" | "editor"; ownerEmail?: string | null },
 ): RemoteProject {
   const base = {
     id: row.id,

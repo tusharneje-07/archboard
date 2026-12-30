@@ -40,7 +40,7 @@ export const getRemoteProject = (getAccessToken: () => Promise<string | null>, p
 const collaboratorSchema = Schema.Struct({
   email: Schema.String,
   userId: Schema.NullOr(Schema.String),
-  role: Schema.Literal("editor"),
+  role: Schema.Literals(["viewer", "editor"]),
   createdAt: Schema.Finite,
 });
 export type ProjectCollaborator = typeof collaboratorSchema.Type;
@@ -72,6 +72,19 @@ export const addProjectCollaborator = (
       method: "POST",
       body: JSON.stringify({ projectId, email }),
     },
+  );
+
+export const updateProjectCollaborator = (
+  getAccessToken: () => Promise<string | null>,
+  projectId: string,
+  email: string,
+  role: ProjectCollaborator["role"],
+) =>
+  projectRequest(
+    Schema.Struct({ ok: Schema.Literal(true), collaborator: collaboratorSchema }),
+    getAccessToken,
+    "/api/project-collaborators",
+    { method: "PATCH", body: JSON.stringify({ projectId, email, role }) },
   );
 
 export const removeProjectCollaborator = (

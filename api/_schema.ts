@@ -112,7 +112,7 @@ export const projectCollaborators = sqliteTable(
       .references(() => projects.id, { onDelete: "cascade" }),
     email: text("email").notNull(),
     userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
-    role: text("role", { enum: ["editor"] })
+    role: text("role", { enum: ["viewer", "editor"] })
       .notNull()
       .default("editor"),
     invitedBy: text("invited_by")
