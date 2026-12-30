@@ -1,14 +1,24 @@
 // Cloudflare Durable Object entrypoint for Archboard live collaboration.
-// Reuses the runtime-agnostic `ProjectRoom` engine and persists snapshots in DO storage.
+// Enforces authoritative Zanzibar roles with instant ACL push invalidation and SQLite persistence.
+import type { AclSyncEvent } from "../../api/collaboration/acl-sync.js";
+import { decodeAclSyncEvent } from "../../api/collaboration/acl-sync.js";
 import { ProjectRoom } from "../../api/collaboration/project-room.js";
-import type { PersistedRoomState } from "../../api/collaboration/project-room.js";
+import type { PersistedRoomState, RoomRole } from "../../api/collaboration/project-room.js";
 
 const ROOM_STATE_KEY = "room_state";
 const PERSIST_DEBOUNCE_MS = 500;
 
+function parseRoomRole(value: string | null): RoomRole {
+  if (value === "owner" || value === "editor") {
+    return value;
+  }
+  return "viewer";
+}
+
 type CfWebSocket = {
   accept(): void;
   send(data: string): void;
+  close?(code?: number, reason?: string): void;
   addEventListener(type: "message", listener: (event: { data: unknown }) => void): void;
   addEventListener(type: "close" | "error", listener: () => void): void;
 };
@@ -74,15 +84,43 @@ export class ProjectRoomDurableObject {
     return this.storage.put(ROOM_STATE_KEY, this.room.exportState());
   }
 
-  fetch(request: Request): Response {
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+
+    // Internal ACL push invalidation from the Worker right after DB ACL mutations.
+    if (url.pathname === "/internal/acl-sync" && request.method === "POST") {
+      let parsed: unknown;
+      try {
+        parsed = await request.json();
+      } catch {
+        return new Response("Invalid JSON.", { status: 400 });
+      }
+      const decoded = decodeAclSyncEvent(parsed);
+      if (decoded._tag === "None") {
+        return new Response("Invalid ACL sync payload.", { status: 400 });
+      }
+      const event: AclSyncEvent = decoded.value;
+      if (event.kind === "user_role") {
+        this.room.updateUserRole(event.userId, event.role);
+      } else if (event.kind === "revoke_user") {
+        this.room.revokeUser(event.userId);
+      } else if (event.kind === "guest_role") {
+        this.room.updateGuestRole(event.role);
+      } else {
+        this.room.revokeGuests();
+      }
+      return Response.json({ ok: true });
+    }
+
     const upgrade = request.headers.get("Upgrade");
     if (upgrade !== "websocket") {
       return new Response("Expected WebSocket upgrade.", { status: 426 });
     }
-    const url = new URL(request.url);
-    const userId = request.headers.get("x-archboard-user-id") ?? url.searchParams.get("userId") ?? "";
-    const email = request.headers.get("x-archboard-user-email") ?? url.searchParams.get("email") ?? "";
-    const name = request.headers.get("x-archboard-user-name") ?? url.searchParams.get("name") ?? "";
+    const userId = request.headers.get("x-archboard-user-id") ?? "";
+    const email = request.headers.get("x-archboard-user-email") ?? "";
+    const name = request.headers.get("x-archboard-user-name") ?? "";
+    const role = parseRoomRole(request.headers.get("x-archboard-user-role"));
+    const isGuest = request.headers.get("x-archboard-is-guest") === "1";
     if (!userId) {
       return new Response("Unauthorized.", { status: 401 });
     }
@@ -97,7 +135,10 @@ export class ProjectRoomDurableObject {
       server.send(JSON.stringify(message));
     };
 
-    const user = name ? { userId, email, name } : { userId, email };
+    const user = name ? { userId, email, name, role, isGuest } : { userId, email, role, isGuest };
+    const onRevoke = () => {
+      server.close?.(1008, "Access revoked.");
+    };
     const onDisconnect = () => {
       this.room.leave(sessionId);
       if (this.room.size === 0) {
@@ -111,7 +152,7 @@ export class ProjectRoomDurableObject {
 
     server.addEventListener("message", (event) => {
       if (typeof event.data === "string") {
-        this.room.handleRawMessage(sessionId, user, event.data, send);
+        this.room.handleRawMessage(sessionId, user, event.data, send, onRevoke);
       }
     });
     server.addEventListener("close", onDisconnect);

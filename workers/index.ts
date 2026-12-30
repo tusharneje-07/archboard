@@ -10,6 +10,8 @@ import projectShare from "../api/_project-share.js";
 import projects from "../api/_projects.js";
 import viewArchboardDig from "../api/_view-archboard-dig.js";
 import workspaces from "../api/_workspaces.js";
+import type { AclSyncEvent } from "../api/collaboration/acl-sync.js";
+import { isRecord } from "../src/lib/validation.js";
 import { ProjectRoomDurableObject } from "./collaboration/project-room-do.js";
 import { runApiHandler } from "./node-adapter.js";
 import type { ApiHandler } from "./node-adapter.js";
@@ -108,11 +110,61 @@ async function handleCollabWebSocket(request: Request, env: WorkerEnv): Promise<
   const forwardedHeaders = new Headers(request.headers);
   forwardedHeaders.set("x-archboard-user-id", authUser.userId);
   forwardedHeaders.set("x-archboard-user-email", authUser.email);
+  forwardedHeaders.set("x-archboard-user-role", authUser.role);
+  forwardedHeaders.set("x-archboard-is-guest", authUser.isGuest ? "1" : "0");
   if (authUser.name) {
     forwardedHeaders.set("x-archboard-user-name", authUser.name);
   }
   const stub = env.PROJECT_ROOMS.get(env.PROJECT_ROOMS.idFromName(projectId));
   return stub.fetch(new Request(request.url, { headers: forwardedHeaders }));
+}
+
+async function syncCollaboratorAclToRoom(request: Request, response: Response, env: WorkerEnv): Promise<void> {
+  if (!response.ok || (request.method !== "POST" && request.method !== "PATCH" && request.method !== "DELETE")) {
+    return;
+  }
+  try {
+    const rawBody: unknown = await request.json();
+    const rawResult: unknown = await response.json();
+    if (!isRecord(rawBody) || !isRecord(rawResult)) {
+      return;
+    }
+    const projectId = typeof rawBody.projectId === "string" ? rawBody.projectId : "";
+    if (!projectId) {
+      return;
+    }
+    const stub = env.PROJECT_ROOMS.get(env.PROJECT_ROOMS.idFromName(projectId));
+    const notify = (event: AclSyncEvent) =>
+      stub.fetch(
+        new Request("https://archboard.internal/internal/acl-sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(event),
+        }),
+      );
+
+    if (request.method === "POST" && rawBody.action === "link" && isRecord(rawResult.link)) {
+      if (rawResult.link.enabled === false || rawBody.regenerate === true) {
+        await notify({ kind: "revoke_guests" });
+      } else if (rawResult.link.role === "viewer" || rawResult.link.role === "editor") {
+        await notify({ kind: "guest_role", role: rawResult.link.role });
+      }
+      return;
+    }
+    if (request.method === "DELETE" && rawResult.deleted === true && typeof rawResult.revokedUserId === "string") {
+      await notify({ kind: "revoke_user", userId: rawResult.revokedUserId });
+      return;
+    }
+    if (isRecord(rawResult.collaborator)) {
+      const targetUserId = rawResult.collaborator.userId;
+      const targetRole = rawResult.collaborator.role;
+      if (typeof targetUserId === "string" && (targetRole === "viewer" || targetRole === "editor")) {
+        await notify({ kind: "user_role", userId: targetUserId, role: targetRole });
+      }
+    }
+  } catch {
+    // Non-fatal: reconnects always re-check authoritative DB role.
+  }
 }
 
 let mcpHandlerPromise: Promise<(request: Request) => Promise<Response>> | undefined;
@@ -157,7 +209,15 @@ export default {
       if (!selected) {
         return Response.json({ ok: false, error: "API route not found." }, { status: 404 });
       }
-      return runApiHandler(selected, request, `/api/${route}${search}`);
+      const response = await runApiHandler(
+        selected,
+        route === "project-collaborators" ? request.clone() : request,
+        `/api/${route}${search}`,
+      );
+      if (route === "project-collaborators") {
+        await syncCollaboratorAclToRoom(request, response.clone(), env);
+      }
+      return response;
     }
 
     // 4. Public presentation links: /live/presentation/<shareId>

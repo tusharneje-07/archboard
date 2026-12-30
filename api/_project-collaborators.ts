@@ -1,27 +1,43 @@
-import { randomBytes } from "node:crypto";
-
 import { and, asc, eq, sql } from "drizzle-orm";
 import { Effect, Schema } from "effect";
 
-import { normalizeEmail, resolveProjectAccess } from "./_access.js";
+import {
+  bumpProjectAclVersion,
+  canPerform,
+  generateShareToken,
+  normalizeEmail,
+  resolveProjectAccess,
+} from "./_access.js";
+import type { CollaboratorRole } from "./_access.js";
 import { query } from "./_db.js";
 import { devUserEmail, devUserId, isDev } from "./_env.js";
 import type { ApiRequest, ApiResponse } from "./_request-stream.js";
 import { badRequest, decodeMetadata, readBody, runHandler, sendJson } from "./_request-stream.js";
-import { projectCollabLinks, projectCollaborators, projects, users } from "./_schema.js";
+import { projectCollabLinks, projectCollaborators, users } from "./_schema.js";
 import { authenticate } from "./_workos-user.js";
+import { collabRegistry } from "./collaboration/dev-ws-server.js";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const collaboratorRoleSchema = Schema.Literals(["viewer", "editor"]);
 
 const addCollaboratorSchema = Schema.Struct({
   projectId: Schema.NonEmptyString,
   email: Schema.NonEmptyString,
+  role: Schema.optional(collaboratorRoleSchema),
+});
+
+const updateCollaboratorSchema = Schema.Struct({
+  projectId: Schema.NonEmptyString,
+  email: Schema.NonEmptyString,
+  role: collaboratorRoleSchema,
 });
 
 const updateCollabLinkSchema = Schema.Struct({
   action: Schema.Literal("link"),
   projectId: Schema.NonEmptyString,
   enabled: Schema.Boolean,
+  role: Schema.optional(collaboratorRoleSchema),
   regenerate: Schema.optional(Schema.Boolean),
 });
 
@@ -31,6 +47,7 @@ const removeCollaboratorSchema = Schema.Struct({
 });
 
 const decodeAddCollaborator = Schema.decodeUnknownSync(addCollaboratorSchema);
+const decodeUpdateCollaborator = Schema.decodeUnknownSync(updateCollaboratorSchema);
 const decodeUpdateCollabLink = Schema.decodeUnknownSync(updateCollabLinkSchema);
 const decodeRemoveCollaborator = Schema.decodeUnknownSync(removeCollaboratorSchema);
 
@@ -38,19 +55,20 @@ function getAuth(req: ApiRequest) {
   return isDev ? Effect.succeed({ userId: devUserId, email: devUserEmail }) : authenticate(req);
 }
 
-function generateShareToken(): string {
-  return randomBytes(18).toString("base64url");
-}
-
 function collabLinkPath(projectId: string, token: string): string {
   return `/project/${encodeURIComponent(projectId)}?share=${encodeURIComponent(token)}`;
 }
 
-function formatLinkResponse(projectId: string, row: { token: string; enabled: boolean } | undefined) {
+function formatLinkResponse(
+  projectId: string,
+  row: { token: string; enabled: boolean; role: CollaboratorRole } | undefined,
+) {
   const enabled = row?.enabled === true;
   const token = row?.token ?? "";
+  const role: CollaboratorRole = row?.role === "editor" ? "editor" : "viewer";
   return {
     enabled,
+    role,
     token: enabled ? token : "",
     sharePath: enabled && token ? collabLinkPath(projectId, token) : "",
   };
@@ -62,7 +80,7 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
     Effect.gen(function* () {
       res.setHeader("Access-Control-Allow-Origin", "*");
       res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
-      res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
       if (req.method === "OPTIONS") {
         res.statusCode = 204;
         res.end();
@@ -79,7 +97,7 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
           return sendJson(res, 400, { ok: false, error: "projectId is required." });
         }
         const access = yield* resolveProjectAccess(projectId, auth.userId, authEmail);
-        if (!access.found || (!access.isOwner && !access.isCollaborator)) {
+        if (!access.found || !canPerform(access.role, "view")) {
           return sendJson(res, 404, { ok: false, error: "Project not found." });
         }
 
@@ -87,7 +105,11 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
           const row = (yield* query(
             (db) =>
               db
-                .select({ token: projectCollabLinks.token, enabled: projectCollabLinks.enabled })
+                .select({
+                  token: projectCollabLinks.token,
+                  enabled: projectCollabLinks.enabled,
+                  role: projectCollabLinks.role,
+                })
                 .from(projectCollabLinks)
                 .where(eq(projectCollabLinks.projectId, projectId))
                 .limit(1),
@@ -95,7 +117,8 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
           ))[0];
           return sendJson(res, 200, {
             ok: true,
-            canManage: access.isOwner,
+            canManage: canPerform(access.role, "manage"),
+            aclVersion: access.aclVersion,
             link: formatLinkResponse(projectId, row),
           });
         }
@@ -116,12 +139,13 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
         );
         return sendJson(res, 200, {
           ok: true,
-          canManage: access.isOwner,
+          canManage: canPerform(access.role, "manage"),
+          aclVersion: access.aclVersion,
           collaborators: rows,
         });
       }
 
-      if (req.method === "POST") {
+      if (req.method === "POST" || req.method === "PATCH") {
         const raw = yield* readBody(req);
         if (raw.length > 64 * 1024) {
           return sendJson(res, 413, { ok: false, error: "Request payload is too large." });
@@ -131,34 +155,28 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
           catch: badRequest,
         });
 
-        if (parsed.action === "link") {
+        // Share link configuration (owner only, least-privilege default: viewer).
+        if (req.method === "POST" && parsed.action === "link") {
           const input = yield* Effect.try({
             try: () => decodeUpdateCollabLink(parsed),
             catch: badRequest,
           });
-          const project = (yield* query(
-            (db) =>
-              db
-                .select({ id: projects.id })
-                .from(projects)
-                .where(and(eq(projects.id, input.projectId), eq(projects.userId, auth.userId)))
-                .limit(1),
-            "collaborators.verifyLinkOwner",
-          ))[0];
-          if (!project) {
+          const access = yield* resolveProjectAccess(input.projectId, auth.userId, authEmail);
+          if (!access.found || !canPerform(access.role, "manage")) {
             return sendJson(res, 404, { ok: false, error: "Project not found." });
           }
 
           const existing = (yield* query(
             (db) =>
               db
-                .select({ token: projectCollabLinks.token })
+                .select({ token: projectCollabLinks.token, role: projectCollabLinks.role })
                 .from(projectCollabLinks)
                 .where(eq(projectCollabLinks.projectId, input.projectId))
                 .limit(1),
             "collaborators.findLink",
           ))[0];
           const token = !existing || input.regenerate ? generateShareToken() : existing.token;
+          const role: CollaboratorRole = input.role ?? (existing?.role === "editor" ? "editor" : "viewer");
           const now = Date.now();
           yield* query(
             (db) =>
@@ -168,22 +186,72 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
                   projectId: input.projectId,
                   token,
                   enabled: input.enabled,
+                  role,
                   createdBy: auth.userId,
                   updatedAt: now,
                 })
                 .onConflictDoUpdate({
                   target: projectCollabLinks.projectId,
-                  set: { token, enabled: input.enabled, updatedAt: now },
+                  set: { token, enabled: input.enabled, role, updatedAt: now },
                 }),
             "collaborators.upsertLink",
           );
+          const aclVersion = yield* bumpProjectAclVersion(input.projectId);
+          const room = collabRegistry.get(input.projectId);
+          if (room) {
+            if (!input.enabled || input.regenerate) {
+              room.revokeGuests();
+            } else {
+              room.updateGuestRole(role);
+            }
+          }
 
           return sendJson(res, 200, {
             ok: true,
-            link: formatLinkResponse(input.projectId, { token, enabled: input.enabled }),
+            aclVersion,
+            link: formatLinkResponse(input.projectId, { token, enabled: input.enabled, role }),
           });
         }
 
+        // Update an existing collaborator's role (owner only; rejects "owner").
+        if (req.method === "PATCH") {
+          const input = yield* Effect.try({
+            try: () => decodeUpdateCollaborator(parsed),
+            catch: badRequest,
+          });
+          const email = normalizeEmail(input.email);
+          if (!EMAIL_PATTERN.test(email)) {
+            return sendJson(res, 400, { ok: false, error: "Enter a valid email address." });
+          }
+          const access = yield* resolveProjectAccess(input.projectId, auth.userId, authEmail);
+          if (!access.found || !canPerform(access.role, "manage")) {
+            return sendJson(res, 404, { ok: false, error: "Project not found." });
+          }
+          const [updated] = yield* query(
+            (db) =>
+              db
+                .update(projectCollaborators)
+                .set({ role: input.role })
+                .where(and(eq(projectCollaborators.projectId, input.projectId), eq(projectCollaborators.email, email)))
+                .returning({
+                  email: projectCollaborators.email,
+                  userId: projectCollaborators.userId,
+                  role: projectCollaborators.role,
+                  createdAt: projectCollaborators.createdAt,
+                }),
+            "collaborators.updateRole",
+          );
+          if (!updated) {
+            return sendJson(res, 404, { ok: false, error: "Collaborator not found." });
+          }
+          const aclVersion = yield* bumpProjectAclVersion(input.projectId);
+          if (updated.userId) {
+            collabRegistry.get(input.projectId)?.updateUserRole(updated.userId, input.role);
+          }
+          return sendJson(res, 200, { ok: true, aclVersion, collaborator: updated });
+        }
+
+        // Invite collaborator (owner only; default role: editor for backwards compatibility).
         const input = yield* Effect.try({
           try: () => decodeAddCollaborator(parsed),
           catch: badRequest,
@@ -195,16 +263,8 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
         if (authEmail && email === authEmail) {
           return sendJson(res, 400, { ok: false, error: "You already own this project." });
         }
-        const project = (yield* query(
-          (db) =>
-            db
-              .select({ id: projects.id })
-              .from(projects)
-              .where(and(eq(projects.id, input.projectId), eq(projects.userId, auth.userId)))
-              .limit(1),
-          "collaborators.verifyOwner",
-        ))[0];
-        if (!project) {
+        const access = yield* resolveProjectAccess(input.projectId, auth.userId, authEmail);
+        if (!access.found || !canPerform(access.role, "manage")) {
           return sendJson(res, 404, { ok: false, error: "Project not found." });
         }
 
@@ -217,6 +277,7 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
               .limit(1),
           "collaborators.findUserByEmail",
         ))[0];
+        const role: CollaboratorRole = input.role ?? "editor";
         const now = Date.now();
         yield* query(
           (db) =>
@@ -226,7 +287,7 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
                 projectId: input.projectId,
                 email,
                 userId: existingUser?.id ?? null,
-                role: "editor",
+                role,
                 invitedBy: auth.userId,
                 createdAt: now,
               })
@@ -234,18 +295,23 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
                 target: [projectCollaborators.projectId, projectCollaborators.email],
                 set: {
                   userId: existingUser?.id ?? null,
-                  role: "editor",
+                  role,
                 },
               }),
           "collaborators.upsert",
         );
+        const aclVersion = yield* bumpProjectAclVersion(input.projectId);
+        if (existingUser?.id) {
+          collabRegistry.get(input.projectId)?.updateUserRole(existingUser.id, role);
+        }
 
         return sendJson(res, 200, {
           ok: true,
+          aclVersion,
           collaborator: {
             email,
             userId: existingUser?.id ?? null,
-            role: "editor" as const,
+            role,
             createdAt: now,
           },
         });
@@ -266,21 +332,30 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
         }
         const access = yield* resolveProjectAccess(input.projectId, auth.userId, authEmail);
         const isSelfRemoval = access.isCollaborator && Boolean(authEmail) && email === authEmail;
-        if (!access.found || (!access.isOwner && !isSelfRemoval)) {
+        if (!access.found || (!canPerform(access.role, "manage") && !isSelfRemoval)) {
           return sendJson(res, 404, { ok: false, error: "Project not found." });
         }
-        const deleted = yield* query(
+        const [deleted] = yield* query(
           (db) =>
             db
               .delete(projectCollaborators)
               .where(and(eq(projectCollaborators.projectId, input.projectId), eq(projectCollaborators.email, email)))
-              .returning({ email: projectCollaborators.email }),
+              .returning({ email: projectCollaborators.email, userId: projectCollaborators.userId }),
           "collaborators.delete",
         );
-        return sendJson(res, 200, { ok: true, deleted: deleted.length > 0 });
+        const aclVersion = deleted ? yield* bumpProjectAclVersion(input.projectId) : access.aclVersion;
+        if (deleted?.userId) {
+          collabRegistry.get(input.projectId)?.revokeUser(deleted.userId);
+        }
+        return sendJson(res, 200, {
+          ok: true,
+          aclVersion,
+          deleted: Boolean(deleted),
+          revokedUserId: deleted?.userId ?? null,
+        });
       }
 
-      res.setHeader("Allow", "GET, POST, DELETE, OPTIONS");
+      res.setHeader("Allow", "GET, POST, PATCH, DELETE, OPTIONS");
       return sendJson(res, 405, { ok: false, error: "Method not allowed." });
     }).pipe(Effect.withSpan("collaborators.handle")),
   );

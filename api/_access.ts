@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { and, eq, or, sql } from "drizzle-orm";
 import { Effect } from "effect";
@@ -9,21 +9,85 @@ import { isDev, workosApiBaseUrl } from "./_env.js";
 import { projectCollabLinks, projectCollaborators, projects } from "./_schema.js";
 import { resolveWorkOSUserEmail, verifyUser } from "./_workos-user.js";
 
+export type ProjectRole = "owner" | "editor" | "viewer";
+export type CollaboratorRole = "editor" | "viewer";
+export type ProjectPermission = "view" | "edit" | "manage";
+
+/**
+ * Zanzibar-inspired concentric userset rewrite rules:
+ *   owner  = this
+ *   editor = union(this, owner)
+ *   viewer = union(this, editor)
+ *   manage -> owner, edit -> editor, view -> viewer
+ */
+const ROLE_PERMISSIONS: Record<ProjectRole, ReadonlySet<ProjectPermission>> = {
+  owner: new Set<ProjectPermission>(["view", "edit", "manage"]),
+  editor: new Set<ProjectPermission>(["view", "edit"]),
+  viewer: new Set<ProjectPermission>(["view"]),
+};
+
+export function canPerform(role: ProjectRole | null | undefined, permission: ProjectPermission): boolean {
+  if (!role) {
+    return false;
+  }
+  return ROLE_PERMISSIONS[role].has(permission);
+}
+
 export type ProjectAccess =
-  | { readonly found: false; readonly isOwner: false; readonly isCollaborator: false; readonly role: null }
-  | { readonly found: true; readonly isOwner: true; readonly isCollaborator: false; readonly role: "owner" }
-  | { readonly found: true; readonly isOwner: false; readonly isCollaborator: true; readonly role: "editor" }
-  | { readonly found: true; readonly isOwner: false; readonly isCollaborator: false; readonly role: null };
+  | {
+      readonly found: false;
+      readonly isOwner: false;
+      readonly isCollaborator: false;
+      readonly role: null;
+      readonly aclVersion: number;
+    }
+  | {
+      readonly found: true;
+      readonly isOwner: true;
+      readonly isCollaborator: false;
+      readonly role: "owner";
+      readonly aclVersion: number;
+    }
+  | {
+      readonly found: true;
+      readonly isOwner: false;
+      readonly isCollaborator: true;
+      readonly role: CollaboratorRole;
+      readonly aclVersion: number;
+    }
+  | {
+      readonly found: true;
+      readonly isOwner: false;
+      readonly isCollaborator: false;
+      readonly role: null;
+      readonly aclVersion: number;
+    };
+
+export type CollabLinkAccess =
+  | { readonly allowed: true; readonly role: CollaboratorRole; readonly aclVersion: number }
+  | { readonly allowed: false; readonly role: null; readonly aclVersion: number };
 
 export type AuthorizedCollabUser = {
   readonly userId: string;
   readonly email: string;
   readonly name?: string;
   readonly isGuest?: boolean;
+  readonly role: ProjectRole;
+  readonly aclVersion: number;
 };
 
 export function normalizeEmail(email: string | null | undefined): string {
   return email?.trim().toLowerCase() ?? "";
+}
+
+export function generateShareToken(): string {
+  return randomBytes(24).toString("base64url");
+}
+
+function constantTimeTokenMatch(provided: string, expected: string): boolean {
+  const providedDigest = createHash("sha256").update(provided).digest();
+  const expectedDigest = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(providedDigest, expectedDigest);
 }
 
 export function collaboratorMatch(userId: string, email: string) {
@@ -50,7 +114,26 @@ export function backfillCollaboratorUserId(userId: string, email: string) {
   ).pipe(Effect.asVoid);
 }
 
-export function resolveGuestIdentity(clientIp: string): AuthorizedCollabUser {
+/**
+ * Atomically increment the project's monotonic ACL version (Zanzibar zookie).
+ * Must be called on every ACL mutation (invite, role change, removal, share-link update).
+ */
+export function bumpProjectAclVersion(projectId: string) {
+  return query(
+    (db) =>
+      db
+        .update(projects)
+        .set({ aclVersion: sql`${projects.aclVersion} + 1` })
+        .where(eq(projects.id, projectId))
+        .returning({ aclVersion: projects.aclVersion }),
+    "access.bumpAclVersion",
+  ).pipe(
+    Effect.map((rows) => rows[0]?.aclVersion ?? 0),
+    Effect.withSpan("access.bumpAclVersion"),
+  );
+}
+
+export function resolveGuestIdentity(clientIp: string, role: ProjectRole, aclVersion: number): AuthorizedCollabUser {
   const normalized = normalizeIpAddress(clientIp);
   const hash = createHash("sha256").update(normalized).digest("hex").slice(0, 12);
   const userId = `ip-${hash}`;
@@ -59,6 +142,8 @@ export function resolveGuestIdentity(clientIp: string): AuthorizedCollabUser {
     email: "",
     name: cosmosNameForSeed(userId),
     isGuest: true,
+    role,
+    aclVersion,
   };
 }
 
@@ -67,17 +152,23 @@ export function resolveProjectAccess(projectId: string, userId: string, email: s
     const project = (yield* query(
       (db) =>
         db
-          .select({ id: projects.id, userId: projects.userId })
+          .select({ id: projects.id, userId: projects.userId, aclVersion: projects.aclVersion })
           .from(projects)
           .where(eq(projects.id, projectId))
           .limit(1),
       "access.findProject",
     ))[0];
     if (!project) {
-      return { found: false, isOwner: false, isCollaborator: false, role: null } as const;
+      return { found: false, isOwner: false, isCollaborator: false, role: null, aclVersion: 0 } as const;
     }
     if (project.userId === userId) {
-      return { found: true, isOwner: true, isCollaborator: false, role: "owner" } as const;
+      return {
+        found: true,
+        isOwner: true,
+        isCollaborator: false,
+        role: "owner",
+        aclVersion: project.aclVersion,
+      } as const;
     }
     const member = (yield* query(
       (db) =>
@@ -88,44 +179,60 @@ export function resolveProjectAccess(projectId: string, userId: string, email: s
           .limit(1),
       "access.checkCollaborator",
     ))[0];
-    if (member?.role === "editor") {
-      return { found: true, isOwner: false, isCollaborator: true, role: "editor" } as const;
+    if (member?.role === "editor" || member?.role === "viewer") {
+      return {
+        found: true,
+        isOwner: false,
+        isCollaborator: true,
+        role: member.role,
+        aclVersion: project.aclVersion,
+      } as const;
     }
-    return { found: true, isOwner: false, isCollaborator: false, role: null } as const;
+    return {
+      found: true,
+      isOwner: false,
+      isCollaborator: false,
+      role: null,
+      aclVersion: project.aclVersion,
+    } as const;
   }).pipe(Effect.withSpan("access.resolveProjectAccess"));
 }
 
 export function resolveCollabLinkAccess(projectId: string, shareToken: string | null | undefined) {
   const token = shareToken?.trim() ?? "";
   if (!token) {
-    return Effect.succeed(false);
+    return Effect.succeed<CollabLinkAccess>({ allowed: false, role: null, aclVersion: 0 });
   }
   return query(
     (db) =>
       db
-        .select({ projectId: projectCollabLinks.projectId })
+        .select({
+          token: projectCollabLinks.token,
+          role: projectCollabLinks.role,
+          enabled: projectCollabLinks.enabled,
+          aclVersion: projects.aclVersion,
+        })
         .from(projectCollabLinks)
-        .where(
-          and(
-            eq(projectCollabLinks.projectId, projectId),
-            eq(projectCollabLinks.token, token),
-            eq(projectCollabLinks.enabled, true),
-          ),
-        )
+        .innerJoin(projects, eq(projects.id, projectCollabLinks.projectId))
+        .where(eq(projectCollabLinks.projectId, projectId))
         .limit(1),
     "access.checkCollabLink",
   ).pipe(
-    Effect.map((rows) => rows.length > 0),
+    Effect.map((rows): CollabLinkAccess => {
+      const row = rows[0];
+      if (!row || !row.enabled || !constantTimeTokenMatch(token, row.token)) {
+        return { allowed: false, role: null, aclVersion: row?.aclVersion ?? 0 };
+      }
+      const role: CollaboratorRole = row.role === "editor" ? "editor" : "viewer";
+      return { allowed: true, role, aclVersion: row.aclVersion };
+    }),
     Effect.withSpan("access.resolveCollabLinkAccess"),
   );
 }
 
 /**
  * Authorize a collaboration WebSocket upgrade (shared between Node dev server and Cloudflare Worker).
- * Returns:
- * - `AuthorizedCollabUser` when allowed
- * - `null` when authenticated/known but forbidden for this project
- * - fails with `verifyUser` error when unauthenticated without a valid share token
+ * Viewers are allowed to connect for live read-only updates; mutating ops are enforced inside ProjectRoom.
  */
 export function authorizeCollabUser(input: {
   projectId: string;
@@ -136,12 +243,12 @@ export function authorizeCollabUser(input: {
   const { projectId, token, shareToken, clientIp } = input;
   return Effect.gen(function* () {
     if (isDev && !shareToken) {
-      return resolveGuestIdentity(clientIp);
+      return resolveGuestIdentity(clientIp, "owner", 0);
     }
 
     if (shareToken) {
-      const linkAllowed = yield* resolveCollabLinkAccess(projectId, shareToken);
-      if (!linkAllowed) {
+      const link = yield* resolveCollabLinkAccess(projectId, shareToken);
+      if (!link.allowed) {
         return null;
       }
       if (token) {
@@ -154,10 +261,13 @@ export function authorizeCollabUser(input: {
           const email =
             normalizeEmail(maybeVerified.email) ||
             normalizeEmail(yield* resolveWorkOSUserEmail(workosApiBaseUrl, maybeVerified.userId));
-          return { userId: maybeVerified.userId, email };
+          const access = yield* resolveProjectAccess(projectId, maybeVerified.userId, email);
+          // Signed-in user keeps their stronger role if they are already owner/editor.
+          const role: ProjectRole = access.role === "owner" || access.role === "editor" ? access.role : link.role;
+          return { userId: maybeVerified.userId, email, role, aclVersion: link.aclVersion };
         }
       }
-      return resolveGuestIdentity(clientIp);
+      return resolveGuestIdentity(clientIp, link.role, link.aclVersion);
     }
 
     const verified = yield* verifyUser({
@@ -169,9 +279,9 @@ export function authorizeCollabUser(input: {
       normalizeEmail(verified.email) ||
       normalizeEmail(yield* resolveWorkOSUserEmail(workosApiBaseUrl, verified.userId));
     const access = yield* resolveProjectAccess(projectId, verified.userId, email);
-    if (!access.found || (!access.isOwner && !access.isCollaborator)) {
+    if (!access.found || !canPerform(access.role, "view") || !access.role) {
       return null;
     }
-    return { userId: verified.userId, email };
+    return { userId: verified.userId, email, role: access.role, aclVersion: access.aclVersion };
   }).pipe(Effect.withSpan("collab.authorize"));
 }

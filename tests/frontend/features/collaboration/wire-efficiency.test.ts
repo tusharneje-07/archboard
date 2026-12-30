@@ -59,7 +59,7 @@ function joinPeer(
         protocolVersion: COLLAB_PROTOCOL_VERSION,
         user: { ...user, color: collaboratorColor(user.userId) },
       };
-  room.handleRawMessage(sessionId, user, JSON.stringify(basePayload), (msg) => out.push(msg));
+  room.handleRawMessage(sessionId, { ...user, role: "owner" }, JSON.stringify(basePayload), (msg) => out.push(msg));
 }
 
 describe("collaboration wire efficiency", () => {
@@ -119,7 +119,7 @@ describe("collaboration wire efficiency", () => {
 
     room.handleRawMessage(
       "a",
-      { userId: "ua", email: "a@test.com", name: "Alice" },
+      { userId: "ua", email: "a@test.com", name: "Alice", role: "owner" },
       JSON.stringify({
         type: "op",
         opId: "op-a-1",
@@ -130,7 +130,7 @@ describe("collaboration wire efficiency", () => {
     );
     room.handleRawMessage(
       "b",
-      { userId: "ub", email: "b@test.com", name: "Bob" },
+      { userId: "ub", email: "b@test.com", name: "Bob", role: "editor" },
       JSON.stringify({
         type: "op",
         opId: "op-b-1",
@@ -152,7 +152,7 @@ describe("collaboration wire efficiency", () => {
     joinPeer(room, "a", { userId: "ua", email: "a@test.com", name: "Alice" }, out, makeSampleDiagram(3));
     room.handleRawMessage(
       "a",
-      { userId: "ua", email: "a@test.com", name: "Alice" },
+      { userId: "ua", email: "a@test.com", name: "Alice", role: "owner" },
       JSON.stringify({
         type: "op",
         opId: "op-persist-1",

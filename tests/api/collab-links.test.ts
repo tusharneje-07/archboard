@@ -74,11 +74,12 @@ describe("prod collaboration share links", () => {
     expect((await call(projectsHandler, "POST", "/api/projects", projectA)).status).toBe(200);
     expect((await call(projectsHandler, "POST", "/api/projects", projectB)).status).toBe(200);
 
-    // Enable share link for project A only.
+    // Enable editor share link for project A only.
     const enabled = await call(collaboratorsHandler, "POST", "/api/project-collaborators", {
       action: "link",
       projectId: projectA.id,
       enabled: true,
+      role: "editor",
     });
     expect(enabled.status).toBe(200);
     const enabledLink = readLink(enabled.body);

@@ -29,6 +29,13 @@
       "when": 1798400000000,
       "tag": "0003_project_collab_links",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1798500000000,
+      "tag": "0004_project_access_control",
+      "breakpoints": true
     }
   ]
 }

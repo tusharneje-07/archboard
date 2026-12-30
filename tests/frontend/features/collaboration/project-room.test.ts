@@ -16,7 +16,7 @@ describe("collaboration protocol & ProjectRoom", () => {
 
     room.handleRawMessage(
       "session-a",
-      { userId: "user-a", email: "alice@example.com", name: "Alice" },
+      { userId: "user-a", email: "alice@example.com", name: "Alice", role: "owner" },
       JSON.stringify({
         type: "join",
         projectId: "proj-1",
@@ -28,7 +28,7 @@ describe("collaboration protocol & ProjectRoom", () => {
 
     room.handleRawMessage(
       "session-b",
-      { userId: "user-b", email: "bob@example.com", name: "Bob" },
+      { userId: "user-b", email: "bob@example.com", name: "Bob", role: "editor" },
       JSON.stringify({
         type: "join",
         projectId: "proj-1",
@@ -40,7 +40,7 @@ describe("collaboration protocol & ProjectRoom", () => {
 
     room.handleRawMessage(
       "session-a",
-      { userId: "user-a", email: "alice@example.com", name: "Alice" },
+      { userId: "user-a", email: "alice@example.com", name: "Alice", role: "owner" },
       JSON.stringify({
         type: "presence",
         cursor: { x: 240.5, y: 180.25 },
@@ -72,7 +72,7 @@ describe("collaboration protocol & ProjectRoom", () => {
 
     room.handleRawMessage(
       "session-a",
-      { userId: "user-a", email: "alice@example.com", name: "Alice" },
+      { userId: "user-a", email: "alice@example.com", name: "Alice", role: "owner" },
       JSON.stringify({
         type: "join",
         projectId: "proj-2",
@@ -83,7 +83,7 @@ describe("collaboration protocol & ProjectRoom", () => {
     );
     room.handleRawMessage(
       "session-b",
-      { userId: "user-b", email: "bob@example.com", name: "Bob" },
+      { userId: "user-b", email: "bob@example.com", name: "Bob", role: "editor" },
       JSON.stringify({
         type: "join",
         projectId: "proj-2",
@@ -95,13 +95,13 @@ describe("collaboration protocol & ProjectRoom", () => {
 
     room.handleRawMessage(
       "session-a",
-      { userId: "user-a", email: "alice@example.com", name: "Alice" },
+      { userId: "user-a", email: "alice@example.com", name: "Alice", role: "owner" },
       JSON.stringify({ type: "presence", cursor: { x: 120, y: 340 }, selectedNodeIds: [] }),
       () => {},
     );
     room.handleRawMessage(
       "session-a",
-      { userId: "user-a", email: "alice@example.com", name: "Alice" },
+      { userId: "user-a", email: "alice@example.com", name: "Alice", role: "owner" },
       JSON.stringify({ type: "presence", cursor: null, selectedNodeIds: [] }),
       () => {},
     );
@@ -117,7 +117,7 @@ describe("collaboration protocol & ProjectRoom", () => {
     const room = new ProjectRoom("proj-3");
     room.handleRawMessage(
       "session-a",
-      { userId: "user-a", email: "alice@example.com", name: "Alice" },
+      { userId: "user-a", email: "alice@example.com", name: "Alice", role: "owner" },
       JSON.stringify({
         type: "join",
         projectId: "proj-3",

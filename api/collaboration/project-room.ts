@@ -12,6 +12,16 @@ import type {
   ServerMessage,
 } from "../../src/features/collaboration/collaboration-protocol.js";
 
+export type RoomRole = "owner" | "editor" | "viewer";
+
+export type RoomUser = {
+  userId: string;
+  email: string;
+  name?: string;
+  role?: RoomRole;
+  isGuest?: boolean;
+};
+
 export type RoomSend = (message: ServerMessage) => void;
 
 export type PersistedRoomState = {
@@ -22,16 +32,23 @@ export type PersistedRoomState = {
 type RoomSession = {
   sessionId: string;
   userId: string;
+  role: RoomRole;
+  isGuest: boolean;
   send: RoomSend;
   peer: PeerPresence;
+  onRevoke?: (() => void) | undefined;
 };
 
 const MAX_SEEN_OP_IDS = 1000;
 
+function canEdit(role: RoomRole): boolean {
+  return role === "owner" || role === "editor";
+}
+
 /**
  * Runtime-agnostic authoritative collaboration room.
- * Runs identically inside the Vite dev WebSocket middleware, a Node.js server,
- * or a Cloudflare Durable Object with SQLite-backed persistence.
+ * Enforces fail-closed role checks (viewer cannot mutate), supports instant live
+ * role downgrades and session revocations, and persists snapshots for Durable Objects.
  */
 export class ProjectRoom {
   readonly projectId: string;
@@ -74,11 +91,52 @@ export class ProjectRoom {
     this.snapshot = state.snapshot ? sanitizeDiagram(state.snapshot) : null;
   }
 
+  /** Immediately update role for all active sessions matching a userId. */
+  updateUserRole(userId: string, role: RoomRole): void {
+    for (const session of this.sessions.values()) {
+      if (session.userId === userId) {
+        session.role = role;
+      }
+    }
+  }
+
+  /** Immediately update role for all active share-link guest sessions. */
+  updateGuestRole(role: Exclude<RoomRole, "owner">): void {
+    for (const session of this.sessions.values()) {
+      if (session.isGuest) {
+        session.role = role;
+      }
+    }
+  }
+
+  /** Immediately revoke and remove all active sessions matching a userId. */
+  revokeUser(userId: string): void {
+    for (const [sessionId, session] of this.sessions) {
+      if (session.userId === userId) {
+        session.send({ type: "error", message: "Access to this project has been revoked." });
+        this.leave(sessionId);
+        session.onRevoke?.();
+      }
+    }
+  }
+
+  /** Immediately revoke and remove all active share-link guest sessions. */
+  revokeGuests(): void {
+    for (const [sessionId, session] of this.sessions) {
+      if (session.isGuest) {
+        session.send({ type: "error", message: "This share link is no longer active." });
+        this.leave(sessionId);
+        session.onRevoke?.();
+      }
+    }
+  }
+
   handleRawMessage(
     sessionId: string,
-    authenticatedUser: { userId: string; email: string; name?: string },
+    authenticatedUser: RoomUser,
     raw: string,
     send: RoomSend,
+    onRevoke?: () => void,
   ): void {
     let parsed: unknown;
     try {
@@ -92,14 +150,15 @@ export class ProjectRoom {
       send({ type: "error", message: "Invalid collaboration message." });
       return;
     }
-    this.handleMessage(sessionId, authenticatedUser, decoded.value, send);
+    this.handleMessage(sessionId, authenticatedUser, decoded.value, send, onRevoke);
   }
 
   handleMessage(
     sessionId: string,
-    authenticatedUser: { userId: string; email: string; name?: string },
+    authenticatedUser: RoomUser,
     message: ClientMessage,
     send: RoomSend,
+    onRevoke?: () => void,
   ): void {
     if (message.type === "ping") {
       send({ type: "pong" });
@@ -111,7 +170,9 @@ export class ProjectRoom {
         send({ type: "error", message: "Unsupported collaboration protocol version." });
         return;
       }
-      if (!this.snapshot && message.initialDiagram) {
+      // Fail-closed: default to viewer (read-only) if caller omits role.
+      const role: RoomRole = authenticatedUser.role ?? "viewer";
+      if (!this.snapshot && message.initialDiagram && canEdit(role)) {
         this.snapshot = sanitizeDiagram(message.initialDiagram);
         this.onStateChange?.();
       }
@@ -129,7 +190,15 @@ export class ProjectRoom {
         cursor: null,
         selectedNodeIds: [],
       };
-      this.sessions.set(sessionId, { sessionId, userId: authenticatedUser.userId, send, peer });
+      this.sessions.set(sessionId, {
+        sessionId,
+        userId: authenticatedUser.userId,
+        role,
+        isGuest: authenticatedUser.isGuest === true,
+        send,
+        peer,
+        onRevoke,
+      });
 
       const otherPeers: Array<PeerPresence> = [];
       for (const [id, session] of this.sessions) {
@@ -169,7 +238,13 @@ export class ProjectRoom {
       return;
     }
 
-    // Operation message: deduplicate by opId, advance authoritative revision, apply, ack, broadcast.
+    // Operation message: require authoritative edit permission (never trust client role).
+    if (!canEdit(session.role)) {
+      send({ type: "error", message: "Edit access is required to modify this project." });
+      return;
+    }
+
+    // Deduplicate by opId, advance authoritative revision, apply, ack, broadcast.
     if (this.seenOpIds.has(message.opId)) {
       send({ type: "ack", opId: message.opId, revision: this.revision });
       return;
@@ -227,6 +302,10 @@ export class RoomRegistry {
     const created = new ProjectRoom(projectId);
     this.rooms.set(projectId, created);
     return created;
+  }
+
+  get(projectId: string): ProjectRoom | undefined {
+    return this.rooms.get(projectId);
   }
 
   deleteIfEmpty(projectId: string): void {

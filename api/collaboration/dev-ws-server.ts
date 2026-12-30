@@ -12,7 +12,7 @@ import { RoomRegistry } from "./project-room.js";
 
 const COLLAB_WS_PATH = "/api/collab/ws";
 
-const registry = new RoomRegistry();
+export const collabRegistry = new RoomRegistry();
 
 function readHeaderString(header: string | Array<string> | undefined): string {
   if (typeof header === "string") {
@@ -44,7 +44,7 @@ export function extractClientIp(req: {
 }
 
 export function resolveDevIdentity(ip: string) {
-  const guest = resolveGuestIdentity(ip);
+  const guest = resolveGuestIdentity(ip, "owner", 0);
   return { userId: guest.userId, email: guest.email, name: guest.name ?? "" };
 }
 
@@ -85,26 +85,29 @@ export function attachCollaborationWebSocket(httpServer: UpgradeableServer) {
             }
             wss.handleUpgrade(req, socket, head, (ws: WebSocket) => {
               const sessionId = randomUUID();
-              const room = registry.getOrCreate(projectId);
+              const room = collabRegistry.getOrCreate(projectId);
               const send = (message: unknown) => {
                 if (ws.readyState === ws.OPEN) {
                   ws.send(JSON.stringify(message));
                 }
               };
+              const onRevoke = () => {
+                ws.close(1008, "Access revoked.");
+              };
 
               ws.on("message", (data) => {
                 const raw = typeof data === "string" ? data : Buffer.isBuffer(data) ? data.toString("utf8") : "";
                 if (raw) {
-                  room.handleRawMessage(sessionId, authUser, raw, send);
+                  room.handleRawMessage(sessionId, authUser, raw, send, onRevoke);
                 }
               });
               ws.on("close", () => {
                 room.leave(sessionId);
-                registry.deleteIfEmpty(projectId);
+                collabRegistry.deleteIfEmpty(projectId);
               });
               ws.on("error", () => {
                 room.leave(sessionId);
-                registry.deleteIfEmpty(projectId);
+                collabRegistry.deleteIfEmpty(projectId);
               });
             });
           },

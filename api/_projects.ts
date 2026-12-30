@@ -7,11 +7,13 @@ import { remoteProjectSchema } from "../src/lib/projectContract.js";
 import type { RemoteProject } from "../src/lib/projectContract.js";
 import {
   backfillCollaboratorUserId,
+  canPerform,
   collaboratorMatch,
   normalizeEmail,
   resolveCollabLinkAccess,
   resolveProjectAccess,
 } from "./_access.js";
+import type { ProjectRole } from "./_access.js";
 import { projectCount, query } from "./_db.js";
 import { devUserEmail, devUserId, isDev } from "./_env.js";
 import type { ApiRequest, ApiResponse } from "./_request-stream.js";
@@ -28,7 +30,7 @@ const PROJECT_NOT_FOUND = { ok: false, error: "Project not found." };
 
 function rowToProject(
   row: typeof projects.$inferSelect,
-  extras?: { sharedRole?: "owner" | "editor"; ownerEmail?: string | null },
+  extras?: { sharedRole?: ProjectRole; ownerEmail?: string | null },
 ): RemoteProject {
   const base = {
     id: row.id,
@@ -39,6 +41,7 @@ function rowToProject(
     nodeCount: row.nodeCount,
     compression: { codec: "deflate" as const, data: row.compressionData, originalSize: row.compressionOriginalSize },
     workspaceId: row.workspaceId,
+    aclVersion: row.aclVersion,
   };
   if (extras?.sharedRole && extras.ownerEmail !== undefined) {
     return { ...base, sharedRole: extras.sharedRole, ownerEmail: extras.ownerEmail };
@@ -50,6 +53,15 @@ function rowToProject(
     return { ...base, ownerEmail: extras.ownerEmail };
   }
   return base;
+}
+
+function readAclVersionHeader(req: ApiRequest): number | null {
+  const raw = header(req, "x-archboard-acl-version")?.trim();
+  if (!raw || !/^\d+$/.test(raw)) {
+    return null;
+  }
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
 function listProjects(userId: string) {
@@ -123,7 +135,7 @@ function getAccessibleProject(projectId: string, userId: string, email: string) 
   }).pipe(Effect.withSpan("projects.getAccessible"));
 }
 
-function getProjectById(projectId: string) {
+function getProjectById(projectId: string, role: ProjectRole) {
   return query(
     (db) =>
       db
@@ -136,7 +148,7 @@ function getProjectById(projectId: string) {
   ).pipe(
     Effect.map((rows) => {
       const row = rows[0];
-      return row ? rowToProject(row.project, { sharedRole: "editor", ownerEmail: row.ownerEmail ?? null }) : null;
+      return row ? rowToProject(row.project, { sharedRole: role, ownerEmail: row.ownerEmail ?? null }) : null;
     }),
     Effect.withSpan("projects.getById"),
   );
@@ -162,7 +174,10 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
       }
 
       res.setHeader("Access-Control-Allow-Origin", "*");
-      res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Archboard-Share-Token");
+      res.setHeader(
+        "Access-Control-Allow-Headers",
+        "Authorization, Content-Type, X-Archboard-Share-Token, X-Archboard-Acl-Version",
+      );
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
       if (req.method === "OPTIONS") {
         res.statusCode = 204;
@@ -172,21 +187,22 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
 
       const shareToken = readShareToken(req, requestUrl);
       const requestedProjectId = requestUrl.searchParams.get("projectId")?.trim() ?? "";
+      const clientAclVersion = readAclVersionHeader(req);
 
       // Share-link guest read (works in both dev and production, strictly scoped to one project).
       if (req.method === "GET" && shareToken && requestedProjectId) {
-        const linkAllowed = yield* resolveCollabLinkAccess(requestedProjectId, shareToken);
-        if (!linkAllowed) {
+        const link = yield* resolveCollabLinkAccess(requestedProjectId, shareToken);
+        if (!link.allowed || !canPerform(link.role, "view")) {
           return sendJson(res, 404, PROJECT_NOT_FOUND);
         }
-        const project = yield* getProjectById(requestedProjectId);
+        const project = yield* getProjectById(requestedProjectId, link.role);
         if (!project) {
           return sendJson(res, 404, PROJECT_NOT_FOUND);
         }
         return sendJson(res, 200, { ok: true, project });
       }
 
-      // Share-link guest save (strictly scoped to the project matching the enabled token).
+      // Share-link guest save (strictly requires an enabled editor link token).
       if (req.method === "POST" && shareToken) {
         const raw = yield* readBody(req);
         if (raw.length > 6 * 1024 * 1024) {
@@ -196,9 +212,16 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
           try: () => decodeProject(JSON.parse(raw.toString("utf8"))),
           catch: badRequest,
         });
-        const linkAllowed = yield* resolveCollabLinkAccess(source.id, shareToken);
-        if (!linkAllowed) {
-          return sendJson(res, 403, { ok: false, error: "Share link is invalid or disabled." });
+        const link = yield* resolveCollabLinkAccess(source.id, shareToken);
+        if (!link.allowed || !canPerform(link.role, "edit")) {
+          return sendJson(res, 403, { ok: false, error: "Edit access via share link is required." });
+        }
+        if (clientAclVersion !== null && clientAclVersion < link.aclVersion) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: "Project access settings changed. Reload before saving.",
+            aclVersion: link.aclVersion,
+          });
         }
         if (Buffer.byteLength(source.compression.data, "utf8") > 5 * 1024 * 1024) {
           return yield* new RequestError({ status: 400, message: "Compressed project exceeds 5 MB." });
@@ -228,7 +251,10 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
               .where(eq(projects.id, source.id)),
           "projects.saveByShareLink",
         );
-        return sendJson(res, 200, { ok: true, project: { ...source, updatedAt: savedAt } });
+        return sendJson(res, 200, {
+          ok: true,
+          project: { ...source, updatedAt: savedAt, aclVersion: link.aclVersion },
+        });
       }
 
       const auth = isDev ? { userId: devUserId, email: devUserEmail } : yield* authenticate(req);
@@ -294,8 +320,16 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
         };
         const authEmail = normalizeEmail(auth.email);
         const access = yield* resolveProjectAccess(project.id, auth.userId, authEmail);
-        if (access.found && !access.isOwner && !access.isCollaborator) {
+        if (access.found && !canPerform(access.role, "edit")) {
           return sendJson(res, 404, PROJECT_NOT_FOUND);
+        }
+        // Zanzibar zookie check: reject stale saves written against an older ACL snapshot.
+        if (access.found && clientAclVersion !== null && clientAclVersion < access.aclVersion) {
+          return sendJson(res, 409, {
+            ok: false,
+            error: "Project access settings changed. Reload before saving.",
+            aclVersion: access.aclVersion,
+          });
         }
         if (access.found && access.isCollaborator) {
           const existing = (yield* query(
@@ -318,13 +352,16 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
                   compressionOriginalSize: project.compression.originalSize,
                 })
                 .where(eq(projects.id, project.id))
-                .returning({ id: projects.id }),
+                .returning({ id: projects.id, aclVersion: projects.aclVersion }),
             "projects.saveCollaborator",
           );
           if (updated.length === 0) {
             return sendJson(res, 404, PROJECT_NOT_FOUND);
           }
-          return sendJson(res, 200, { ok: true, project: { ...project, updatedAt: savedAt } });
+          return sendJson(res, 200, {
+            ok: true,
+            project: { ...project, updatedAt: savedAt, aclVersion: updated[0]?.aclVersion ?? access.aclVersion },
+          });
         }
 
         const existing = access.found
@@ -375,13 +412,16 @@ export default function handler(req: ApiRequest, res: ApiResponse) {
                 },
                 setWhere: sql`${projects.userId} = ${auth.userId}`,
               })
-              .returning({ id: projects.id }),
+              .returning({ id: projects.id, aclVersion: projects.aclVersion }),
           "projects.save",
         );
         if (saved.length === 0) {
           return sendJson(res, 404, PROJECT_NOT_FOUND);
         }
-        return sendJson(res, 200, { ok: true, project: { ...project, updatedAt: savedAt } });
+        return sendJson(res, 200, {
+          ok: true,
+          project: { ...project, updatedAt: savedAt, aclVersion: saved[0]?.aclVersion ?? 0 },
+        });
       }
 
       if (req.method === "DELETE") {
