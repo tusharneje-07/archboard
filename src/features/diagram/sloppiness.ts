@@ -129,6 +129,59 @@ export function buildSloppyPolylinePaths({
   return [buildPass(createRng(seed)), buildPass(createRng(seed ^ 0x9e_37_79_b9))];
 }
 
+export function buildSloppyBezierPaths({
+  id,
+  points,
+  sloppiness,
+}: {
+  id: string;
+  points:
+    | readonly [{ x: number; y: number }, { x: number; y: number }, { x: number; y: number }]
+    | readonly [{ x: number; y: number }, { x: number; y: number }, { x: number; y: number }, { x: number; y: number }];
+  sloppiness: 1 | 2;
+}): [string, string] {
+  const roughness = sloppiness === 2 ? 2 : 1;
+  const bowing = sloppiness === 2 ? 2 : 1;
+  const firstPoint = points[0];
+  const lastPoint = points.at(-1);
+  if (!firstPoint || !lastPoint) {
+    return ["", ""];
+  }
+  const length = Math.hypot(lastPoint.x - firstPoint.x, lastPoint.y - firstPoint.y);
+  const offset = Math.min(length * 0.04, roughness * 1.65);
+  const nx = length > 0 ? -(lastPoint.y - firstPoint.y) / length : 0;
+  const ny = length > 0 ? (lastPoint.x - firstPoint.x) / length : 0;
+  const maxBow = Math.min(length * 0.05, Math.max(1.2, (bowing * roughness * length) / 180));
+  const seed = hashSeed(`${id}:bezier:${sloppiness}`);
+  const buildPass = (rng: () => number) => {
+    const adjusted = points.map((point, index) => {
+      const endpoint = index === 0 || index === points.length - 1;
+      const bow = endpoint ? 0 : jitter(rng, maxBow);
+      return {
+        x: point.x + jitter(rng, offset * (endpoint ? 1 : 0.6)) + nx * bow,
+        y: point.y + jitter(rng, offset * (endpoint ? 1 : 0.6)) + ny * bow,
+      };
+    });
+    const start = adjusted[0];
+    const end = adjusted.at(-1);
+    if (!start || !end) {
+      return "";
+    }
+    if (adjusted.length === 3) {
+      const control = adjusted[1];
+      return control
+        ? `M ${round(start.x)} ${round(start.y)} Q ${round(control.x)} ${round(control.y)} ${round(end.x)} ${round(end.y)}`
+        : "";
+    }
+    const controlOne = adjusted[1];
+    const controlTwo = adjusted[2];
+    return controlOne && controlTwo
+      ? `M ${round(start.x)} ${round(start.y)} C ${round(controlOne.x)} ${round(controlOne.y)} ${round(controlTwo.x)} ${round(controlTwo.y)} ${round(end.x)} ${round(end.y)}`
+      : "";
+  };
+  return [buildPass(createRng(seed)), buildPass(createRng(seed ^ 0x9e_37_79_b9))];
+}
+
 function buildRoundedRectPath(
   width: number,
   height: number,

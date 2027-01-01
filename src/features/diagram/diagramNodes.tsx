@@ -42,7 +42,12 @@ import { LabelShapeArtwork } from "./LabelShapeArtwork";
 import { DEFAULT_LABEL_APPEARANCE, labelSurfaceStyle, labelTextStyle } from "./labelShapes";
 import { lineConnectorData } from "./lineData";
 import { ShapeBottomActions, ShapeQuickToolbar, SloppinessQuickControl } from "./ShapeQuickToolbar";
-import { buildSloppyPolylinePaths, buildSloppyShapePaths, supportsSloppiness } from "./sloppiness";
+import {
+  buildSloppyBezierPaths,
+  buildSloppyPolylinePaths,
+  buildSloppyShapePaths,
+  supportsSloppiness,
+} from "./sloppiness";
 import { recolorSvg, svgDataUrl } from "./svgColors";
 import type { ConnectionSide, EdgeData, NodeData, ShapeKind } from "./types";
 
@@ -560,6 +565,7 @@ export const ShapeNode = memo(function ShapeNode({
           ),
         };
   const nodeSloppiness = data.sloppiness ?? 0;
+  const sloppyLineCurve = data.kind === "line" ? lineCurve(data, freehandWidth, freehandHeight) : null;
   const sloppyPaths =
     nodeSloppiness > 0 && data.kind !== "line" && supportsSloppiness(data.kind)
       ? buildSloppyShapePaths({
@@ -572,12 +578,10 @@ export const ShapeNode = memo(function ShapeNode({
         })
       : null;
   const sloppyLinePaths =
-    nodeSloppiness > 0 && data.kind === "line"
-      ? buildSloppyPolylinePaths({
+    nodeSloppiness > 0 && sloppyLineCurve
+      ? buildSloppyBezierPaths({
           id,
-          points: Array.from({ length: 17 }, (_, index) =>
-            lineCurvePoint(data, freehandWidth, freehandHeight, index / 16),
-          ),
+          points: [sloppyLineCurve.start, sloppyLineCurve.control, sloppyLineCurve.end],
           sloppiness: nodeSloppiness === 2 ? 2 : 1,
         })
       : null;
@@ -1244,11 +1248,17 @@ export const SmartEdge = memo(function SmartEdge({
         : `M ${lineSource.x} ${lineSource.y} L ${lineTarget.x} ${lineTarget.y}`;
   const sloppyPaths =
     data?.sloppiness && data.sloppiness > 0
-      ? buildSloppyPolylinePaths({
-          id,
-          points: routePoints,
-          sloppiness: data.sloppiness === 2 ? 2 : 1,
-        })
+      ? data.route === "free" && !explicitWaypoints
+        ? buildSloppyBezierPaths({
+            id,
+            points: [lineSource, controlOne, controlTwo, lineTarget],
+            sloppiness: data.sloppiness === 2 ? 2 : 1,
+          })
+        : buildSloppyPolylinePaths({
+            id,
+            points: routePoints,
+            sloppiness: data.sloppiness === 2 ? 2 : 1,
+          })
       : null;
   const segments = routePoints.slice(1).map((end, index) => {
     const start = routePoints[index] ?? lineSource;
