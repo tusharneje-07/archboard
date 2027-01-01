@@ -112,21 +112,50 @@ export function buildSloppyPolylinePaths({
   points: ReadonlyArray<{ x: number; y: number }>;
   sloppiness: 1 | 2;
 }): [string, string] {
-  const roughness = sloppiness === 2 ? 2 : 1;
-  const bowing = sloppiness === 2 ? 2 : 1;
+  const roughness = sloppiness === 2 ? 1.4 : 0.7;
   const seed = hashSeed(`${id}:line:${sloppiness}`);
-  const buildPass = (rng: () => number) => {
-    const parts: Array<string> = [];
-    for (let index = 0; index < points.length - 1; index += 1) {
-      const start = points[index];
-      const end = points[index + 1];
-      if (start && end) {
-        parts.push(roughLineSegment(start.x, start.y, end.x, end.y, roughness, bowing, rng, index === 0));
+  const buildPass = (rng: () => number, passScale: number) => {
+    if (points.length < 2) {
+      return "";
+    }
+    const maxOffset = roughness * passScale;
+    const vertices = points.map((point, index) => {
+      const endpoint = index === 0 || index === points.length - 1;
+      const offset = endpoint ? maxOffset * 0.25 : maxOffset;
+      return {
+        x: point.x + jitter(rng, offset),
+        y: point.y + jitter(rng, offset),
+      };
+    });
+    const first = vertices[0];
+    if (!first) {
+      return "";
+    }
+    const parts: Array<string> = [`M ${round(first.x)} ${round(first.y)}`];
+    for (let index = 0; index < vertices.length - 1; index += 1) {
+      const start = vertices[index];
+      const end = vertices[index + 1];
+      if (!start || !end) {
+        continue;
       }
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const length = Math.hypot(dx, dy);
+      if (length < 0.01) {
+        continue;
+      }
+      const nx = -dy / length;
+      const ny = dx / length;
+      const midT = 0.45 + rng() * 0.1;
+      const maxBow = Math.min(length * 0.025, maxOffset * 1.4);
+      const bow = jitter(rng, maxBow);
+      const cx = start.x + dx * midT + nx * bow;
+      const cy = start.y + dy * midT + ny * bow;
+      parts.push(`Q ${round(cx)} ${round(cy)} ${round(end.x)} ${round(end.y)}`);
     }
     return parts.join(" ");
   };
-  return [buildPass(createRng(seed)), buildPass(createRng(seed ^ 0x9e_37_79_b9))];
+  return [buildPass(createRng(seed), 1), buildPass(createRng(seed ^ 0x9e_37_79_b9), 0.7)];
 }
 
 export function buildSloppyBezierPaths({
@@ -140,26 +169,26 @@ export function buildSloppyBezierPaths({
     | readonly [{ x: number; y: number }, { x: number; y: number }, { x: number; y: number }, { x: number; y: number }];
   sloppiness: 1 | 2;
 }): [string, string] {
-  const roughness = sloppiness === 2 ? 2 : 1;
-  const bowing = sloppiness === 2 ? 2 : 1;
+  const roughness = sloppiness === 2 ? 1.4 : 0.7;
   const firstPoint = points[0];
   const lastPoint = points.at(-1);
   if (!firstPoint || !lastPoint) {
     return ["", ""];
   }
   const length = Math.hypot(lastPoint.x - firstPoint.x, lastPoint.y - firstPoint.y);
-  const offset = Math.min(length * 0.04, roughness * 1.65);
   const nx = length > 0 ? -(lastPoint.y - firstPoint.y) / length : 0;
   const ny = length > 0 ? (lastPoint.x - firstPoint.x) / length : 0;
-  const maxBow = Math.min(length * 0.05, Math.max(1.2, (bowing * roughness * length) / 180));
+  const maxBow = Math.min(length * 0.02, roughness * 2.2);
   const seed = hashSeed(`${id}:bezier:${sloppiness}`);
-  const buildPass = (rng: () => number) => {
+  const buildPass = (rng: () => number, passScale: number) => {
+    const endpointJitter = roughness * 0.25 * passScale;
+    const controlJitter = roughness * 0.8 * passScale;
     const adjusted = points.map((point, index) => {
       const endpoint = index === 0 || index === points.length - 1;
-      const bow = endpoint ? 0 : jitter(rng, maxBow);
+      const bow = endpoint ? 0 : jitter(rng, maxBow * passScale);
       return {
-        x: point.x + jitter(rng, offset * (endpoint ? 1 : 0.6)) + nx * bow,
-        y: point.y + jitter(rng, offset * (endpoint ? 1 : 0.6)) + ny * bow,
+        x: point.x + jitter(rng, endpoint ? endpointJitter : controlJitter) + nx * bow,
+        y: point.y + jitter(rng, endpoint ? endpointJitter : controlJitter) + ny * bow,
       };
     });
     const start = adjusted[0];
@@ -179,7 +208,7 @@ export function buildSloppyBezierPaths({
       ? `M ${round(start.x)} ${round(start.y)} C ${round(controlOne.x)} ${round(controlOne.y)} ${round(controlTwo.x)} ${round(controlTwo.y)} ${round(end.x)} ${round(end.y)}`
       : "";
   };
-  return [buildPass(createRng(seed)), buildPass(createRng(seed ^ 0x9e_37_79_b9))];
+  return [buildPass(createRng(seed), 1), buildPass(createRng(seed ^ 0x9e_37_79_b9), 0.7)];
 }
 
 function buildRoundedRectPath(
