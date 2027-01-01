@@ -15,7 +15,8 @@ export function supportsSloppiness(kind: ShapeKind): boolean {
     kind === "ellipse" ||
     kind === "diamond" ||
     kind === "container" ||
-    kind === "image"
+    kind === "image" ||
+    kind === "line"
   );
 }
 
@@ -100,6 +101,32 @@ function buildRoughPolygon(
     parts.push(roughLineSegment(start.x, start.y, end.x, end.y, roughness, bowing, rng, index === 0));
   }
   return parts.join(" ");
+}
+
+export function buildSloppyPolylinePaths({
+  id,
+  points,
+  sloppiness,
+}: {
+  id: string;
+  points: ReadonlyArray<{ x: number; y: number }>;
+  sloppiness: 1 | 2;
+}): [string, string] {
+  const roughness = sloppiness === 2 ? 2 : 1;
+  const bowing = sloppiness === 2 ? 2 : 1;
+  const seed = hashSeed(`${id}:line:${sloppiness}`);
+  const buildPass = (rng: () => number) => {
+    const parts: Array<string> = [];
+    for (let index = 0; index < points.length - 1; index += 1) {
+      const start = points[index];
+      const end = points[index + 1];
+      if (start && end) {
+        parts.push(roughLineSegment(start.x, start.y, end.x, end.y, roughness, bowing, rng, index === 0));
+      }
+    }
+    return parts.join(" ");
+  };
+  return [buildPass(createRng(seed)), buildPass(createRng(seed ^ 0x9e_37_79_b9))];
 }
 
 function buildRoundedRectPath(

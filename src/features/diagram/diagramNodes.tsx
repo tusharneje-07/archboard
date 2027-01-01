@@ -42,7 +42,7 @@ import { LabelShapeArtwork } from "./LabelShapeArtwork";
 import { DEFAULT_LABEL_APPEARANCE, labelSurfaceStyle, labelTextStyle } from "./labelShapes";
 import { lineConnectorData } from "./lineData";
 import { ShapeBottomActions, ShapeQuickToolbar } from "./ShapeQuickToolbar";
-import { buildSloppyShapePaths, supportsSloppiness } from "./sloppiness";
+import { buildSloppyPolylinePaths, buildSloppyShapePaths, supportsSloppiness } from "./sloppiness";
 import { recolorSvg, svgDataUrl } from "./svgColors";
 import type { ConnectionSide, EdgeData, NodeData, ShapeKind } from "./types";
 
@@ -560,13 +560,23 @@ export const ShapeNode = memo(function ShapeNode({
         };
   const nodeSloppiness = data.sloppiness ?? 0;
   const sloppyPaths =
-    nodeSloppiness > 0 && supportsSloppiness(data.kind)
+    nodeSloppiness > 0 && data.kind !== "line" && supportsSloppiness(data.kind)
       ? buildSloppyShapePaths({
           id,
           kind: data.kind,
           width: freehandWidth,
           height: freehandHeight,
           radius: data.radius,
+          sloppiness: nodeSloppiness === 2 ? 2 : 1,
+        })
+      : null;
+  const sloppyLinePaths =
+    nodeSloppiness > 0 && data.kind === "line"
+      ? buildSloppyPolylinePaths({
+          id,
+          points: Array.from({ length: 17 }, (_, index) =>
+            lineCurvePoint(data, freehandWidth, freehandHeight, index / 16),
+          ),
           sloppiness: nodeSloppiness === 2 ? 2 : 1,
         })
       : null;
@@ -791,6 +801,8 @@ export const ShapeNode = memo(function ShapeNode({
           {(() => {
             const curve = lineCurve(data, lineWidth, lineHeight);
             const markerId = `line-arrow-${id}`;
+            const curvePath = `M ${curve.start.x} ${curve.start.y} Q ${curve.control.x} ${curve.control.y} ${curve.end.x} ${curve.end.y}`;
+            const strokePaths = sloppyLinePaths ?? [curvePath];
             return (
               <svg
                 className="pointer-events-auto absolute inset-0 h-full w-full overflow-visible"
@@ -820,17 +832,22 @@ export const ShapeNode = memo(function ShapeNode({
                     <path d="M 0 0 L 10 5 L 0 10 z" fill={lineStroke} />
                   </marker>
                 </defs>
-                <path
-                  d={`M ${curve.start.x} ${curve.start.y} Q ${curve.control.x} ${curve.control.y} ${curve.end.x} ${curve.end.y}`}
-                  fill="none"
-                  stroke={lineStroke}
-                  strokeWidth={data.lineWidth ?? 1.5}
-                  strokeDasharray={data.lineDashed ? `${data.lineDash ?? 6} ${data.lineGap ?? 5}` : undefined}
-                  strokeLinecap="round"
-                  markerEnd={data.lineArrow !== "none" ? `url(#${markerId})` : undefined}
-                  markerStart={data.lineArrow === "double" ? `url(#${markerId}-start)` : undefined}
-                  pointerEvents="none"
-                />
+                {strokePaths.map((path, passIndex) => (
+                  <path
+                    key={passIndex}
+                    d={path}
+                    fill="none"
+                    stroke={lineStroke}
+                    strokeWidth={(data.lineWidth ?? 1.5) * (sloppyLinePaths && passIndex === 1 ? 0.85 : 1)}
+                    strokeOpacity={sloppyLinePaths && passIndex === 1 ? 0.82 : 1}
+                    strokeDasharray={data.lineDashed ? `${data.lineDash ?? 6} ${data.lineGap ?? 5}` : undefined}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    markerEnd={data.lineArrow !== "none" ? `url(#${markerId})` : undefined}
+                    markerStart={data.lineArrow === "double" ? `url(#${markerId}-start)` : undefined}
+                    pointerEvents="none"
+                  />
+                ))}
                 <path
                   d={`M ${curve.start.x} ${curve.start.y} Q ${curve.control.x} ${curve.control.y} ${curve.end.x} ${curve.end.y}`}
                   fill="none"
@@ -1195,6 +1212,14 @@ export const SmartEdge = memo(function SmartEdge({
       : data?.route === "free"
         ? `M ${lineSource.x} ${lineSource.y} C ${controlOne.x} ${controlOne.y}, ${controlTwo.x} ${controlTwo.y}, ${lineTarget.x} ${lineTarget.y}`
         : `M ${lineSource.x} ${lineSource.y} L ${lineTarget.x} ${lineTarget.y}`;
+  const sloppyPaths =
+    data?.sloppiness && data.sloppiness > 0
+      ? buildSloppyPolylinePaths({
+          id,
+          points: routePoints,
+          sloppiness: data.sloppiness === 2 ? 2 : 1,
+        })
+      : null;
   const segments = routePoints.slice(1).map((end, index) => {
     const start = routePoints[index] ?? lineSource;
     return { start, end, length: Math.hypot(end.x - start.x, end.y - start.y) };
@@ -1229,15 +1254,32 @@ export const SmartEdge = memo(function SmartEdge({
         : 0;
   return (
     <>
-      <BaseEdge
-        id={id}
-        path={path}
-        style={{
-          stroke,
-          strokeWidth: data?.width,
-          strokeDasharray: data?.dashed ? `${data.dash} ${data.gap}` : undefined,
-        }}
-      />
+      {sloppyPaths ? (
+        sloppyPaths.map((sloppyPath, passIndex) => (
+          <path
+            key={passIndex}
+            d={sloppyPath}
+            fill="none"
+            stroke={stroke}
+            strokeWidth={(data?.width ?? 1) * (passIndex === 0 ? 1 : 0.85)}
+            strokeOpacity={passIndex === 0 ? 1 : 0.82}
+            strokeDasharray={data?.dashed ? `${data.dash} ${data.gap}` : undefined}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            pointerEvents="none"
+          />
+        ))
+      ) : (
+        <BaseEdge
+          id={id}
+          path={path}
+          style={{
+            stroke,
+            strokeWidth: data?.width,
+            strokeDasharray: data?.dashed ? `${data.dash} ${data.gap}` : undefined,
+          }}
+        />
+      )}
       <path
         d={path}
         fill="none"

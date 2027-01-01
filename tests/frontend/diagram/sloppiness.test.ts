@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildSloppyShapePaths, supportsSloppiness } from "../../../src/features/diagram/sloppiness";
+import {
+  buildSloppyPolylinePaths,
+  buildSloppyShapePaths,
+  supportsSloppiness,
+} from "../../../src/features/diagram/sloppiness";
 
 describe("sloppiness", () => {
-  it("supports sloppiness for image and standard shapes, not lines or freehand", () => {
+  it("supports sloppiness for lines, images, and standard shapes, not freehand", () => {
     expect(supportsSloppiness("rectangle")).toBe(true);
     expect(supportsSloppiness("rounded")).toBe(true);
     expect(supportsSloppiness("ellipse")).toBe(true);
@@ -11,8 +15,23 @@ describe("sloppiness", () => {
     expect(supportsSloppiness("container")).toBe(true);
     expect(supportsSloppiness("image")).toBe(true);
     expect(supportsSloppiness("text")).toBe(false);
-    expect(supportsSloppiness("line")).toBe(false);
+    expect(supportsSloppiness("line")).toBe(true);
     expect(supportsSloppiness("freehand")).toBe(false);
+  });
+
+  it("builds deterministic double-pass paths for line strokes", () => {
+    const points = [
+      { x: 0, y: 10 },
+      { x: 50, y: 20 },
+      { x: 100, y: 10 },
+    ];
+    const first = buildSloppyPolylinePaths({ id: "line-1", points, sloppiness: 1 });
+    const second = buildSloppyPolylinePaths({ id: "line-1", points, sloppiness: 1 });
+
+    expect(first).toEqual(second);
+    expect(first).toHaveLength(2);
+    expect(first[0]).toContain("M ");
+    expect(first[0]).not.toBe(first[1]);
   });
 
   it("builds deterministic double-pass paths for image shapes", () => {
