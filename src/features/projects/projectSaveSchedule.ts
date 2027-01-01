@@ -1,7 +1,11 @@
 export const PROJECT_SAVE_IDLE_MS = 2500;
+export const LOCAL_PROJECT_SAVE_IDLE_MS = 500;
 
 /** Debounce cloud saves until editing pauses, coalescing bursts into one trailing upload. */
-export function createProjectSaveSchedule<T>(publish: (snapshot: T, keepalive: boolean) => void) {
+export function createProjectSaveSchedule<T>(
+  publish: (snapshot: T, keepalive: boolean) => void,
+  idleMs = PROJECT_SAVE_IDLE_MS,
+) {
   let latest: T | undefined;
   let flushed: T | undefined;
   let pending = false;
@@ -38,7 +42,7 @@ export function createProjectSaveSchedule<T>(publish: (snapshot: T, keepalive: b
         if (pending) {
           flush();
         }
-      }, PROJECT_SAVE_IDLE_MS);
+      }, idleMs);
     },
     flush,
     flushPending() {

@@ -41,8 +41,13 @@ import { ImageUploadArea } from "./ImageUploadArea";
 import { LabelShapeArtwork } from "./LabelShapeArtwork";
 import { DEFAULT_LABEL_APPEARANCE, labelSurfaceStyle, labelTextStyle } from "./labelShapes";
 import { lineConnectorData } from "./lineData";
-import { ShapeBottomActions, ShapeQuickToolbar } from "./ShapeQuickToolbar";
-import { buildSloppyShapePaths, supportsSloppiness } from "./sloppiness";
+import { ShapeBottomActions, ShapeQuickToolbar, SloppinessQuickControl } from "./ShapeQuickToolbar";
+import {
+  buildSloppyBezierPaths,
+  buildSloppyPolylinePaths,
+  buildSloppyShapePaths,
+  supportsSloppiness,
+} from "./sloppiness";
 import { recolorSvg, svgDataUrl } from "./svgColors";
 import type { ConnectionSide, EdgeData, NodeData, ShapeKind } from "./types";
 
@@ -331,6 +336,7 @@ export const ShapeNode = memo(function ShapeNode({
   const freehandPoints = data.freehandPoints ?? [];
   const freehandWidth = Math.max(1, width ?? data.width ?? 100);
   const freehandHeight = Math.max(1, height ?? data.height ?? 100);
+  const compactImageUpload = freehandWidth < 220 || freehandHeight < 160;
   const freehandOpacity =
     data.borderOpacity !== undefined
       ? Math.max(0, Math.min(100, data.borderOpacity)) / 100
@@ -559,14 +565,23 @@ export const ShapeNode = memo(function ShapeNode({
           ),
         };
   const nodeSloppiness = data.sloppiness ?? 0;
+  const sloppyLineCurve = data.kind === "line" ? lineCurve(data, freehandWidth, freehandHeight) : null;
   const sloppyPaths =
-    nodeSloppiness > 0 && supportsSloppiness(data.kind)
+    nodeSloppiness > 0 && data.kind !== "line" && supportsSloppiness(data.kind)
       ? buildSloppyShapePaths({
           id,
           kind: data.kind,
           width: freehandWidth,
           height: freehandHeight,
           radius: data.radius,
+          sloppiness: nodeSloppiness === 2 ? 2 : 1,
+        })
+      : null;
+  const sloppyLinePaths =
+    nodeSloppiness > 0 && sloppyLineCurve
+      ? buildSloppyBezierPaths({
+          id,
+          points: [sloppyLineCurve.start, sloppyLineCurve.control, sloppyLineCurve.end],
           sloppiness: nodeSloppiness === 2 ? 2 : 1,
         })
       : null;
@@ -791,6 +806,8 @@ export const ShapeNode = memo(function ShapeNode({
           {(() => {
             const curve = lineCurve(data, lineWidth, lineHeight);
             const markerId = `line-arrow-${id}`;
+            const curvePath = `M ${curve.start.x} ${curve.start.y} Q ${curve.control.x} ${curve.control.y} ${curve.end.x} ${curve.end.y}`;
+            const strokePaths = sloppyLinePaths ?? [curvePath];
             return (
               <svg
                 className="pointer-events-auto absolute inset-0 h-full w-full overflow-visible"
@@ -820,17 +837,22 @@ export const ShapeNode = memo(function ShapeNode({
                     <path d="M 0 0 L 10 5 L 0 10 z" fill={lineStroke} />
                   </marker>
                 </defs>
-                <path
-                  d={`M ${curve.start.x} ${curve.start.y} Q ${curve.control.x} ${curve.control.y} ${curve.end.x} ${curve.end.y}`}
-                  fill="none"
-                  stroke={lineStroke}
-                  strokeWidth={data.lineWidth ?? 1.5}
-                  strokeDasharray={data.lineDashed ? `${data.lineDash ?? 6} ${data.lineGap ?? 5}` : undefined}
-                  strokeLinecap="round"
-                  markerEnd={data.lineArrow !== "none" ? `url(#${markerId})` : undefined}
-                  markerStart={data.lineArrow === "double" ? `url(#${markerId}-start)` : undefined}
-                  pointerEvents="none"
-                />
+                {strokePaths.map((path, passIndex) => (
+                  <path
+                    key={passIndex}
+                    d={path}
+                    fill="none"
+                    stroke={lineStroke}
+                    strokeWidth={(data.lineWidth ?? 1.5) * (sloppyLinePaths && passIndex === 1 ? 0.85 : 1)}
+                    strokeOpacity={sloppyLinePaths && passIndex === 1 ? 0.82 : 1}
+                    strokeDasharray={data.lineDashed ? `${data.lineDash ?? 6} ${data.lineGap ?? 5}` : undefined}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    markerEnd={data.lineArrow !== "none" ? `url(#${markerId})` : undefined}
+                    markerStart={data.lineArrow === "double" ? `url(#${markerId}-start)` : undefined}
+                    pointerEvents="none"
+                  />
+                ))}
                 <path
                   d={`M ${curve.start.x} ${curve.start.y} Q ${curve.control.x} ${curve.control.y} ${curve.end.x} ${curve.end.y}`}
                   fill="none"
@@ -968,7 +990,7 @@ export const ShapeNode = memo(function ShapeNode({
       )}
       {data.kind === "image" && (Boolean(imageUrl) || !data.label.trim()) && (
         <div
-          className={`image-media relative [min-height:0] [min-width:0] [&_img]:block [&_img]:h-full [&_img]:w-full [&_img]:select-none overflow-hidden${imageDragActive ? " is-drag-active" : ""}`}
+          className={`image-media relative [min-height:0] [min-width:0] [&_img]:block [&_img]:h-full [&_img]:w-full [&_img]:select-none overflow-hidden${imageDragActive ? " is-drag-active shadow-[inset_0_0_0_3px_rgb(49_149_166_/_18%)]" : ""}${compactImageUpload && !imageUrl ? " grid place-items-center" : ""}`}
           style={{
             flex: `0 0 ${data.imageSize ?? 100}%`,
             width: imageCentered ? `${data.imageSize ?? 100}%` : undefined,
@@ -996,7 +1018,11 @@ export const ShapeNode = memo(function ShapeNode({
               No Image is Uploaded
             </span>
           ) : (
-            <ImageUploadArea error={imageUploadError} onUpload={(file) => void uploadImageFile(file)} />
+            <ImageUploadArea
+              compact={compactImageUpload}
+              error={imageUploadError}
+              onUpload={(file) => void uploadImageFile(file)}
+            />
           )}
           {imageDragActive && imageUrl && (
             <div
@@ -1034,6 +1060,18 @@ export const ShapeNode = memo(function ShapeNode({
           />
           <ShapeBottomActions onDuplicate={duplicateShape} onDelete={deleteShape} />
         </>
+      )}
+      {selected && isSingleSelected && data.kind === "line" && theme !== "export" && (
+        <div
+          className="nodrag nopan nowheel absolute bottom-[calc(100%+10px)] left-0 z-30 [.canvas-stage.exporting_&]:hidden"
+          role="toolbar"
+          aria-label="Quick line styles"
+        >
+          <SloppinessQuickControl
+            value={data.sloppiness ?? 0}
+            onChange={(sloppiness) => updateNodeData({ sloppiness })}
+          />
+        </div>
       )}
       {selected && data.kind !== "line" && (
         <>
@@ -1111,7 +1149,9 @@ export const SmartEdge = memo(function SmartEdge({
   sourcePosition,
   targetPosition,
   data,
+  selected,
 }: EdgeProps<Edge<EdgeData>>) {
+  const reactFlow = useReactFlow<Node<NodeData>, Edge<EdgeData>>();
   const theme = useRenderedTheme();
   const canvasColor = theme === "dark" ? "#171d20" : "#f7fafb";
   const stroke =
@@ -1135,6 +1175,17 @@ export const SmartEdge = memo(function SmartEdge({
     labelFill,
     labelBorder,
     labelColor: labelText,
+  };
+  const updateSloppiness = (sloppiness: NonNullable<EdgeData["sloppiness"]>) => {
+    const nodes = reactFlow.getNodes();
+    const edges = reactFlow
+      .getEdges()
+      .map((edge) =>
+        edge.id === id ? { ...edge, data: { ...required(edge.data, "Missing edge data"), sloppiness } } : edge,
+      );
+    useDiagram.getState().snapshot();
+    reactFlow.setEdges(edges);
+    useDiagram.getState().setDiagram(nodes, edges);
   };
 
   const sourceOutward = outward(sourcePosition);
@@ -1195,6 +1246,20 @@ export const SmartEdge = memo(function SmartEdge({
       : data?.route === "free"
         ? `M ${lineSource.x} ${lineSource.y} C ${controlOne.x} ${controlOne.y}, ${controlTwo.x} ${controlTwo.y}, ${lineTarget.x} ${lineTarget.y}`
         : `M ${lineSource.x} ${lineSource.y} L ${lineTarget.x} ${lineTarget.y}`;
+  const sloppyPaths =
+    data?.sloppiness && data.sloppiness > 0
+      ? data.route === "free" && !explicitWaypoints
+        ? buildSloppyBezierPaths({
+            id,
+            points: [lineSource, controlOne, controlTwo, lineTarget],
+            sloppiness: data.sloppiness === 2 ? 2 : 1,
+          })
+        : buildSloppyPolylinePaths({
+            id,
+            points: routePoints,
+            sloppiness: data.sloppiness === 2 ? 2 : 1,
+          })
+      : null;
   const segments = routePoints.slice(1).map((end, index) => {
     const start = routePoints[index] ?? lineSource;
     return { start, end, length: Math.hypot(end.x - start.x, end.y - start.y) };
@@ -1229,15 +1294,32 @@ export const SmartEdge = memo(function SmartEdge({
         : 0;
   return (
     <>
-      <BaseEdge
-        id={id}
-        path={path}
-        style={{
-          stroke,
-          strokeWidth: data?.width,
-          strokeDasharray: data?.dashed ? `${data.dash} ${data.gap}` : undefined,
-        }}
-      />
+      {sloppyPaths ? (
+        sloppyPaths.map((sloppyPath, passIndex) => (
+          <path
+            key={passIndex}
+            d={sloppyPath}
+            fill="none"
+            stroke={stroke}
+            strokeWidth={(data?.width ?? 1) * (passIndex === 0 ? 1 : 0.85)}
+            strokeOpacity={passIndex === 0 ? 1 : 0.82}
+            strokeDasharray={data?.dashed ? `${data.dash} ${data.gap}` : undefined}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            pointerEvents="none"
+          />
+        ))
+      ) : (
+        <BaseEdge
+          id={id}
+          path={path}
+          style={{
+            stroke,
+            strokeWidth: data?.width,
+            strokeDasharray: data?.dashed ? `${data.dash} ${data.gap}` : undefined,
+          }}
+        />
+      )}
       <path
         d={path}
         fill="none"
@@ -1245,6 +1327,21 @@ export const SmartEdge = memo(function SmartEdge({
         strokeWidth={16}
         className="edge-hit-area [pointer-events:stroke]"
       />
+      {selected && theme !== "export" && (
+        <EdgeLabelRenderer>
+          <div
+            className="nodrag nopan nowheel absolute z-[1001] [.canvas-stage.exporting_&]:hidden"
+            style={{
+              transform: `translate(-50%, -50%) translate(${labelX}px,${labelY - 30}px)`,
+              pointerEvents: "all",
+            }}
+            role="toolbar"
+            aria-label="Quick connector styles"
+          >
+            <SloppinessQuickControl value={data?.sloppiness ?? 0} onChange={updateSloppiness} />
+          </div>
+        </EdgeLabelRenderer>
+      )}
       {data?.arrow !== "none" && (
         <polygon
           className="[pointer-events:none]"

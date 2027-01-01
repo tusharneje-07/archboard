@@ -5,6 +5,7 @@ export function lineConnectorData(data: NodeData): EdgeData {
   const result: EdgeData = {
     route: data.lineRoute ?? "straight",
     arrow: data.lineArrow ?? "single",
+    sloppiness: data.sloppiness,
     stroke: data.lineStroke ?? "#27576B",
     width: data.lineWidth ?? 1.5,
     dashed: data.lineDashed ?? false,
@@ -55,6 +56,9 @@ export function lineConnectorData(data: NodeData): EdgeData {
 
 export function lineNodePatch(patch: Partial<EdgeData>): Partial<NodeData> {
   const result: Partial<NodeData> = {};
+  if (patch.sloppiness !== undefined) {
+    result.sloppiness = patch.sloppiness;
+  }
   if (patch.route) {
     result.lineRoute = patch.route;
   }

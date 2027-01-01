@@ -133,7 +133,7 @@ function nearestFontSizePreset(size: number): number {
   return closest;
 }
 
-type OpenMenu = "shape" | "theme" | "font" | "sloppiness" | null;
+type OpenMenu = "shape" | "theme" | "font" | null;
 
 function stopEventPropagation(event: { stopPropagation: () => void }) {
   event.stopPropagation();
@@ -141,6 +141,88 @@ function stopEventPropagation(event: { stopPropagation: () => void }) {
 
 function iconButtonClass(active: boolean) {
   return `grid size-7 place-items-center rounded-(--ui-radius) border bg-(--surface-panel) text-(--text-secondary) hover:border-(--control-border-hover) hover:text-(--text-primary) ${active ? "border-ui-teal-540 bg-ui-teal-150 text-ui-teal-880 dark:border-ui-teal-810 dark:bg-ui-teal-950 dark:text-ui-teal-480" : "border-(--border-subtle)"}`;
+}
+
+export function SloppinessQuickControl({
+  value,
+  onChange,
+}: {
+  value: Sloppiness;
+  onChange: (value: Sloppiness) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const handlePointerDown = (event: MouseEvent) => {
+      if (isDomNode(event.target) && !rootRef.current?.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div
+      ref={rootRef}
+      className="relative"
+      onPointerDown={stopEventPropagation}
+      onMouseDown={stopEventPropagation}
+      onClick={stopEventPropagation}
+      onDoubleClick={stopEventPropagation}
+    >
+      <button
+        type="button"
+        title="Sloppiness"
+        aria-label="Sloppiness"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={iconButtonClass(open)}
+      >
+        <SloppinessIcon value={value} />
+      </button>
+      {open && (
+        <div
+          className="absolute bottom-[calc(100%+6px)] left-0 z-40 flex items-center gap-1 rounded-(--ui-radius) border border-(--border-subtle) bg-(--surface-panel) p-1"
+          role="group"
+          aria-label="Sloppiness presets"
+        >
+          {SLOPPINESS_OPTIONS.map(({ value: option, label }) => {
+            const active = value === option;
+            return (
+              <button
+                key={option}
+                type="button"
+                aria-label={label}
+                aria-pressed={active}
+                title={label}
+                onClick={() => {
+                  onChange(option);
+                  setOpen(false);
+                }}
+                className={`grid size-8 place-items-center rounded-[7px] border ${active ? "border-ui-teal-540 bg-ui-teal-150 text-ui-teal-880 dark:border-ui-teal-810 dark:bg-ui-teal-950 dark:text-ui-teal-480" : "border-(--control-border) bg-(--surface-control) text-(--text-secondary) hover:text-(--text-primary)"}`}
+              >
+                <SloppinessIcon value={option} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function ShapeQuickToolbar({
@@ -159,7 +241,6 @@ export function ShapeQuickToolbar({
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const currentSloppiness: Sloppiness = data.sloppiness ?? 0;
   const activeFontSize = nearestFontSizePreset(data.fontSize);
   const canStyle = supportsSloppiness(data.kind);
 
@@ -319,45 +400,13 @@ export function ShapeQuickToolbar({
       </div>
 
       {canStyle && (
-        <div className="relative">
-          <button
-            type="button"
-            title="Sloppiness"
-            aria-label="Sloppiness"
-            aria-expanded={openMenu === "sloppiness"}
-            onClick={() => setOpenMenu(openMenu === "sloppiness" ? null : "sloppiness")}
-            className={iconButtonClass(openMenu === "sloppiness")}
-          >
-            <SloppinessIcon value={currentSloppiness} />
-          </button>
-          {openMenu === "sloppiness" && (
-            <div
-              className="absolute bottom-[calc(100%+6px)] left-0 z-40 flex items-center gap-1 rounded-(--ui-radius) border border-(--border-subtle) bg-(--surface-panel) p-1"
-              role="group"
-              aria-label="Sloppiness presets"
-            >
-              {SLOPPINESS_OPTIONS.map(({ value, label }) => {
-                const active = currentSloppiness === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-label={label}
-                    aria-pressed={active}
-                    title={label}
-                    onClick={() => {
-                      onUpdate({ sloppiness: value });
-                      setOpenMenu(null);
-                    }}
-                    className={`grid size-8 place-items-center rounded-[7px] border ${active ? "border-ui-teal-540 bg-ui-teal-150 text-ui-teal-880 dark:border-ui-teal-810 dark:bg-ui-teal-950 dark:text-ui-teal-480" : "border-(--control-border) bg-(--surface-control) text-(--text-secondary) hover:text-(--text-primary)"}`}
-                  >
-                    <SloppinessIcon value={value} />
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <SloppinessQuickControl
+          value={data.sloppiness ?? 0}
+          onChange={(sloppiness) => {
+            onUpdate({ sloppiness });
+            setOpenMenu(null);
+          }}
+        />
       )}
 
       {data.kind === "image" && onChangeImage && (

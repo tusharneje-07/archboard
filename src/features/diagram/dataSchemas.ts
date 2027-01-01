@@ -118,6 +118,7 @@ const waypoint = extensibleStruct({ x: Schema.Finite, y: Schema.Finite });
 export const edgeDataSchema = extensibleStruct({
   route: Schema.Literals(["straight", "orthogonal", "free"]),
   arrow: Schema.Literals(["none", "single", "double"]),
+  sloppiness: Schema.optional(Schema.Literals([0, 1, 2])),
   stroke: Schema.String,
   width: Schema.Finite,
   dashed: Schema.Boolean,

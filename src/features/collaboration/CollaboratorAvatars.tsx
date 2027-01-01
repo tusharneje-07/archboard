@@ -1,8 +1,16 @@
 import type { PeerPresence } from "./collaboration-protocol";
 import type { CollabConnectionStatus } from "./useCollaboration";
 
-export function CollaboratorAvatars({ peers, status }: { peers: Array<PeerPresence>; status: CollabConnectionStatus }) {
-  if (peers.length === 0 && status !== "connected") {
+export function CollaboratorAvatars({
+  peers,
+  status,
+  liveShareEnabled,
+}: {
+  peers: Array<PeerPresence>;
+  status: CollabConnectionStatus;
+  liveShareEnabled: boolean;
+}) {
+  if (peers.length === 0 && (!liveShareEnabled || status !== "connected")) {
     return null;
   }
 
@@ -12,7 +20,7 @@ export function CollaboratorAvatars({ peers, status }: { peers: Array<PeerPresen
       title={
         peers.length > 0
           ? `${peers.length} collaborator${peers.length === 1 ? "" : "s"} online`
-          : "Live collaboration connected"
+          : "Live sharing connected"
       }
     >
       {peers.length > 0 && (
@@ -37,10 +45,10 @@ export function CollaboratorAvatars({ peers, status }: { peers: Array<PeerPresen
           )}
         </div>
       )}
-      {status === "connected" && (
+      {liveShareEnabled && status === "connected" && (
         <span
           className="inline-block size-2 rounded-full bg-emerald-500 shadow-[0_0_0_2px_rgba(16,185,129,0.2)]"
-          aria-label="Live sync connected"
+          aria-label="Live sharing connected"
         />
       )}
     </div>

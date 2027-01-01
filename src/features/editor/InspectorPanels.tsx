@@ -46,6 +46,8 @@ import { layerShapeIcons } from "../diagram/diagramShapes";
 import { IMAGE_UPLOAD_PLACEHOLDER_URL, isOption, useInitialFocus } from "../diagram/editorModel";
 import { readImageUpload } from "../diagram/imageUpload";
 import { DEFAULT_LABEL_APPEARANCE } from "../diagram/labelShapes";
+import { SloppinessIcon } from "../diagram/ShapeQuickToolbar";
+import { SLOPPINESS_OPTIONS } from "../diagram/sloppiness";
 import { readSvgColors, readSvgDataUrl, recolorSvg, svgDataUrl } from "../diagram/svgColors";
 import type { EdgeData, NodeData } from "../diagram/types";
 import { indexDiagramLayers, visibleLayerOrder } from "./diagramLayers";
@@ -1475,6 +1477,25 @@ export const ConnectorPanel = memo(function ConnectorPanel({
       <EditorHint>
         Supports line breaks and sanitized HTML such as &lt;strong&gt;, &lt;em&gt;, lists, links and inline formatting.
       </EditorHint>
+      <SectionLabel>Sloppiness</SectionLabel>
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Line and connector sloppiness">
+        {SLOPPINESS_OPTIONS.map(({ value, label }) => {
+          const active = (data.sloppiness ?? 0) === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              title={label}
+              aria-label={label}
+              aria-pressed={active}
+              onClick={() => update({ sloppiness: value })}
+              className={`grid h-10 place-items-center rounded-(--ui-radius) border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--control-border-hover) ${active ? "border-ui-teal-540 bg-ui-teal-150 text-ui-teal-880 dark:border-ui-teal-810 dark:bg-ui-teal-950 dark:text-ui-teal-480" : "border-(--control-border) bg-(--surface-control) text-(--text-secondary) hover:border-(--control-border-hover) hover:text-(--text-primary)"}`}
+            >
+              <SloppinessIcon value={value} />
+            </button>
+          );
+        })}
+      </div>
       <SectionLabel>Typography</SectionLabel>
       <TypographyPicker
         fontFamily={data.labelFontFamily ?? "Google Sans"}
