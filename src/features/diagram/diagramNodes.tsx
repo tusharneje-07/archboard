@@ -41,7 +41,7 @@ import { ImageUploadArea } from "./ImageUploadArea";
 import { LabelShapeArtwork } from "./LabelShapeArtwork";
 import { DEFAULT_LABEL_APPEARANCE, labelSurfaceStyle, labelTextStyle } from "./labelShapes";
 import { lineConnectorData } from "./lineData";
-import { ShapeBottomActions, ShapeQuickToolbar } from "./ShapeQuickToolbar";
+import { ShapeBottomActions, ShapeQuickToolbar, SloppinessQuickControl } from "./ShapeQuickToolbar";
 import { buildSloppyPolylinePaths, buildSloppyShapePaths, supportsSloppiness } from "./sloppiness";
 import { recolorSvg, svgDataUrl } from "./svgColors";
 import type { ConnectionSide, EdgeData, NodeData, ShapeKind } from "./types";
@@ -1052,6 +1052,18 @@ export const ShapeNode = memo(function ShapeNode({
           <ShapeBottomActions onDuplicate={duplicateShape} onDelete={deleteShape} />
         </>
       )}
+      {selected && isSingleSelected && data.kind === "line" && theme !== "export" && (
+        <div
+          className="nodrag nopan nowheel absolute bottom-[calc(100%+10px)] left-0 z-30 [.canvas-stage.exporting_&]:hidden"
+          role="toolbar"
+          aria-label="Quick line styles"
+        >
+          <SloppinessQuickControl
+            value={data.sloppiness ?? 0}
+            onChange={(sloppiness) => updateNodeData({ sloppiness })}
+          />
+        </div>
+      )}
       {selected && data.kind !== "line" && (
         <>
           {RESIZE_LINE_POSITIONS.map((position) => (
@@ -1128,7 +1140,9 @@ export const SmartEdge = memo(function SmartEdge({
   sourcePosition,
   targetPosition,
   data,
+  selected,
 }: EdgeProps<Edge<EdgeData>>) {
+  const reactFlow = useReactFlow<Node<NodeData>, Edge<EdgeData>>();
   const theme = useRenderedTheme();
   const canvasColor = theme === "dark" ? "#171d20" : "#f7fafb";
   const stroke =
@@ -1152,6 +1166,17 @@ export const SmartEdge = memo(function SmartEdge({
     labelFill,
     labelBorder,
     labelColor: labelText,
+  };
+  const updateSloppiness = (sloppiness: NonNullable<EdgeData["sloppiness"]>) => {
+    const nodes = reactFlow.getNodes();
+    const edges = reactFlow
+      .getEdges()
+      .map((edge) =>
+        edge.id === id ? { ...edge, data: { ...required(edge.data, "Missing edge data"), sloppiness } } : edge,
+      );
+    useDiagram.getState().snapshot();
+    reactFlow.setEdges(edges);
+    useDiagram.getState().setDiagram(nodes, edges);
   };
 
   const sourceOutward = outward(sourcePosition);
@@ -1287,6 +1312,21 @@ export const SmartEdge = memo(function SmartEdge({
         strokeWidth={16}
         className="edge-hit-area [pointer-events:stroke]"
       />
+      {selected && theme !== "export" && (
+        <EdgeLabelRenderer>
+          <div
+            className="nodrag nopan nowheel absolute z-[1001] [.canvas-stage.exporting_&]:hidden"
+            style={{
+              transform: `translate(-50%, -50%) translate(${labelX}px,${labelY - 30}px)`,
+              pointerEvents: "all",
+            }}
+            role="toolbar"
+            aria-label="Quick connector styles"
+          >
+            <SloppinessQuickControl value={data?.sloppiness ?? 0} onChange={updateSloppiness} />
+          </div>
+        </EdgeLabelRenderer>
+      )}
       {data?.arrow !== "none" && (
         <polygon
           className="[pointer-events:none]"
