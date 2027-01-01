@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { createProjectSaveSchedule, PROJECT_SAVE_IDLE_MS } from "../../../../src/features/projects/projectSaveSchedule";
+import {
+  createProjectSaveSchedule,
+  LOCAL_PROJECT_SAVE_IDLE_MS,
+  PROJECT_SAVE_IDLE_MS,
+} from "../../../../src/features/projects/projectSaveSchedule";
 import { observeProjectSyncLifecycle } from "../../../../src/features/projects/projectSyncLifecycle";
 
 type VisibilityState = { visibilityState: DocumentVisibilityState };
@@ -54,6 +58,22 @@ describe("debounced cloud project saves", () => {
     expect(schedule.flushPending()).toBe(true);
     expect(publish.mock.calls).toEqual([[2, false]]);
     expect(schedule.flushPending()).toBe(false);
+    schedule.close();
+  });
+});
+
+describe("debounced local development project saves", () => {
+  it("coalesces frequent edits and writes promptly after the editing pause", async () => {
+    vi.useFakeTimers();
+    const publish = vi.fn();
+    const schedule = createProjectSaveSchedule<number>(publish, LOCAL_PROJECT_SAVE_IDLE_MS);
+    schedule.submit(1);
+    await vi.advanceTimersByTimeAsync(200);
+    schedule.submit(2);
+    await vi.advanceTimersByTimeAsync(LOCAL_PROJECT_SAVE_IDLE_MS - 1);
+    expect(publish).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(publish.mock.calls).toEqual([[2, false]]);
     schedule.close();
   });
 });

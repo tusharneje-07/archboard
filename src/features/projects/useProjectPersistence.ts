@@ -8,7 +8,7 @@ import { logger } from "@/lib/logger";
 
 import { createLatestProjectSave } from "./latestProjectSave";
 import type { ProjectSave } from "./latestProjectSave";
-import { createProjectSaveSchedule } from "./projectSaveSchedule";
+import { createProjectSaveSchedule, LOCAL_PROJECT_SAVE_IDLE_MS } from "./projectSaveSchedule";
 import { saveActiveDiagram } from "./projectStorage";
 import { observeProjectSyncLifecycle } from "./projectSyncLifecycle";
 import type { ProjectSyncStatus } from "./projectSyncRetry";
@@ -72,19 +72,22 @@ export function useProjectPersistence(options: PersistenceOptions) {
       },
     );
     let cached: { edit: DiagramEdit; project: Project } | undefined;
-    const schedule = createProjectSaveSchedule<DiagramEdit>((edit, keepalive) => {
-      const project = cached?.edit === edit ? cached.project : persistDiagram(edit);
-      if (!project) {
-        session.storageFailed();
-        return;
-      }
-      cached = { edit, project };
-      if (keepalive) {
-        session.flushKeepalive(project);
-      } else {
-        session.submit(project);
-      }
-    });
+    const schedule = createProjectSaveSchedule<DiagramEdit>(
+      (edit, keepalive) => {
+        const project = cached?.edit === edit ? cached.project : persistDiagram(edit);
+        if (!project) {
+          session.storageFailed();
+          return;
+        }
+        cached = { edit, project };
+        if (keepalive) {
+          session.flushKeepalive(project);
+        } else {
+          session.submit(project);
+        }
+      },
+      localDatabase ? LOCAL_PROJECT_SAVE_IDLE_MS : undefined,
+    );
     worker.current = session;
     scheduler.current = schedule;
     const flushLocal = () => {
@@ -146,11 +149,7 @@ export function useProjectPersistence(options: PersistenceOptions) {
       return;
     }
     worker.current?.markDirty();
-    if (localDatabase) {
-      worker.current?.submit(project);
-    } else {
-      scheduler.current?.submit(edit);
-    }
+    scheduler.current?.submit(edit);
   }, [nodes, edges, referenceImage, projectId, setDiagram, syncProjectToRemote, localDatabase, skipNextCloudSaveRef]);
   return status;
 }

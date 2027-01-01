@@ -3260,7 +3260,13 @@ export function Editor({
             copyImageState={{ busy: copyPngBusy, copied: copyPngDone }}
             exportBusy={exportBusy}
           />
-          {collaborationEnabled && <CollaboratorAvatars peers={collabPeers} status={collabStatus} />}
+          {collaborationEnabled && (
+            <CollaboratorAvatars
+              peers={collabPeers}
+              status={collabStatus}
+              liveShareEnabled={liveShareEnabled && !liveShareLoading}
+            />
+          )}
         </div>
         <div
           className={`pointer-events-none absolute top-0 bottom-0 left-0 z-[28] [margin-block:auto] h-[min(700px,_calc(100dvh_-_160px))] [--left-panel-motion-duration:260ms] [--left-panel-motion-easing:cubic-bezier(0.22,_1,_0.36,_1)] [transition:width_var(--left-panel-motion-duration)_var(--left-panel-motion-easing)] motion-reduce:[transition-delay:0ms] motion-reduce:[transition-duration:0.01ms] max-[700px]:top-14 max-[700px]:bottom-2 max-[700px]:m-0 max-[700px]:h-auto max-[700px]:w-[min(320px,_calc(100vw_-_40px))]! max-[700px]:[&:has(.left-panel:not(.is-collapsed))]:z-[54] left-panel-dock${leftPanelOpen ? " is-open" : ""}`}
