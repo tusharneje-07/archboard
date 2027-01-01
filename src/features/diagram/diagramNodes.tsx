@@ -331,6 +331,7 @@ export const ShapeNode = memo(function ShapeNode({
   const freehandPoints = data.freehandPoints ?? [];
   const freehandWidth = Math.max(1, width ?? data.width ?? 100);
   const freehandHeight = Math.max(1, height ?? data.height ?? 100);
+  const compactImageUpload = freehandWidth < 220 || freehandHeight < 160;
   const freehandOpacity =
     data.borderOpacity !== undefined
       ? Math.max(0, Math.min(100, data.borderOpacity)) / 100
@@ -985,7 +986,7 @@ export const ShapeNode = memo(function ShapeNode({
       )}
       {data.kind === "image" && (Boolean(imageUrl) || !data.label.trim()) && (
         <div
-          className={`image-media relative [min-height:0] [min-width:0] [&_img]:block [&_img]:h-full [&_img]:w-full [&_img]:select-none overflow-hidden${imageDragActive ? " is-drag-active" : ""}`}
+          className={`image-media relative [min-height:0] [min-width:0] [&_img]:block [&_img]:h-full [&_img]:w-full [&_img]:select-none overflow-hidden${imageDragActive ? " is-drag-active shadow-[inset_0_0_0_3px_rgb(49_149_166_/_18%)]" : ""}${compactImageUpload && !imageUrl ? " grid place-items-center" : ""}`}
           style={{
             flex: `0 0 ${data.imageSize ?? 100}%`,
             width: imageCentered ? `${data.imageSize ?? 100}%` : undefined,
@@ -1013,7 +1014,11 @@ export const ShapeNode = memo(function ShapeNode({
               No Image is Uploaded
             </span>
           ) : (
-            <ImageUploadArea error={imageUploadError} onUpload={(file) => void uploadImageFile(file)} />
+            <ImageUploadArea
+              compact={compactImageUpload}
+              error={imageUploadError}
+              onUpload={(file) => void uploadImageFile(file)}
+            />
           )}
           {imageDragActive && imageUrl && (
             <div
