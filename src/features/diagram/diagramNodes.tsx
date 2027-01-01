@@ -371,6 +371,8 @@ export const ShapeNode = memo(function ShapeNode({
   const reactFlow = useReactFlow<Node<NodeData>, Edge<EdgeData>>();
   const updateNodeInternals = useUpdateNodeInternals();
   const lineControlDrag = useRef<LineControlDrag | null>(null);
+  const lineControlFrame = useRef<number | null>(null);
+  const lineControlPendingPoint = useRef<{ x: number; y: number } | null>(null);
   const connectionLayout = `${data.kind}:${connectionPointCount(data.connectionPoints)}`;
   const previousConnectionLayout = useRef(connectionLayout);
   useEffect(() => {
@@ -447,14 +449,13 @@ export const ShapeNode = memo(function ShapeNode({
     useDiagram.getState().snapshot();
     event.currentTarget.setPointerCapture(event.pointerId);
   };
-  const onLineControlPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
-    const drag = lineControlDrag.current;
-    if (!drag || drag.pointerId !== event.pointerId) {
+  const applyLineControlPoint = (drag: LineControlDrag, point: { x: number; y: number }, commit: boolean) => {
+    const currentNodes = reactFlow.getNodes();
+    const currentNode = currentNodes.find((item) => item.id === id);
+    if (!currentNode) {
       return;
     }
-    event.preventDefault();
-    event.stopPropagation();
-    const point = reactFlow.screenToFlowPosition({ x: event.clientX, y: event.clientY }, { snapToGrid: false });
+    let nextNode: typeof currentNode;
     if (drag.control === "midpoint") {
       const length = Math.hypot(drag.end.x - drag.start.x, drag.end.y - drag.start.y) || 1;
       const normal = {
@@ -463,35 +464,61 @@ export const ShapeNode = memo(function ShapeNode({
       };
       const midpoint = { x: (drag.start.x + drag.end.x) / 2, y: (drag.start.y + drag.end.y) / 2 };
       const bend = (point.x - midpoint.x) * normal.x + (point.y - midpoint.y) * normal.y;
-      const currentNodes = reactFlow.getNodes();
-      const currentNode = currentNodes.find((item) => item.id === id);
-      if (!currentNode) {
-        return;
-      }
-      const nextNode = { ...currentNode, data: { ...currentNode.data, lineBend: bend } };
-      const nextNodes = currentNodes.map((item) => (item.id === id ? nextNode : item));
-      reactFlow.setNodes(nextNodes);
-      useDiagram.getState().setDiagram(nextNodes, reactFlow.getEdges());
-      return;
+      nextNode = { ...currentNode, data: { ...currentNode.data, lineBend: bend } };
+    } else {
+      const start = drag.control === "start" ? point : drag.start;
+      const end = drag.control === "end" ? point : drag.end;
+      nextNode = updateLineEndpoints(currentNode, currentNodes, start, end);
     }
-    const start = drag.control === "start" ? point : drag.start;
-    const end = drag.control === "end" ? point : drag.end;
-    const currentNodes = reactFlow.getNodes();
-    const currentNode = currentNodes.find((item) => item.id === id);
-    if (!currentNode) {
-      return;
-    }
-    const nextNode = updateLineEndpoints(currentNode, currentNodes, start, end);
     const nextNodes = currentNodes.map((item) => (item.id === id ? nextNode : item));
     reactFlow.setNodes(nextNodes);
-    useDiagram.getState().setDiagram(nextNodes, reactFlow.getEdges());
+    if (commit) {
+      useDiagram.getState().setDiagram(nextNodes, reactFlow.getEdges());
+    }
   };
-  const onLineControlPointerEnd = (event: ReactPointerEvent<HTMLElement>) => {
-    if (lineControlDrag.current?.pointerId !== event.pointerId) {
+  const onLineControlPointerMove = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = lineControlDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) {
       return;
     }
     event.preventDefault();
     event.stopPropagation();
+    lineControlPendingPoint.current = reactFlow.screenToFlowPosition(
+      { x: event.clientX, y: event.clientY },
+      { snapToGrid: false },
+    );
+    if (lineControlFrame.current !== null) {
+      return;
+    }
+    lineControlFrame.current = window.requestAnimationFrame(() => {
+      lineControlFrame.current = null;
+      const activeDrag = lineControlDrag.current;
+      const pendingPoint = lineControlPendingPoint.current;
+      if (!activeDrag || !pendingPoint) {
+        return;
+      }
+      lineControlPendingPoint.current = null;
+      applyLineControlPoint(activeDrag, pendingPoint, false);
+    });
+  };
+  const onLineControlPointerEnd = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = lineControlDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (lineControlFrame.current !== null) {
+      window.cancelAnimationFrame(lineControlFrame.current);
+      lineControlFrame.current = null;
+    }
+    const pendingPoint = lineControlPendingPoint.current;
+    lineControlPendingPoint.current = null;
+    if (pendingPoint) {
+      applyLineControlPoint(drag, pendingPoint, true);
+    } else {
+      useDiagram.getState().setDiagram(reactFlow.getNodes(), reactFlow.getEdges());
+    }
     lineControlDrag.current = null;
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
