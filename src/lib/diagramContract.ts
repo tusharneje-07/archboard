@@ -130,6 +130,19 @@ export function loadDiagramContract(): string {
         defaultTargetHandle: "top",
         sourceHandles: [...sourceHandles],
         targetHandles: [...targetHandles],
+        storageFormat: {
+          schemaVersion: 2,
+          description:
+            "Compact lossless storage format supported by encodeDiagram/decodeDiagram. Accepts legacy unversioned { nodes, edges } and versioned compact { schemaVersion: 2, colors?, styles?, edgeStyles?, assets?, nodes, edges, runtime? }.",
+          precedence: [
+            "versioned node/edge meta defaults",
+            "versioned shape-kind defaults",
+            "referenced styles/edgeStyles/assets",
+            "element overrides (d)",
+            "exact omit/ext restoration",
+          ],
+          tuples: { pos: "[x, y]", size: "[width, height]", labelOffset: "[x, y]" },
+        },
       },
     },
     null,

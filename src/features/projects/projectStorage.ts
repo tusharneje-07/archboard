@@ -18,6 +18,7 @@ import {
   normalizeNodeDimensions,
 } from "../diagram/editorModel";
 import { huffmanDecompress } from "../diagram/huffman";
+import { decodeDiagram, encodeDiagram, stringifyCompactDiagram } from "../diagram/storageCodec";
 import type { EdgeData, NodeData, Project } from "../diagram/types";
 import type { ActiveProjectRecord, LegacyProjectSummary, ProjectSummary, Workspace, WorkspaceState } from "./types";
 
@@ -34,12 +35,13 @@ export type AssistantRenderOptions = {
 export function loadSavedDiagram() {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(scopedStorageKey(legacyDiagramKey)) || "null");
-    if (!isRecord(saved) || !Array.isArray(saved.nodes) || !Array.isArray(saved.edges)) {
+    if (!isRecord(saved)) {
       return { nodes: initialNodes, edges: initialEdges };
     }
+    const decoded = decodeDiagram(saved);
     return {
-      nodes: normalizeLoadedNodes(normalizeDiagramNodes(saved.nodes)),
-      edges: normalizeDiagramEdges(saved.edges),
+      nodes: normalizeLoadedNodes(normalizeDiagramNodes(decoded.nodes)),
+      edges: normalizeDiagramEdges(decoded.edges),
     };
   } catch {
     return { nodes: initialNodes, edges: initialEdges };
@@ -232,19 +234,18 @@ function hasStoredSnapshot(value: unknown): value is Project {
   return Schema.is(storedSnapshot)(value);
 }
 export function compressProject(project: Project): ProjectSummary {
+  const compact = encodeDiagram({
+    nodes: project.nodes,
+    edges: project.edges,
+    referenceImage: project.referenceImage ?? undefined,
+  });
   const result: ProjectSummary = {
     id: project.id,
     name: project.name,
     createdAt: project.createdAt,
     updatedAt: project.updatedAt,
     nodeCount: project.nodes.length,
-    compression: deflateCompress(
-      JSON.stringify({
-        nodes: project.nodes,
-        edges: project.edges,
-        referenceImage: project.referenceImage ?? undefined,
-      }),
-    ),
+    compression: deflateCompress(stringifyCompactDiagram(compact, "minified")),
   };
   if (project.presentation !== undefined) {
     result.presentation = project.presentation;
@@ -397,10 +398,8 @@ export function openSharedProject(project: Project) {
 }
 export function decompressProject(summary: ProjectSummary): Project | null {
   try {
-    const diagram = Schema.decodeUnknownSync(storedMetadata)(JSON.parse(deflateDecompress(summary.compression)));
-    if (!Array.isArray(diagram.nodes) || !Array.isArray(diagram.edges)) {
-      return null;
-    }
+    const parsed: unknown = JSON.parse(deflateDecompress(summary.compression));
+    const diagram = decodeDiagram(parsed);
     const result: Project = {
       id: summary.id,
       name: summary.name,
@@ -720,14 +719,10 @@ export function projectFromViewPayload(payload: unknown, id: string): Project | 
     return null;
   }
   const record = payload;
-  if (!Array.isArray(record.nodes) || !Array.isArray(record.edges)) {
-    return null;
-  }
-  const nodes = normalizeLoadedNodes(normalizeDiagramNodes(record.nodes));
+  const decoded = decodeDiagram(record);
+  const nodes = normalizeLoadedNodes(normalizeDiagramNodes(decoded.nodes));
   const edges = normalizeDiagramEdges(
-    record.edges.map((edge: unknown, index) =>
-      isRecord(edge) && typeof edge.id !== "string" ? { ...edge, id: `view-edge-${index}` } : edge,
-    ),
+    decoded.edges.map((edge, index) => (typeof edge.id !== "string" ? { ...edge, id: `view-edge-${index}` } : edge)),
   );
   const name = typeof record.name === "string" && record.name.trim() ? record.name.trim() : "Uploaded architecture";
   return {
