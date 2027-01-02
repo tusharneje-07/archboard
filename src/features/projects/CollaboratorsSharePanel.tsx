@@ -98,6 +98,7 @@ export function CollaboratorsSharePanel({
   onAclVersionChange,
   peers = [],
   status = "disconnected",
+  isDev,
   isShareGuest = false,
 }: {
   projectId: string;
@@ -105,6 +106,7 @@ export function CollaboratorsSharePanel({
   onAclVersionChange?: ((projectId: string, aclVersion: number) => void) | undefined;
   peers?: Array<PeerPresence>;
   status?: CollabConnectionStatus;
+  isDev: boolean;
   isShareGuest?: boolean;
 }) {
   const [collaborators, setCollaborators] = useState<Array<ProjectCollaborator>>([]);
@@ -401,6 +403,11 @@ export function CollaboratorsSharePanel({
       <p className="m-0 mb-2.5 text-ui-10 leading-[1.45] text-(--color-ui-slate-160) dark:text-(--text-secondary)">
         Invited people can sign in to view or edit this project based on the role you assign.
       </p>
+      {isDev && (
+        <p className="m-0 mb-2.5 text-ui-10 leading-[1.45] text-(--color-ui-slate-160) dark:text-(--text-secondary)">
+          In the local version, sharing works only for people who can reach this application over your local network.
+        </p>
+      )}
       {canManage && (
         <form onSubmit={handleInvite} className="mb-2.5 flex items-center gap-2">
           <div className="min-w-0 flex-1">

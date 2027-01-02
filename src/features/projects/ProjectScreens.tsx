@@ -43,6 +43,7 @@ const AssistantSettings = lazy(() =>
   import("../assistant/AssistantSettings").then((module) => ({ default: module.AssistantSettings })),
 );
 import { normalizeDiagramEdges, normalizeDiagramNodes, useInitialFocus } from "../diagram/editorModel";
+import { decodeDiagram } from "../diagram/storageCodec";
 import type { Project } from "../diagram/types";
 import type { ThemePreference } from "../themes/themePreference";
 import {
@@ -74,10 +75,6 @@ import type { ProjectDialog, ProjectSummary, WorkspaceState } from "./types";
 
 const PROJECT_LOADING_CARD_IDS = ["first", "second", "third"] as const;
 
-const importedDiagram = Schema.Struct({
-  nodes: Schema.mutable(Schema.Array(Schema.Unknown)),
-  edges: Schema.mutable(Schema.Array(Schema.Unknown)),
-});
 function invalidImport(cause: unknown) {
   return new ProjectRequestError({ message: cause instanceof Error ? cause.message : "invalid JSON", cause });
 }
@@ -88,13 +85,14 @@ function readProjectImport(file: File, index: number) {
     );
     return yield* Effect.try({
       try: () => {
-        const parsed = Schema.decodeUnknownSync(importedDiagram)(JSON.parse(text));
+        const raw: unknown = JSON.parse(text);
+        const decoded = decodeDiagram(raw);
         const now = Date.now() + index;
         return {
           id: `project-${now}`,
           name: file.name.replace(/\.json$/i, "") || "Untitled architecture",
-          nodes: normalizeDiagramNodes(parsed.nodes),
-          edges: normalizeDiagramEdges(parsed.edges),
+          nodes: normalizeDiagramNodes(decoded.nodes),
+          edges: normalizeDiagramEdges(decoded.edges),
           createdAt: now,
           updatedAt: now,
         };
