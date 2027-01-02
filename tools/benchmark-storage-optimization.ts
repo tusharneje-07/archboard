@@ -14,6 +14,7 @@ import {
   normalizeDiagramNodes,
   normalizeNodeDimensions,
 } from "../src/features/diagram/editorModel.ts";
+import { decodeDiagram, encodeDiagram, stringifyCompactDiagram } from "../src/features/diagram/storageCodec.ts";
 import type { EdgeData, NodeData, ShapeKind } from "../src/features/diagram/types.ts";
 import { isRecord } from "../src/lib/validation.ts";
 
@@ -397,9 +398,14 @@ type CodecApi = {
   decode: (input: unknown) => { nodes: Array<unknown>; edges: Array<unknown> };
 };
 
-function loadCodecIfAvailable(): CodecApi | null {
-  // Statically wired when storageCodec.ts is added in the optimization commit.
-  return null;
+function loadCodecIfAvailable(): CodecApi {
+  return {
+    encode: (diagram, mode) => stringifyCompactDiagram(encodeDiagram(diagram), mode),
+    decode: (input) => {
+      const decoded = decodeDiagram(input);
+      return { nodes: decoded.nodes, edges: decoded.edges };
+    },
+  };
 }
 
 const phase = parsePhase();

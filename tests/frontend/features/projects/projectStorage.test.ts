@@ -104,7 +104,12 @@ describe("stored input compatibility", () => {
     };
     const key = scopedStorageKey(projectsKey);
     localStorage.setItem(key, JSON.stringify([current, legacy, null, project]));
-    const expected = [current, { ...summary, presentation: false }, summary];
+    const migratedLegacy = {
+      ...summary,
+      presentation: false,
+      compression: { codec: "deflate" as const, data: "q1bKy09JLVayio7VUUpNSYcwawE=", originalSize: 23 },
+    };
+    const expected = [current, migratedLegacy, summary];
     expect(readProjectSummaries()).toEqual(expected);
     expect(localStorage.getItem(key)).toBe(JSON.stringify(expected));
   });
