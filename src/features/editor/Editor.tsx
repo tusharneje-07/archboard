@@ -113,6 +113,7 @@ import {
 } from "../diagram/imageUpload";
 import type { UploadedImage } from "../diagram/imageUpload";
 import { lineConnectorData, lineNodePatch } from "../diagram/lineData";
+import { decodeDiagram, encodeDiagram, stringifyCompactDiagram } from "../diagram/storageCodec";
 import type { EdgeData, NodeData, Project, ShapeKind } from "../diagram/types";
 import { CollaboratorsSharePanel } from "../projects/CollaboratorsSharePanel";
 import type { ShareFormat } from "../projects/project-api";
@@ -212,12 +213,10 @@ const cleanMermaidText = (text: string) =>
 
 const parseDiagramJson = (source: string) => {
   const value: unknown = JSON.parse(source);
-  if (!isRecord(value) || !Array.isArray(value.nodes) || !Array.isArray(value.edges)) {
-    throw new Error("JSON must contain nodes and edges arrays.");
-  }
+  const decoded = decodeDiagram(value);
   return {
-    nodes: normalizeDiagramNodes(value.nodes),
-    edges: normalizeDiagramEdges(value.edges),
+    nodes: normalizeDiagramNodes(decoded.nodes),
+    edges: normalizeDiagramEdges(decoded.edges),
   };
 };
 
@@ -1113,7 +1112,7 @@ export function Editor({
     [nodes, edges, applyLayerSelection, selectedId],
   );
   const diagramJson = useCallback(
-    () => JSON.stringify({ nodes: nodes.map(normalizeNodeDimensions), edges }, null, 2),
+    () => stringifyCompactDiagram(encodeDiagram({ nodes: nodes.map(normalizeNodeDimensions), edges }), "compact"),
     [nodes, edges],
   );
 
@@ -2528,9 +2527,12 @@ export function Editor({
   const exportJson = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
-      new Blob([JSON.stringify({ nodes: nodes.map(normalizeNodeDimensions), edges }, null, 2)], {
-        type: "application/json",
-      }),
+      new Blob(
+        [stringifyCompactDiagram(encodeDiagram({ nodes: nodes.map(normalizeNodeDimensions), edges }), "compact")],
+        {
+          type: "application/json",
+        },
+      ),
     );
     a.download = `${project.name.replaceAll(/[\\/:*?"<>|]+/g, "-").trim() || "archboard-diagram"}.json`;
     a.click();
@@ -4554,6 +4556,7 @@ export function Editor({
                     onAclVersionChange={onAclVersionChange}
                     peers={collabPeers}
                     status={collabStatus}
+                    isDev={isDev}
                     isShareGuest={isShareGuest}
                   />
                   <h3 className="mb-2 text-ui-11 font-bold text-(--text-primary)">Public sharing settings</h3>
